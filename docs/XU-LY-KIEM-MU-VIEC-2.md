@@ -27,3 +27,12 @@ tương ứng ở `cong-cu/dot_bien.py` (mục «sửa theo kiểm mù 716ad05»
 | 9 | `xem` văng `IndexError` với dòng một từ (Neon NHẸ) | Sửa gốc (bảng lỗi lặp) | `ma_dong` · `test_xem_dong_mot_tu`, `test_quet_tach_ma_roi` |
 | 10 | `tarfile.open(goi)` thiếu `duong_dai` (Helium NHẸ 2); `DAU_TAC_TU` khớp chuỗi con «orca orchestration» (Helium NHẸ 3); bộ đệm xác minh ghi trước khi `_ghi` xong (Helium NHẸ 4) | Sửa: `duong_dai`; dấu tác tử neo theo dòng chữ ký (`Co-Authored-By:`, `Claude-Session:`, `[DUET` đầu dòng, «Generated with Claude Code», 🤖); nguồn đã xác minh gom vào `ch.cho_luu`, chỉ lưu sau khi ghi xong (hay cuối `kiem`) | `_ban_ke_trong_goi`, `DAU_TAC_TU`, `_ghi`, `lenh_kiem` · `test_nguon_pr_nhac_ten_lenh`, `test_bo_dem_khong_mo_coi` |
 | 11 | Tên bot từ chối chữ hoa, `_` (Helium NHẸ 5a); `them-loi` thiếu `--ngay` nên không có ân hạn (Helium NHẸ 5b) | BÁC 5a: đã đo tên thư mục bot thật trên máy (21/12): `khi-con`, `thuy-coi`, `thuy-coi-2`, đều hợp quy tắc tên chung (`THIET-KE-CHUNG-2-5.md` mục 4). BÁC 5b: dạng tạm của «Lỗi đã mắc» do thiết kế chốt không có ngày (`THIET-KE-CHUNG-2-5.md` «Thứ tự và phụ thuộc»: `- [SUY RA] <lỗi> — phien:<khóa>`); lúc ghi phiên phải thấy được (không có ân hạn ở lệnh ghi nào), nên không cần ân hạn | — |
+
+## Xác nhận hẹp `1c04748` (Neon DUYỆT, Helium DUYỆT, chấp nhận bác 5a, 5b): sửa nốt các NHẸ
+
+| # | Điểm (nguồn) | Xử lý | Chỗ sửa · Ca thử |
+|---|---|---|---|
+| 12 | Đọc lại gói không so `MANIFEST.json`, không chặn trùng tên mục (Neon); chưa `with extractfile`, chưa `json.loads` lại manifest (Helium) | Sửa: `_kiem_goi` tách riêng; `MANIFEST.json` vào `can` theo băm byte vừa ghi; mục không phải tệp hay trùng tên thì lỗi; `with tar.extractfile`; `json.loads` so lại manifest (lớp thứ hai, byte đã so băm nên không có đột biến riêng) | `_kiem_goi` · `test_kiem_goi_bat_goi_hong` (trùng tên, manifest khác, manifest hỏng), `test_kiem_goi_dung` |
+| 13 | Tệp `.md` lạ trong `ho-so/` (README.md, chữ hoa, `_`) làm `chep_nho` thoát mã 2 (Neon, Helium) | Sửa: chỉ khóa tên đúng dạng `<du-an>--<viec>`, tệp lạ thì cảnh báo và vẫn chép | `_ten_ho_so`, `_ten_hop_le` · `test_chep_nho_tep_la_trong_ho_so` (3 tên) |
+| 14 | Hồ sơ tạo sau lúc lấy khóa không được khóa khi chụp (Helium) | Sửa: liệt kê lại sau `gom()`, có hồ sơ mới thì mã 1, lượt sau chép | `chep` · `test_chep_nho_ho_so_moi_trong_luc_chup` |
+| 15 | Giữ khóa hồ sơ suốt lúc tải lên Drive (Helium) | Sửa: nhả khóa từng hồ sơ ngay sau khi đóng gói cục bộ; lúc tải chỉ giữ `chep-nho` | `chep` · `test_chep_nho_nha_khoa_ho_so_khi_tai_len` |

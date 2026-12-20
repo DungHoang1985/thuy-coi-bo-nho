@@ -152,34 +152,63 @@ def _dong_goi(tep, duong_tar, bam):
                     raise nc.LoiNho(f"{m['duong']} đổi trong lúc đóng gói: bỏ gói này, lượt sau chép lại")
         ra.flush()
         os.fsync(ra.fileno())
+    _kiem_goi(duong_tar, manifest, du)
+
+
+def _kiem_goi(duong_tar, manifest, du_manifest):
+    """Đọc lại gói theo luồng: mỗi mục là tệp, không trùng tên, MANIFEST.json đúng byte vừa ghi và phân tích ra
+    đúng manifest, mọi tệp dữ liệu khớp sha256 và cỡ. Sai thì LoiNho."""
     can = {m["duong"]: (m["sha256"], m["size"]) for m in manifest["tep"]}
-    thay = {}
+    can["MANIFEST.json"] = (hashlib.sha256(du_manifest).hexdigest(), len(du_manifest))
+    thay, doc_manifest = {}, None
     with tarfile.open(duong_dai(duong_tar), "r:zst") as tar:
         for m in tar:
             if not m.isfile():
-                continue
-            f, h, n = tar.extractfile(m), hashlib.sha256(), 0
-            while k := f.read(KHOI):
-                h.update(k)
-                n += len(k)
+                raise nc.LoiNho(f"gói cục bộ có mục không phải tệp: {m.name}")
+            if m.name in thay:
+                raise nc.LoiNho(f"gói cục bộ có hai mục cùng tên: {m.name}")
+            h, n, giu = hashlib.sha256(), 0, []
+            with tar.extractfile(m) as f:
+                while k := f.read(KHOI):
+                    h.update(k)
+                    n += len(k)
+                    if m.name == "MANIFEST.json":
+                        giu.append(k)
             if m.name == "MANIFEST.json":
-                continue
+                doc_manifest = b"".join(giu)
             thay[m.name] = (h.hexdigest(), n)
     if thay != can:
         raise nc.LoiNho("gói cục bộ đọc lại không khớp manifest")
+    try:
+        if json.loads(doc_manifest.decode("utf-8")) != manifest:
+            raise ValueError("khác")
+    except (ValueError, UnicodeDecodeError, AttributeError) as e:
+        raise nc.LoiNho(f"MANIFEST.json trong gói cục bộ không khớp ({e})") from e
 
 
-def _ten_ho_so(bot, lam_viec):
-    """Tên các hồ sơ của bot (tệp chính, lưu trữ, bản kê) để giữ khóa từng hồ sơ khi chụp."""
+def _ten_hop_le(ten):
+    try:
+        nc.kiem_ten(ten)
+    except nc.LoiDoiSo:
+        return False
+    return ten.count("--") == 1
+
+
+def _ten_ho_so(bot, lam_viec, canh):
+    """Khóa của các hồ sơ của bot (tệp chính, lưu trữ, bản kê) để chụp nhất quán. Tệp `.md` không đúng dạng tên hồ
+    sơ `<du-an>--<viec>` (vd README.md) không phải hồ sơ: không khóa, chỉ cảnh báo, nội dung vẫn được chép."""
     goc = Path(bot) / "memory" / "ho-so"
     ten = {p.stem for p in goc.glob("*.md")} | {p.stem for p in (goc / "luu-tru").glob("*.md")}
     tien_to = f"ho-so--{Path(bot).name}--"
     ten |= {p.stem[len(tien_to):] for p in (Path(lam_viec) / "so-dong").glob(f"{tien_to}*.json")}
-    return sorted(f"{tien_to}{t}" for t in ten)
+    for t in sorted(x for x in ten if not _ten_hop_le(x)):
+        canh.append(f"tệp lạ trong ho-so/ (không phải tên hồ sơ, không khóa, vẫn chép): {t}")
+    return sorted(f"{tien_to}{t}" for t in ten if _ten_hop_le(t))
 
 
 def chep(bot, drive, lam_viec, du_trong_drive=DU_TRONG_DRIVE, bay_gio=None):
-    """Một lượt. Trả dict: {"ma", "goi" (tên hay None), "bam", "canh_bao"}."""
+    """Một lượt. Trả dict: {"ma", "goi" (tên hay None), "bam", "canh_bao"}. Khóa từng hồ sơ chỉ giữ trong lúc chụp
+    và đóng gói cục bộ; lúc tải lên Drive chỉ giữ khóa chep-nho (Drive chậm không chặn lệnh ghi hồ sơ)."""
     bot, drive, lam_viec = Path(bot), Path(drive), Path(lam_viec)
     ten_bot = nc.kiem_ten(bot.name)
     loi = an_toan.kiem_tach_roi(drive, lam_viec)
@@ -189,32 +218,40 @@ def chep(bot, drive, lam_viec, du_trong_drive=DU_TRONG_DRIVE, bay_gio=None):
         raise nc.LoiNho(f"Drive vắng: {drive}")
     if not (bot / "memory").is_dir() and not (bot / "MEMORY.md").is_file():
         raise nc.LoiNho(f"không thấy MEMORY.md hay memory/ trong {bot}")
-    with nc.giu_khoa(lam_viec, "chep-nho"), contextlib.ExitStack() as khoa:
-        for t in _ten_ho_so(bot, lam_viec):  # chụp cặp hồ sơ + bản kê nhất quán: không chen giữa một lượt ghi
-            khoa.enter_context(nc.giu_khoa(lam_viec, t))
-        tep, canh = gom(bot, lam_viec)
-        bam = bam_noi_dung(tep)
-        thu_muc = drive / "nho" / ten_bot
-        tt_p = lam_viec / TEN_TRANG_THAI
-        tt_du, tt_bam = nc.doc_tep(tt_p)
-        try:
-            tt = json.loads(tt_du.decode("utf-8")) if tt_du else {}
-            if not isinstance(tt, dict):
-                raise ValueError
-        except (ValueError, UnicodeDecodeError):
-            canh.append(f"{TEN_TRANG_THAI} hỏng: coi như chưa chép lần nào (tạo gói mới, không mất gì)")
-            tt = {}
-        cu = tt.get(ten_bot) if isinstance(tt.get(ten_bot), dict) else {}
-        if cu.get("bam") == bam and cu.get("goi") and (thu_muc / cu["goi"]).is_file():
-            return {"ma": 0, "goi": None, "bam": bam, "canh_bao": canh}
+    with nc.giu_khoa(lam_viec, "chep-nho"):
         lam = lam_viec / "lam-nho"
-        lam.mkdir(parents=True, exist_ok=True)
-        for t in lam.glob("nho-*.tar.zst"):  # gói cục bộ sót của lượt trước (tắt máy); đang giữ khóa chep-nho
-            an_toan.trong_lam_viec(t, lam_viec, drive)
-            os.remove(duong_dai(t))
         tar_tam = lam / f"nho-{uuid.uuid4().hex}.tar.zst"
         try:
-            _dong_goi(tep, tar_tam, bam)
+            with contextlib.ExitStack() as khoa:
+                canh = []
+                ten_khoa = _ten_ho_so(bot, lam_viec, canh)
+                for t in ten_khoa:  # chụp cặp hồ sơ + bản kê nhất quán: không chen giữa một lượt ghi
+                    khoa.enter_context(nc.giu_khoa(lam_viec, t))
+                tep, canh_gom = gom(bot, lam_viec)
+                canh += canh_gom
+                moi = set(_ten_ho_so(bot, lam_viec, [])) - set(ten_khoa)
+                if moi:  # hồ sơ tạo sau lúc lấy khóa: chưa được khóa khi chụp
+                    raise nc.LoiNho(f"hồ sơ mới xuất hiện trong lúc chụp ({', '.join(sorted(moi))}): lượt sau chép")
+                bam = bam_noi_dung(tep)
+                thu_muc = drive / "nho" / ten_bot
+                tt_p = lam_viec / TEN_TRANG_THAI
+                tt_du, tt_bam = nc.doc_tep(tt_p)
+                try:
+                    tt = json.loads(tt_du.decode("utf-8")) if tt_du else {}
+                    if not isinstance(tt, dict):
+                        raise ValueError
+                except (ValueError, UnicodeDecodeError):
+                    canh.append(f"{TEN_TRANG_THAI} hỏng: coi như chưa chép lần nào (tạo gói mới, không mất gì)")
+                    tt = {}
+                cu = tt.get(ten_bot) if isinstance(tt.get(ten_bot), dict) else {}
+                if cu.get("bam") == bam and cu.get("goi") and (thu_muc / cu["goi"]).is_file():
+                    return {"ma": 0, "goi": None, "bam": bam, "canh_bao": canh}
+                lam.mkdir(parents=True, exist_ok=True)
+                for t in lam.glob("nho-*.tar.zst"):  # gói cục bộ sót của lượt trước (tắt máy); đang giữ chep-nho
+                    an_toan.trong_lam_viec(t, lam_viec, drive)
+                    os.remove(duong_dai(t))
+                _dong_goi(tep, tar_tam, bam)
+            # đã nhả khóa từng hồ sơ: gói cục bộ là bản chụp cố định, tải lên không cần chặn lệnh ghi hồ sơ
             bam_tar, n = _bam_tep(tar_tam)
             thu_muc.mkdir(parents=True, exist_ok=True)
             if shutil.disk_usage(thu_muc).free < n + du_trong_drive:

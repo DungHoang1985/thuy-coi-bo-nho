@@ -1001,3 +1001,86 @@ def test_chep_nho_khong_giu_noi_dung(nho):
     bot, _, lv = nho
     tep, _ = chep_nho.gom(bot, lv)
     assert all(isinstance(v, tuple) and len(v) == 3 and isinstance(v[0], str) for v in tep.values())
+
+
+# ================================================================ xác nhận hẹp 1c04748 (Neon, Helium NHẸ): chep_nho
+def _tar_gia(p, muc):
+    import io
+    with tarfile.open(p, "w:zst") as t:
+        for ten, du in muc:
+            ti = tarfile.TarInfo(ten)
+            ti.size = len(du)
+            t.addfile(ti, io.BytesIO(du))
+
+
+@pytest.mark.parametrize("hong", ["trung-ten", "manifest-khac", "manifest-hong"])
+def test_kiem_goi_bat_goi_hong(tmp_path, hong, sai):
+    du = b"noi dung"
+    mf = {"phien_ban": 1, "bam_noi_dung": "x",
+          "tep": [{"duong": "a.md", "sha256": __import__("hashlib").sha256(du).hexdigest(), "size": len(du)}]}
+    du_mf = json.dumps(mf).encode()
+    muc = {"trung-ten": [("MANIFEST.json", du_mf), ("a.md", du), ("a.md", du)],
+           "manifest-khac": [("MANIFEST.json", json.dumps(dict(mf, bam_noi_dung="y")).encode()), ("a.md", du)],
+           "manifest-hong": [("MANIFEST.json", b"{"), ("a.md", du)]}[hong]
+    p = tmp_path / "g.tar.zst"
+    _tar_gia(p, muc)
+    try:
+        chep_nho._kiem_goi(p, mf, du_mf)
+        bat = False
+    except nc.LoiNho:
+        bat = True
+    assert bat != sai
+
+
+def test_kiem_goi_dung(tmp_path):
+    du = b"noi dung"
+    mf = {"phien_ban": 1, "bam_noi_dung": "x",
+          "tep": [{"duong": "a.md", "sha256": __import__("hashlib").sha256(du).hexdigest(), "size": len(du)}]}
+    du_mf = json.dumps(mf).encode()
+    _tar_gia(tmp_path / "g.tar.zst", [("MANIFEST.json", du_mf), ("a.md", du)])
+    chep_nho._kiem_goi(tmp_path / "g.tar.zst", mf, du_mf)
+
+
+@pytest.mark.parametrize("ten", ["README.md", "nhap_tam.md", "Ghi-Chu.md"])
+def test_chep_nho_tep_la_trong_ho_so(nho, ten, sai):
+    bot, drive, lv = nho
+    (bot / "memory" / "ho-so" / ten).write_text("ghi chú tự đặt\n", encoding="utf-8")
+    kq = chep_nho.chep(bot, drive, lv, du_trong_drive=0)
+    with tarfile.open(_goi_nho(drive)[0], "r:zst") as t:
+        co = f"memory/ho-so/{ten}" in t.getnames()
+    assert (kq["goi"] and co and any("tệp lạ" in c for c in kq["canh_bao"])) != sai
+
+
+def test_chep_nho_ho_so_moi_trong_luc_chup(nho, monkeypatch, sai):
+    bot, drive, lv = nho
+    goc = chep_nho.gom
+
+    def gom_roi_tao(b, l):
+        (bot / "memory" / "ho-so" / "du-an--viec-moi.md").write_text("# mới\n", encoding="utf-8")  # ho_so.py tao
+        return goc(b, l)
+
+    monkeypatch.setattr(chep_nho, "gom", gom_roi_tao)
+    try:
+        chep_nho.chep(bot, drive, lv, du_trong_drive=0)
+        dung = False
+    except nc.LoiNho:
+        dung = True
+    assert (dung and _goi_nho(drive) == []) != sai
+
+
+def test_chep_nho_nha_khoa_ho_so_khi_tai_len(nho, monkeypatch, sai):
+    bot, drive, lv = nho
+    goc = chep_nho.an_toan.tao_moi
+    ghi_duoc = []
+
+    def tai_len(*a, **k):
+        try:
+            with nc.giu_khoa(lv, "ho-so--bot-thu--a--b"):  # ho_so.py ghi trong lúc gói đang lên Drive
+                ghi_duoc.append(True)
+        except nc.LoiNho:
+            ghi_duoc.append(False)
+        return goc(*a, **k)
+
+    monkeypatch.setattr(chep_nho.an_toan, "tao_moi", tai_len)
+    chep_nho.chep(bot, drive, lv, du_trong_drive=0)
+    assert (ghi_duoc == [True]) != sai

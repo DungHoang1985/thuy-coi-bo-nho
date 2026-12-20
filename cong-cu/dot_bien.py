@@ -178,6 +178,19 @@ DOT_BIEN = [
      "test_ho_so.py"),
     ("cong-cu/chep_nho.py", "            khoa.enter_context(nc.giu_khoa(lam_viec, t))", "            pass",
      "chep_nho_cho_khoa_ho_so", "test_ho_so.py"),
+    # ---- việc 2, xác nhận hẹp 1c04748
+    ("cong-cu/chep_nho.py", "            if m.name in thay:", "            if False:", "kiem_goi_bat_goi_hong",
+     "test_ho_so.py"),
+    # (so json.loads MANIFEST.json là lớp thứ hai: byte của nó đã được so băm ở `can`, nên không là đột biến riêng)
+    ("cong-cu/chep_nho.py", '    can["MANIFEST.json"] = (hashlib.sha256(du_manifest).hexdigest(), len(du_manifest))',
+     '    thay_mf = None', "kiem_goi_bat_goi_hong or kiem_goi_dung", "test_ho_so.py"),
+    ("cong-cu/chep_nho.py", '    return sorted(f"{tien_to}{t}" for t in ten if _ten_hop_le(t))',
+     '    return sorted(f"{tien_to}{t}" for t in ten)', "chep_nho_tep_la_trong_ho_so", "test_ho_so.py"),
+    ("cong-cu/chep_nho.py", "                if moi:  # hồ sơ tạo sau", "                if False:  # hồ sơ tạo sau",
+     "chep_nho_ho_so_moi_trong_luc_chup", "test_ho_so.py"),
+    ("cong-cu/chep_nho.py", "            with contextlib.ExitStack() as khoa:",
+     "            khoa = contextlib.ExitStack()\n            with contextlib.nullcontext():",
+     "chep_nho_nha_khoa_ho_so_khi_tai_len", "test_ho_so.py"),
 ]
 
 

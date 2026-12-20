@@ -1,6 +1,6 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 02:40 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 03:10 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
@@ -13,7 +13,7 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 | Việc (docs/KE-HOACH.md) | Trạng thái |
 |---|---|
 | 1. Giữ + chỉ mục hội thoại | SẴN SÀNG GỘP về mã: PR nháp #1, nhánh `sua-kiem-mu-antigravity`. Neon DUYỆT `9cfa319`, Helium DUYỆT `8173ad7` (xác nhận hẹp lần 2), CI xanh. Chạy thật 21/12 đạt: đổi 0, mất 0, lạ 0, mã 0, `day_du=True`. Gộp do chủ máy hoặc Thủy Còi quyết. |
-| 2. Hồ sơ theo việc | Thiết kế bản 3 DUYỆT (Neon, Helium tại `7d67c9d`; PR #1, #2 đã gộp vào `main`). Mã: PR nháp #3, nhánh `viec-2-ho-so` (base `main`). Kiểm mù `716ad05` cả hai CHƯA DUYỆT; đã sửa theo `docs/XU-LY-KIEM-MU-VIEC-2.md`, chờ xác nhận hẹp. Chưa thử dùng 10 câu, chưa chạy thật `chep_nho.py`. |
+| 2. Hồ sơ theo việc | Thiết kế bản 3 DUYỆT (Neon, Helium tại `7d67c9d`; PR #1, #2 đã gộp vào `main`). Mã: PR nháp #3, nhánh `viec-2-ho-so` (base `main`). Kiểm mù `716ad05` cả hai CHƯA DUYỆT; xác nhận hẹp `1c04748` Neon DUYỆT, Helium DUYỆT; đã sửa nốt 4 NHẸ (bảng `docs/XU-LY-KIEM-MU-VIEC-2.md` mục «Xác nhận hẹp»). Chờ gộp; chạy thật sau khi gộp do Thủy Còi giao. Chưa thử dùng 10 câu, chưa chạy thật `chep_nho.py`. |
 | 3. Gọt tệp nhớ chính < 25 KB | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-3.md` + `docs/THIET-KE-CHUNG-2-5.md` |
 | 4. Hook UserPromptSubmit | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-4.md` + `docs/THIET-KE-CHUNG-2-5.md` |
 | 5. Sổ bài học | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-5.md` + `docs/THIET-KE-CHUNG-2-5.md` |
@@ -157,6 +157,9 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
   `kiem_day_du`; kiểm tách Drive ở cửa ghi `ghi_an_toan`/`giu_khoa`; mã dòng qua một hàm, có phép quét mã.
   Bảng: `docs/XU-LY-KIEM-MU-VIEC-2.md`. Ca cố ý sai việc 2: 91 trong `test_ho_so.py`, 17 trong
   `test_rieng_tu.py`; mốc CI 276; bước đột biến 88.
+- Xác nhận hẹp `1c04748`: Neon, Helium DUYỆT (chấp nhận bác 5a, 5b), còn 4 NHẸ về `chep_nho` (đọc lại gói
+  chưa so `MANIFEST.json` và trùng tên; tệp `.md` lạ trong `ho-so/` làm thoát mã 2; hồ sơ tạo trong lúc chụp;
+  giữ khóa hồ sơ suốt lúc tải lên). Đã sửa cả bốn, có ca cố ý sai; mốc CI 284, bước đột biến 93.
 - Còn lại của việc 2: đặt lịch `chep_nho.py` cùng `dong-bo.py` (lịch Orca, ngoài repo); thử dùng 10 câu trên 3 dự án nhiều bàn giao nhất (cần dựng hồ sơ thật trong
   `<bot>/memory/ho-so/`: chủ máy hay Thủy Còi cho phép ghi vào thư mục nhớ bot thật trước); chạy thật
   `chep_nho.py` (tạo tệp mới trên Drive) qua hàng đợi máy; lịch chạy cùng `dong-bo.py`.
