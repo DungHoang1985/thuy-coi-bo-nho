@@ -30,7 +30,7 @@ DOT_BIEN = [
     ("goi.py", "    _thu_hoi_mo_coi(lam_viec, dm, set(), kq, nho)\n    ds = chi_muc", "    ds = chi_muc",
      "mo_coi_thu_hoi_truoc_khi_do_cho"),
     ("goi.py", '        if k.endswith(".zst") and (k, n, sha) not in da_cut:', '        if k.endswith(".zst"):',
-     "zst_cut_nguon_mat_khi_drive_vang"),
+     "zst_cut_nguon_mat_khi_drive_vang or zst_cut_da_ghi_nhan_nguon_doi"),
     ("goi.py", "if not (yen and (st is None or (st.st_size", "if not (yen and ((st.st_size",
      "zst_cut_cu_nguon_mat"),
     ("goi.py", "            except ThieuZstd:\n                raise  #", "            except KeyError:\n                raise  #",

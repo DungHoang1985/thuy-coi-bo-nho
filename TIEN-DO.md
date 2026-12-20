@@ -69,15 +69,17 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 - Neon nhẹ 1 (bản mồ côi rỗng), nhẹ 2 (thu hồi thêm một lần trước khi đo chỗ): đã sửa, có ca thử.
 - Helium nhẹ đã sửa: 3 (nhớ băm bản mồ côi trong lượt; khớp chéo khóa giữ nguyên vì so nội dung byte, khóa nào
   cũng là bản đã lưu), 4 (thiếu zstd: lỗi riêng `ThieuZstd`, không ghi nhận cụt), 5 (bản đã ghi nhận cụt không
-  kiểm khung lại, hết báo lặp), 6 (hòa `luc_ns` chọn bản dài hơn), 8 (lzma dùng `muc_nen`), 10 (orca trả mã
+  kiểm khung lại, hết báo lặp), 6 (hòa `luc_ns` chọn bản dài hơn), 10 (orca trả mã
   khác 0 thì cảnh báo), 11 (ghi vào trợ giúp `--kiem`: giữ khóa nên tạo thư mục và tệp khóa), 12 (bước đột
   biến có `timeout=300`, treo tính là SỐNG), 13 (`kiem_tang_them.py` báo tệp mới lạ và trả 1;
   `do_dung_luong.py` kiểm tham số).
-- Helium nhẹ không đổi, có lý do: 7 `tuoi_cho_giay` tính từ gói trước là cố ý, vì đó là khoảng thời gian dữ
+- Helium nhẹ không đổi, có lý do: 8 nhánh xz giữ preset 6 vì `MUC_NEN` mặc định 9 mà xz 9 cần khoảng 674 MiB
+  RAM khi nén, máy chủ máy thiếu RAM (nhánh này chỉ chạy khi Python thiếu zstd). 7 `tuoi_cho_giay` tính từ gói trước là cố ý, vì đó là khoảng thời gian dữ
   liệu chỉ nằm trên máy (đúng thứ cần cảnh báo). 9 hạ `dang_ghi=0` ở đường nhanh là đúng nghĩa (gói chứa trọn
   tệp hiện tại, đã so băm cả tệp) và chỉ ghi một lần, không phải mỗi lượt. 13 phần «đo dữ liệu khó nén» là việc
   đo tay của công cụ đo, không phải mã bảo vệ: để lượt bảo trì sau.
-- Ca thử: 9 ca mới có đối chứng cố ý sai; bước đột biến 37 đột biến; mốc ca cố ý sai 167.
+- Ca thử: 10 ca mới có đối chứng cố ý sai; bước đột biến 37 đột biến; mốc ca cố ý sai 168. Phản biện chỉ
+  đọc trên 3c4d7f5: DUYỆT (2 nhẹ đã xử lý: giữ preset xz 6, thêm ca nguồn đổi sau khi ghi nhận cụt).
 
 ## Đang chờ / việc kế
 

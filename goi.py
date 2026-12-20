@@ -794,7 +794,7 @@ def _dong_tar(ban_chup, lam, lam_viec, muc_nen, lich, luc):
     try:
         with ra:
             with tarfile.open(fileobj=ra, mode="w:" + NEN,
-                              **({"level": muc_nen} if NEN == "zst" else {"preset": min(max(muc_nen, 0), 9)})) as tar:
+                              **({"level": muc_nen} if NEN == "zst" else {"preset": 6})) as tar:  # xz 9 cần ~674 MiB RAM
                 du_lieu = json.dumps(manifest, ensure_ascii=False, indent=1).encode("utf-8")
                 ti = tarfile.TarInfo(TEN_MANIFEST_TRONG)
                 ti.size, ti.mtime, ti.mode = len(du_lieu), luc // 10**9, 0o644

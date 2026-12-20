@@ -789,3 +789,15 @@ def test_kiem_tang_them_bao_ten_la(sai):
     moi = {Path("goi") / (g + goi.DUOI_GOI), Path("goi") / (g + ".manifest.json"),
            Path("goi") / (g + " (1)" + goi.DUOI_GOI), Path("goi") / ".bo-nho-tam-x.tam"}
     assert (len(ktt.ten_la(moi)) == 2) != sai
+
+
+def test_zst_cut_da_ghi_nhan_nguon_doi_van_dua_len(tmp_path, sai):
+    """[VỪA 1] Bản cụt đã ghi nhận, sau đó nguồn còn nhưng đã đổi (đang ghi tiếp): bản đã ghi nhận vẫn lên Drive."""
+    nguon = [("codex", tmp_path / "n", (".jsonl", ".jsonl.zst"))]
+    p, drive = tmp_path / "n" / "r.jsonl.zst", tmp_path / "g" / "bo-nho"
+    _zst_cut(p)
+    assert goi.dong_goi(nguon, drive, tmp_path / "lv").get("drive_vang")
+    with p.open("ab") as f:
+        f.write(b"\x00" * 4)  # vẫn cụt, vừa đổi: lượt này không chụp được bản mới
+    (tmp_path / "g").mkdir()
+    assert bool(goi.dong_goi(nguon, drive, tmp_path / "lv")["goi"]) != sai
