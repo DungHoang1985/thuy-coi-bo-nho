@@ -9,6 +9,8 @@ jobs:
   pytest:
     runs-on: windows-latest
     timeout-minutes: 15
+    env:
+      PYTHONUTF8: "1"  # bước shell: python in tiếng Việt; Windows mặc định cp1252
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
