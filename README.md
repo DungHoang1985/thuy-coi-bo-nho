@@ -13,6 +13,8 @@ for desktop, kiểm đủ, khôi phục từng phiên, và tra lại lời ngư�
 | Lấy lại một phiên | `python -I -X utf8 dong-bo.py --khoi-phuc <mã phiên> --ra <tệp mới>` | mã 0; mã 4 là có thể chưa mới nhất |
 | Dựng lại chỉ mục chỉ từ Drive | `python -I -X utf8 dong-bo.py --dung-lai-chi-muc --ra <tệp .db mới>` | mã 0 |
 | Tra lời người dùng | `python -I -X utf8 tra.py --tu 'từ khóa'` hoặc `--ngay hom-qua` | in danh sách phiên |
+| Ghi, xem, kiểm hồ sơ theo việc (việc 2) | `python -I -X utf8 cong-cu/ho_so.py <lệnh> <du-an>--<viec> --bot <thư mục bot>` | mã 0 |
+| Sao lưu thư mục nhớ của bot lên Drive | `python -I -X utf8 cong-cu/chep_nho.py --bot <thư mục bot>` | mã 0 |
 
 Hướng dẫn từng bước cho tác tử: `.claude/skills/thuy-coi-bo-nho-chay-luot/` và `.claude/skills/thuy-coi-bo-nho-tra-hoi-thoai/`.
 
@@ -175,6 +177,31 @@ khi bản lưu cũ trong `hoi-thoai/` vắng, hỏng hay cụt.
 Công cụ KHÔNG ghi `~/.claude/settings.json`. `--kiem-giu-phien [N]` (mã ở `cau_hinh_claude.py`) chỉ đọc
 `cleanupPeriodDays`: thiếu, không phải số nguyên (kể cả `true`) hay nhỏ hơn N thì in cảnh báo, mã ra 1.
 Lượt đồng bộ thường cũng kiểm và ghi cảnh báo vào `trang-thai.json` (`canh_bao_giu_phien`). Sửa thì sửa tay.
+
+## Hồ sơ theo việc (việc 2)
+
+Thiết kế: `docs/THIET-KE-VIEC-2.md`, phần chung `docs/THIET-KE-CHUNG-2-5.md`; mẫu (câu tự đặt) `docs/mau-ho-so.md`.
+Hồ sơ ở `<bot>/memory/ho-so/<du-an>--<viec>.md`, ghi CHỈ qua `cong-cu/ho_so.py` (lệnh `tao`, `them-chot`,
+`them-bac`, `them-cho`, `xong-cho`, `them-loi`; đọc bằng `xem`, `kiem`). Đọc đầu tệp để biết đối số.
+
+- Đã chốt chỉ nhận `[NGƯỜI DÙNG] «nguyên văn»` có nguồn kiểm được: `phien:<khóa>` (trích đoạn ít nhất 4 từ và 16 ký
+  tự, nằm trong lời người dùng của ĐÚNG phiên đó, khớp NFC; tra chỉ mục chỉ đọc, chưa có thì đọc tệp phiên gốc),
+  `hoi:<khóa>:<uuid>` kèm `--cau` (câu trả lời hộp hỏi), `<owner>/<repo>#<số>` hay `@<sha>` (kiểm qua `gh` lúc ghi,
+  `kiem` ngoại tuyến so băm đã lưu, `--kiem-mang` để kiểm lại trực tuyến). Phiên chưa có ở chỉ mục lẫn trên máy:
+  cảnh báo 2 ngày kể từ ngày trên dòng, quá hạn thì lỗi.
+- Đã chốt và Đã bác chỉ thêm, không chuyển. Đổi ý: `them-chot --thay-cho C-<n>` (`xem` chỉ hiện dòng còn hiệu
+  lực); mở lại: `them-bac --mo-lai B-<n>`. Chỉ Đang chờ đã xong (`xong-cho`) chuyển nguyên văn sang `luu-tru/`.
+- Bản kê băm từng dòng ở `<lam_viec>/so-dong/`: `kiem` bắt dòng mất, sửa tại chỗ, chuyển sai, dòng thêm tay.
+  Bản kê thiếu hay hỏng là lỗi; chỉ khi đó mới dựng lại được, bằng `khoi-tao-lai --xac-nhan --tu-goi <nho-*.tar.zst>`:
+  mọi dòng trong bản kê của gói sao lưu phải còn nguyên, dòng mới hơn bản sao được nhận và `kiem` báo mãi.
+- Lúc ghi, phiên nguồn phải thấy được (chỉ mục hay tệp phiên gốc); ân hạn 2 ngày chỉ áp khi `kiem`. Cờ thử
+  `--chi-muc`, `--nguon-phien`, `--hom-nay` ở lệnh ghi cần `BO_NHO_THU=1`. Đoạn văn PR/commit mang dấu tác tử
+  (`Co-Authored-By`, «Generated with», `[DUET`…) không tính làm nguồn.
+- Khóa ở `<lam_viec>/khoa/`; lượt ghi ghi ý định vào bản kê trước, tắt máy giữa chừng thì lệnh ghi kế hoàn tất.
+- `cong-cu/chep_nho.py` đóng `MEMORY.md`, `memory/`, `so-dong/`, `phan-xa.json`, `nguon-da-xac-minh.json` thành
+  `<drive>/nho/<bot>/nho-<giờ>-<băm12>.tar.zst`, chỉ tạo mới khi nội dung đổi. Chạy cùng lịch với `dong-bo.py`.
+  Giữ khóa mọi hồ sơ của bot trong lúc chụp (một hồ sơ đang ghi thì mã 1, lượt sau chép); băm và đóng gói theo
+  luồng; Drive vắng thì mã 1, không tự tạo thư mục gốc.
 
 ## Luật lọc
 

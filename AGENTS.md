@@ -15,7 +15,8 @@ Dự án là việc nâng cấp bộ nhớ cho trợ lý điều phối (5 việ
 4. Hook `UserPromptSubmit`: báo giờ và phản xạ cụm từ ra đường dẫn tệp.
 5. Sổ bài học riêng, đếm lặp.
 
-Việc 2–5 chưa làm. Mỗi việc mới: thiết kế ngắn trong `docs/` trước, được bên soát duyệt rồi mới viết mã.
+Việc 2 đang làm mã (`cong-cu/ho_so.py`); việc 3–5 chưa làm. Mỗi việc mới: thiết kế ngắn trong `docs/` trước,
+được bên soát duyệt rồi mới viết mã.
 
 ## Mô hình đe dọa
 
@@ -89,6 +90,8 @@ KHÔNG sửa qua junction.
 | `chi_muc.py`, `loc.py`, `tra.py` | Chỉ mục SQLite FTS, luật lọc lời người dùng, lệnh tra |
 | `chung.py` | Cấu hình đường dẫn (`CauHinh`), chuẩn hóa chữ, giờ Việt Nam |
 | `cau_hinh_claude.py` | Chỉ đọc `cleanupPeriodDays` |
-| `cong-cu/` | Đo dung lượng, chạy thật một lượt kẹp giữa hai lần băm Drive |
+| `nho_chung.py` | Phần chung việc 2–5: ghi an toàn, sổ dòng chỉ thêm, nguồn kiểm được |
+| `cong-cu/ho_so.py`, `cong-cu/chep_nho.py` | Hồ sơ theo việc (việc 2); sao lưu thư mục nhớ của bot lên Drive |
+| `cong-cu/` | Đo dung lượng, chạy thật một lượt kẹp giữa hai lần băm Drive, kiểm riêng tư, đột biến |
 | `test_*.py` | Phép thử và ca cố ý sai |
 | `docs/` | Kế hoạch, thiết kế, các cách đã bác |

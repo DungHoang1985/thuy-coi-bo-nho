@@ -5,6 +5,7 @@ Chỉ sửa BẢN SAO các tệp mã trong thư mục tạm, không bao giờ đ
 Chạy: python -X utf8 cong-cu/dot_bien.py   (mã 0: mọi đột biến đều bị bắt; 1: còn đột biến sống)
 Đoạn mã gốc đổi khiến một dòng không còn khớp đúng một lần thì dừng mã 2: cập nhật bảng DOT_BIEN."""
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -12,7 +13,7 @@ import tempfile
 
 GOC = pathlib.Path(__file__).resolve().parent.parent
 
-# (tệp, đoạn gốc, đoạn đột biến, -k chọn ca thường trong test_sua_kiem_mu.py)
+# (tệp, đoạn gốc, đoạn đột biến, -k chọn ca thường[, tệp phép thử; mặc định test_sua_kiem_mu.py])
 DOT_BIEN = [
     ("goi.py", "lech = bool(c) and (mo.st_size < c[0] or",
      "lech = bool(c) and c[3] is not None and (mo.st_size < c[0] or", "cat_sau_luot_chua_bam"),
@@ -70,17 +71,148 @@ DOT_BIEN = [
     ("goi.py", 'dc["cho_mo_coi"] = sorted(', 'dc["x"] = sorted(', "mo_coi_khi_chua_co_goi"),
     ("goi.py", "                if not (yen and (st is None or", "                if True or not (yen and (st is None or",
      "zst_cut_cu_nguon_mat"),
+    # ---- việc 2: hồ sơ theo việc, phần chung, sao lưu thư mục nhớ (test_ho_so.py)
+    ("nho_chung.py", '    if doc_tep(dich)[1] != bam_luc_doc:\n        raise LoiNho(f"{dich.name}: tệp đổi',
+     '    if False:\n        raise LoiNho(f"{dich.name}: tệp đổi', "ghi_chen_bam_lech or ghi_tep_chua_co_ma_da_co",
+     "test_ho_so.py"),
+    ("nho_chung.py", '                dich = cho_phep_chuyen.get(e["muc"])', '                dich = "luu-tru"',
+     "chuyen_chot_bac_sang_luu_tru", "test_ho_so.py"),
+    ("nho_chung.py", "TU_TOI_THIEU, KY_TU_TOI_THIEU = 4, 16", "TU_TOI_THIEU, KY_TU_TOI_THIEU = 1, 1", "trich_duoi_4_tu",
+     "test_ho_so.py"),
+    ("nho_chung.py", '        if co_trich(g, t):\n            ra["khop"] = True',
+     '        if co_trich(g, t) or tach_tu(t) in tach_tu(g):\n            ra["khop"] = True', "trich_lech_dau",
+     "test_ho_so.py"),
+    ("nho_chung.py", "    if tre <= AN_HAN_NGAY:\n        return None, f\"phiên {khoa} chưa có trong chỉ mục lẫn trên máy: ân hạn "
+     "tới {AN_HAN_NGAY} ngày sau {ngay}\"\n    return f\"phiên {khoa} không có trong chỉ mục sau",
+     "    if True:\n        return None, f\"phiên {khoa} chưa có trong chỉ mục lẫn trên máy: ân hạn "
+     "tới {AN_HAN_NGAY} ngày sau {ngay}\"\n    return f\"phiên {khoa} không có trong chỉ mục sau",
+     "chua_chi_muc_3_ngay", "test_ho_so.py"),
+    ("nho_chung.py", "    tu_phien = _loi_tu_phien(khoa, nguon_phien)", "    tu_phien = None",
+     "phien_dang_chay_doc_tep_goc", "test_ho_so.py"),
+    ("nho_chung.py", "        if co_tep:\n            raise LoiNho(", "        if False:\n            raise LoiNho(",
+     "ban_ke_thieu_hong", "test_ho_so.py"),
+    ("nho_chung.py", "if isinstance(tl, str) and chuan(tl) == chuan(phuong_an) and chuan(phuong_an):", "if True:",
+     "hoi_phuong_an_khac", "test_ho_so.py"),
+    ("nho_chung.py", '            if n > 0:\n                loi.append(f"{nhan}: dòng không có trong bản kê',
+     '            if False:\n                loi.append(f"{nhan}: dòng không có trong bản kê', "dong_la_sua_tay",
+     "test_ho_so.py"),
+    ("nho_chung.py", '        ghi_an_toan(t["duong"], t["noi_dung"].encode("utf-8"), t["truoc"])', "        pass",
+     "ngat_giua_luot_ghi_lan_sau_hoan_tat", "test_ho_so.py"),
+    ("nho_chung.py", "            os.remove(duong_dai(tam))", "            pass", "ghi_loi_quyen_windows_don_tam",
+     "test_ho_so.py"),
+    ("nho_chung.py", '    if f is None:\n        raise LoiNho(f"phiên khác đang ghi',
+     '    if False:\n        raise LoiNho(f"phiên khác đang ghi', "khoa_mot_ban", "test_ho_so.py"),
+    ("nho_chung.py", "if not _TEN.fullmatch(phan) or phan in _TEN_CAM_WIN:", "if not _TEN.fullmatch(phan):",
+     "ten_khong_hop_le", "test_ho_so.py"),
+    ("cong-cu/ho_so.py", '        if muc == "chot" and ma in thay:\n            continue',
+     "        if False:\n            continue", "xem_an_dong_bi_thay", "test_ho_so.py"),
+    ("cong-cu/ho_so.py", '    if nc.da_xac_minh(ch.lam_viec, m["nguon"], m["trich"]):\n        return None, None\n    return f"nguồn',
+     '    if True:\n        return None, None\n    return f"nguồn', "nguon_pr_bam_khac_ngoai_tuyen", "test_ho_so.py"),
+    ("cong-cu/ho_so.py", '    if loi:\n        raise nc.LoiNho("hồ sơ không qua kiểm, chưa ghi:',
+     '    if False:\n        raise nc.LoiNho("hồ sơ không qua kiểm, chưa ghi:', "ghi_khi_ho_so_bi_sua_tay_bi_tu_choi",
+     "test_ho_so.py"),
+    ("cong-cu/chep_nho.py", '        if cu.get("bam") == bam and', "        if False and", "chep_nho_hai_lan_khong_doi",
+     "test_ho_so.py"),
+    ("cong-cu/chep_nho.py", ' and (thu_muc / cu["goi"]).is_file()', "", "chep_nho_goi_cu_mat_thi_chep_lai",
+     "test_ho_so.py"),
+    ("cong-cu/chep_nho.py", "if shutil.disk_usage(thu_muc).free < n + du_trong_drive:", "if False:",
+     "chep_nho_het_cho_drive", "test_ho_so.py"),
+    # ---- việc 2, sửa theo phản biện 0d14bee
+    ("nho_chung.py", '"SELECT goc FROM tin WHERE khoa=?", (khoa,)', '"SELECT goc FROM tin WHERE ?=?", (khoa, khoa)',
+     "trich_o_phien_khac", "test_ho_so.py"),
+    ("cong-cu/ho_so.py", 'if "[SUY RA]" in d and muc not in ("muc-tieu", "cho", "loi"):', "if False:",
+     "suy_ra_trong_da_chot", "test_ho_so.py"),
+    ("nho_chung.py", "    if d > hom_nay:", "    if False:", "ngay_tuong_lai", "test_ho_so.py"),
+    ("cong-cu/ho_so.py", "            if so not in x_luu:", "            if False:", "chuyen_tay_dang_cho_thieu_xong",
+     "test_ho_so.py"),
+    ("cong-cu/ho_so.py", "        if con_doc_duoc:", "        if False:", "khoi_tao_lai_ban_ke_con_tot", "test_ho_so.py"),
+    # (đối chiếu bản sao ở khoi-tao-lai nay được phép kiểm đủ kiem_day_du bao trùm: không còn là đột biến riêng)
+    ("cong-cu/ho_so.py", "    ten |= {p.stem[len(tien_to):]", "    ten |= set() and {p.stem[len(tien_to):]",
+     "kiem_tat_ca_bat_xoa_ca_ho_so", "test_ho_so.py"),
+    ("nho_chung.py", '{".", "..", "subagents"} & set(', "set() & set(", "khoa_phien_khong_an_toan", "test_ho_so.py"),
+    ("cong-cu/ho_so.py", "    loi += nc.kiem_so(so, ho.dong(), CHO_PHEP_CHUYEN)",
+     "    loi += [] if do else nc.kiem_so(so, ho.dong(), CHO_PHEP_CHUYEN)", "ghi_do_van_kiem_tep_khac", "test_ho_so.py"),
+    ("nho_chung.py", '    if not an_han:\n        return f"không thấy phiên', '    if False:\n        return f"không thấy phiên',
+     "ghi_phai_thay_phien", "test_ho_so.py"),
+    ("cong-cu/ho_so.py", '        if kq == "vang" and ch.dang_ghi:', "        if False:", "ghi_hoi_phai_doc_tep_phien",
+     "test_ho_so.py"),
+    ("nho_chung.py", "van = [x for x in van_ban_mang(loai, d, chay) if not DAU_TAC_TU.search(x)]",
+     "van = van_ban_mang(loai, d, chay)", "nguon_pr_dau_tac_tu", "test_ho_so.py"),
+    ("nho_chung.py", 'return re.search(r"(?<!\\w)" + re.escape(t) + r"(?!\\w)", g) is not None', "return t in g",
+     "trich_cat_giua_tu", "test_ho_so.py"),
+    ("nho_chung.py", "    _don_tam_sot(dich)\n", "\n", "don_tam_sot", "test_ho_so.py"),
+    ("cong-cu/ho_so.py", '    if loi:\n        raise nc.LoiDoiSo("nội dung mới không qua kiểm định dạng',
+     '    if False:\n        raise nc.LoiDoiSo("nội dung mới không qua kiểm định dạng',
+     "trich_co_suy_ra_khong_lam_ket_ho_so", "test_ho_so.py"),
+    ("cong-cu/ho_so.py", 'and os.environ.get("BO_NHO_THU") != "1":', "and False:", "co_thu_can_bien_moi_truong",
+     "test_ho_so.py"),
+    ("cong-cu/chep_nho.py", "and not ten.startswith(rieng))", "and False)", "chep_nho_bo_ban_ke_bot_khac", "test_ho_so.py"),
+    ("cong-cu/kiem_rieng_tu.py", 'r"(?<![0-9A-Fa-f])(?!"', 'r"(?<![0-9A-Fa-f-])(?!"', "bat_duoc", "test_rieng_tu.py"),
+    # ---- việc 2, sửa theo kiểm mù 716ad05 (Neon, Helium)
+    ("cong-cu/ho_so.py", '    so_moi = {k: v for k, v in (ho.so or {}).items() if k != "dang_ghi"}', "    so_moi = {}",
+     "khoi_tao_lai_con_bao_sau_lan_ghi_ke", "test_ho_so.py"),
+    ("cong-cu/ho_so.py", '        if loi:\n            raise nc.LoiNho("hồ sơ hiện tại không qua kiểm, không dựng',
+     '        if False:\n            raise nc.LoiNho("hồ sơ hiện tại không qua kiểm, không dựng', "khoi_tao_lai_kiem_du",
+     "test_ho_so.py"),
+    ("cong-cu/ho_so.py", '    if o.get("dang_ghi"):\n        raise nc.LoiNho(f"gói {goi} chụp giữa',
+     '    if False:\n        raise nc.LoiNho(f"gói {goi} chụp giữa', "khoi_tao_lai_ban_sao_hong", "test_ho_so.py"),
+    ("cong-cu/ho_so.py", "        o = nc.doc_ban_ke(du)", "        o = json.loads(du)", "khoi_tao_lai_ban_sao_hong",
+     "test_ho_so.py"),
+    ("cong-cu/ho_so.py", '    return phan[1] if len(phan) > 1 else ""', "    return phan[1]", "xem_dong_mot_tu",
+     "test_ho_so.py"),
+    ("cong-cu/ho_so.py", "    if ch.kiem_mang:  # PR, commit: có thật trên GitHub", "    if False:",
+     "bac_nguon_pr_co_that or bac_nguon_mang_khong_co", "test_ho_so.py"),
+    ("nho_chung.py", "    ngoai_drive(dich.parent)\n", "\n", "ghi_an_toan_tu_choi_drive", "test_ho_so.py"),
+    ("cong-cu/ho_so.py", "            nc.ngoai_drive(p)", "            pass", "kiem_mang_lam_viec_trong_drive",
+     "test_ho_so.py"),
+    ("nho_chung.py", "    return (*chi_muc._LOI_DOC, ValueError, UnicodeDecodeError)",
+     "    return (OSError, EOFError, ValueError)", "phien_zst_hong_ma_1", "test_ho_so.py"),
+    ("nho_chung.py", '_tim_hoi(chi_muc._mo_dong(p, khoa.endswith(".zst")), ', '_tim_hoi(open(duong_dai(p), "rb"), ',
+     "hoi_phien_zst", "test_ho_so.py"),
+    ("nho_chung.py", '|🤖",', '|🤖|orca orchestration",', "nguon_pr_nhac_ten_lenh", "test_ho_so.py"),
+    ("cong-cu/ho_so.py", "            ch.cho_luu.append((a.nguon, _trich_hoi(cau, trich)))",
+     "            nc.luu_xac_minh(ch.lam_viec, a.nguon, _trich_hoi(cau, trich))", "bo_dem_khong_mo_coi",
+     "test_ho_so.py"),
+    ("cong-cu/chep_nho.py", "    if not drive.is_dir():", "    if False:", "chep_nho_drive_vang", "test_ho_so.py"),
+    ("cong-cu/chep_nho.py", "            os.remove(duong_dai(t))", "            pass", "chep_nho_don_goi_cuc_bo_sot",
+     "test_ho_so.py"),
+    ("cong-cu/chep_nho.py", "            khoa.enter_context(nc.giu_khoa(lam_viec, t))", "            pass",
+     "chep_nho_cho_khoa_ho_so", "test_ho_so.py"),
+    # ---- việc 2, xác nhận hẹp 1c04748
+    ("cong-cu/chep_nho.py", "            if m.name in thay:", "            if False:", "kiem_goi_bat_goi_hong",
+     "test_ho_so.py"),
+    # (so json.loads MANIFEST.json là lớp thứ hai: byte của nó đã được so băm ở `can`, nên không là đột biến riêng)
+    ("cong-cu/chep_nho.py", '    can["MANIFEST.json"] = (hashlib.sha256(du_manifest).hexdigest(), len(du_manifest))',
+     '    thay_mf = None', "kiem_goi_bat_goi_hong or kiem_goi_dung", "test_ho_so.py"),
+    ("cong-cu/chep_nho.py", '    return sorted(f"{tien_to}{t}" for t in ten if _ten_hop_le(t))',
+     '    return sorted(f"{tien_to}{t}" for t in ten)', "chep_nho_tep_la_trong_ho_so", "test_ho_so.py"),
+    ("cong-cu/chep_nho.py", "                if moi:  # hồ sơ tạo sau", "                if False:  # hồ sơ tạo sau",
+     "chep_nho_ho_so_moi_trong_luc_chup", "test_ho_so.py"),
+    ("cong-cu/chep_nho.py", "            with contextlib.ExitStack() as khoa:",
+     "            khoa = contextlib.ExitStack()\n            with contextlib.nullcontext():",
+     "chep_nho_nha_khoa_ho_so_khi_tai_len", "test_ho_so.py"),
 ]
 
 
+def ten_bi_loai(ma):
+    """Tên ca thường có chữ «sai» bị `-k "not sai"` loại khỏi lượt đột biến, nên đột biến báo SỐNG giả (đã gặp ở
+    việc 2). Chỉ ca cố ý sai mới được mang chữ đó: tên bắt đầu `test_sai_` hoặc id tham số `sai-co-y`."""
+    return [t for t in re.findall(r"^def (test_\w+)", ma, re.M) if "sai" in t and not t.startswith("test_sai_")]
+
+
 def main():
+    for t in sorted({x[4] if len(x) > 4 else "test_sua_kiem_mu.py" for x in DOT_BIEN}):
+        loai = ten_bi_loai((GOC / t).read_text("utf-8"))
+        if loai:
+            print(f"LỖI: {t}: ca thường có chữ «sai» trong tên sẽ bị bỏ khỏi lượt đột biến: {loai}")
+            return 2
     tam = pathlib.Path(tempfile.mkdtemp(prefix="dot-bien-"))
     try:
         (tam / "cong-cu").mkdir()
         for p in [*GOC.glob("*.py"), *GOC.glob("cong-cu/*.py")]:
             shutil.copyfile(p, tam / p.relative_to(GOC))  # bản sao trong thư mục tạm
         song = 0
-        for tep, cu, moi, k in DOT_BIEN:
+        for tep, cu, moi, k, *tep_thu in DOT_BIEN:
             dich = tam / tep
             goc = (GOC / tep).read_text("utf-8")
             if goc.count(cu) != 1:
@@ -89,7 +221,7 @@ def main():
             dich.write_text(goc.replace(cu, moi), "utf-8")  # chỉ bản sao trong thư mục tạm
             try:
                 r = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider",
-                                    "test_sua_kiem_mu.py", "-k", f"({k}) and not sai"],
+                                    *(tep_thu or ["test_sua_kiem_mu.py"]), "-k", f"({k}) and not sai"],
                                    cwd=tam, capture_output=True, text=True, encoding="utf-8", timeout=300)
                 bat = r.returncode == 1 and " failed" in r.stdout  # 1: có ca trượt (2+ là lỗi thu thập, không tính)
             except subprocess.TimeoutExpired:

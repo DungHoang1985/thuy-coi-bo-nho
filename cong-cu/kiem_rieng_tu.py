@@ -7,7 +7,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-TEP_CAM = re.compile(r"\.(db|jsonl|zst|tar|sqlite)$|(^|/)(lam|goi|chup|hoi-thoai|bo-nho-chi-muc)/")
+TEP_CAM = re.compile(
+    r"\.(db|jsonl|zst|tar|sqlite)$|(^|/)(lam|goi|chup|hoi-thoai|bo-nho-chi-muc)/"
+    # việc 2–5: tệp nhớ thật và dữ liệu làm việc của chúng (docs/THIET-KE-CHUNG-2-5.md «Riêng tư»)
+    r"|(^|/)(ho-so|bai-hoc|goi-nho|hook-luot|hook-thong-ke|so-dong|sao-luu|khoa|lam-nho)/"
+    r"|(^|/)(MEMORY[^/]*\.md|phan-xa\.json|nguon-da-xac-minh\.json|anh-xa-kho\.json|chep-nho\.json)$")
+# docs/mau-*.md|json (câu tự đặt) không khớp TEP_CAM nên không cần loại trừ riêng; nội dung vẫn quét MAU.
 # Ghép từ mảnh để chính tệp này không tự khớp.
 MAU = re.compile("|".join([
     r"[\w.+-]+@(?:gmail|yahoo|outlook|hotmail|icloud)\.com",
@@ -17,6 +22,9 @@ MAU = re.compile("|".join([
     "claude" + r"\.ai/code/session_",
     "AI" + r"za[0-9A-Za-z_-]{30,}",
     r"-----BEGIN [A-Z ]*PRIVATE" + " KEY",
+    # UUID (dạng mã phiên). UUID giả trong phép thử dùng tiền tố cố định 0000…-4000-8000- và được loại trừ.
+    r"(?<![0-9A-Fa-f])(?!" + "0" * 8 + r"-0000-4000-8000-)[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}"
+    r"-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}(?![0-9A-Fa-f])",
 ]))
 DUOI_CHU = (".py", ".md", ".yml", ".yaml", ".txt", ".json", ".toml", ".cfg", ".ini")
 

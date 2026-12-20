@@ -1,6 +1,6 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 06:00 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 02:27 ngày 21/12/2026 (giờ Việt Nam; hai lần ghi trước đề nhầm giờ). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
@@ -13,7 +13,7 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 | Việc (docs/KE-HOACH.md) | Trạng thái |
 |---|---|
 | 1. Giữ + chỉ mục hội thoại | SẴN SÀNG GỘP về mã: PR nháp #1, nhánh `sua-kiem-mu-antigravity`. Neon DUYỆT `9cfa319`, Helium DUYỆT `8173ad7` (xác nhận hẹp lần 2), CI xanh. Chạy thật 21/12 đạt: đổi 0, mất 0, lạ 0, mã 0, `day_du=True`. Gộp do chủ máy hoặc Thủy Còi quyết. |
-| 2. Hồ sơ theo việc | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-2.md` + `docs/THIET-KE-CHUNG-2-5.md` |
+| 2. Hồ sơ theo việc | Thiết kế bản 3 DUYỆT (Neon, Helium tại `7d67c9d`; PR #1, #2 đã gộp vào `main`). Mã: PR nháp #3, nhánh `viec-2-ho-so` (base `main`). Kiểm mù `716ad05` cả hai CHƯA DUYỆT; xác nhận hẹp `1c04748` Neon DUYỆT, Helium DUYỆT; đã sửa nốt 4 NHẸ (bảng `docs/XU-LY-KIEM-MU-VIEC-2.md` mục «Xác nhận hẹp»). Chờ gộp; chạy thật sau khi gộp do Thủy Còi giao. Chưa thử dùng 10 câu, chưa chạy thật `chep_nho.py`. |
 | 3. Gọt tệp nhớ chính < 25 KB | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-3.md` + `docs/THIET-KE-CHUNG-2-5.md` |
 | 4. Hook UserPromptSubmit | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-4.md` + `docs/THIET-KE-CHUNG-2-5.md` |
 | 5. Sổ bài học | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-5.md` + `docs/THIET-KE-CHUNG-2-5.md` |
@@ -109,6 +109,70 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 - Chưa viết mã, chưa sửa tệp nhớ hay cấu hình nào. Bước kế: Neon và Helium xác nhận hẹp bản 2; DUYỆT rồi mới viết
   mã, mỗi việc một phiên mới.
 - Việc 4 có bước kiểm chứng bắt buộc (chỉ đọc) cách Orca chạy phiên bot trước khi chọn nơi cài hook.
+
+## Mã việc 2 (nhánh `viec-2-ho-so`, 21/12/2026)
+
+- `nho_chung.py` (phần chung việc 2–5): ghi an toàn (khóa, băm lại sát trước khi thay, tệp tạm cùng thư mục,
+  `os.replace`, đọc lại so băm, tệp tạm xóa trong `finally`); sổ dòng chỉ thêm với chính sách chuyển theo mục;
+  lượt ghi nhiều tệp ghi ý định vào bản kê trước (`dang_ghi`), lệnh ghi kế hoàn tất nếu máy tắt giữa chừng;
+  nguồn `phien:`, `hoi:`, PR, commit; tên tệp; mã 0/1/2.
+- `cong-cu/ho_so.py`: `tao`, `them-chot`, `them-bac`, `them-cho`, `xong-cho`, `them-loi`, `xem`, `kiem`,
+  `khoi-tao-lai --xac-nhan`. Mỗi lệnh ghi kiểm bản kê và định dạng trước khi ghi; nguồn mới kiểm lúc ghi.
+- `cong-cu/chep_nho.py`: gói `<drive>/nho/<bot>/nho-<giờ>-<băm12>.tar.zst` (thêm thư mục con theo bot so với
+  thiết kế, để nhiều bot không chung băm gần nhất). Gồm cả `nguon-da-xac-minh.json` (Helium NHẸ 2).
+- `kiem_rieng_tu.py`: `TEP_CAM` thêm thư mục và tệp nhớ (cả `lam-nho/`, `chep-nho.json`), `MAU` thêm UUID (trừ
+  tiền tố giả `00000000-0000-4000-8000-`), loại trừ tên `docs/mau-*.md|json` (nội dung vẫn quét).
+- Neon NHẸ 2 (phiên chạy dài: khóa đã có trong chỉ mục mà câu mới chưa vào): xử lý bằng đọc thẳng tệp phiên gốc
+  (cùng bộ lọc `chi_muc.doc_claude`/`doc_codex`) khi chỉ mục chưa khớp, thay cho nới ân hạn. Không có tệp phiên
+  mà khóa có trong chỉ mục thì lỗi ngay (không cho «trích ở phiên khác» lọt nhờ ân hạn).
+- Nguồn `hoi:`: tệp phiên gốc bị dọn thì dựa vào bản xác minh lúc ghi (`nguon-da-xac-minh.json`).
+- Định dạng dòng chốt trong mã (thiết kế chỉ ghi khung): Đang chờ `- D-<n> [SUY RA]? <việc> — <ngày>`; lưu trữ
+  thêm dòng `- X-<n> xong D-<k> — <ngày>`; Đã bác mở lại ghi «mở bởi»; nguồn `hoi:` kèm `— câu «…»`. Mẫu:
+  `docs/mau-ho-so.md` (có phép thử giữ mẫu khớp mã).
+- Chặn lỗi lặp: ca thường có chữ «sai» trong tên bị `-k "not sai"` loại khỏi lượt đột biến, đột biến báo SỐNG
+  giả (gặp 2 lần trong lượt này). `dot_bien.py` giờ dừng mã 2 nếu tệp phép thử có tên như vậy; có ca thử.
+- Ca thử: `test_ho_so.py` (70 ca cố ý sai), `test_rieng_tu.py` thêm 17; bước đột biến thêm 37 (tổng 74);
+  mốc ca cố ý sai 255.
+- Phản biện chỉ đọc (Opus, trên `0d14bee`, CHƯA DUYỆT: 2 NẶNG, 6 VỪA, 11 NHẸ). Đã sửa:
+  - NẶNG `khoi-tao-lai` rửa được dòng bị xóa: nay chỉ chạy khi bản kê thiếu hay hỏng, bắt buộc `--tu-goi`
+    (gói `chep_nho`), mọi dòng của bản kê trong gói phải còn; số dòng mới ghi vào bản kê, `kiem` báo mãi.
+  - NẶNG `kiem` không tên bỏ sót hồ sơ bị xóa cả tệp: liệt kê hợp tệp chính, lưu trữ và bản kê.
+  - VỪA khóa phiên có `\`/`..` đọc tệp ngoài thư mục nguồn: chỉ `[A-Za-z0-9._-]`, cấm `..`, `subagents`,
+    đường thật phải nằm dưới gốc nguồn. VỪA ghi dở trả sớm bỏ qua mọi phép kiểm: nay so tệp ở băm sau với
+    bản kê mới, tệp ở băm trước với `dong_truoc`, kiểm hình dạng `dang_ghi`. VỪA trích có `[SUY RA]` làm kẹt
+    hồ sơ: nội dung mới phải qua `kiem_dang` trước khi ghi. VỪA ân hạn lúc ghi và cờ thử ở lệnh ghi: lúc ghi
+    phải thấy phiên (cả `hoi:` phải đọc tệp gốc), cờ thử cần `BO_NHO_THU=1`. VỪA UUID sau dấu «-» (mã Codex)
+    lọt: bỏ «-» khỏi lookbehind, có ca thử. VỪA (thiết kế) nguồn PR/commit do tác tử viết: bỏ đoạn mang dấu
+    tác tử.
+  - NHẸ đã sửa: D chuyển tay thiếu dòng `X`; tệp tạm sót dọn dưới khóa, OSError thành mã 1; tách khỏi Drive;
+    phép thử `[SUY RA]` bám thông điệp của chính phép kiểm; bỏ `MAU_TU_DAT` (mã chết); thêm đột biến còn thiếu;
+    ngày sai trong Đã bác không làm rơi báo cáo; khóa `subagents`; `chep_nho` không gói bản kê của bot khác;
+    khớp trích theo ranh giới từ.
+  - Giữ nguyên, có lý do: trích bỏ chữ «không» ở đầu vẫn khớp nếu phần còn lại đúng nguyên văn và trọn từ
+    (không phát hiện tổng quát được; bên soát cân nhắc ngưỡng); PR/commit tác tử viết mà không có dấu vẫn lọt
+    (giới hạn của nguồn mạng, ghi để kiểm mù xét); `THAY CHO` không miễn kiểm nguồn dòng cũ (lúc ghi đã bắt
+    phải thấy phiên nên dòng cũ sẽ vào chỉ mục); `nguon-da-xac-minh.json` dùng chung vẫn vào gói mỗi bot (nhỏ).
+- Kiểm mù `716ad05` (Neon 2 NẶNG 4 VỪA 2 NHẸ; Helium 4 VỪA 5 NHẸ): 17 điểm gộp 11 nhóm, sửa 16 điểm và ý 5c,
+  bác ý 5a, 5b (dẫn chứng trong bảng). Ba loại lỗi lặp được chặn bằng máy ở gốc: bản kê ghi ra phải qua đủ
+  `kiem_day_du`; kiểm tách Drive ở cửa ghi `ghi_an_toan`/`giu_khoa`; mã dòng qua một hàm, có phép quét mã.
+  Bảng: `docs/XU-LY-KIEM-MU-VIEC-2.md`. Ca cố ý sai việc 2: 91 trong `test_ho_so.py`, 17 trong
+  `test_rieng_tu.py`; mốc CI 276; bước đột biến 88.
+- Xác nhận hẹp `1c04748`: Neon, Helium DUYỆT (chấp nhận bác 5a, 5b), còn 4 NHẸ về `chep_nho` (đọc lại gói
+  chưa so `MANIFEST.json` và trùng tên; tệp `.md` lạ trong `ho-so/` làm thoát mã 2; hồ sơ tạo trong lúc chụp;
+  giữ khóa hồ sơ suốt lúc tải lên). Đã sửa cả bốn, có ca cố ý sai; mốc CI 284, bước đột biến 93.
+- Còn lại của việc 2: đặt lịch `chep_nho.py` cùng `dong-bo.py` (lịch Orca, ngoài repo); thử dùng 10 câu trên 3 dự án nhiều bàn giao nhất (cần dựng hồ sơ thật trong
+  `<bot>/memory/ho-so/`: chủ máy hay Thủy Còi cho phép ghi vào thư mục nhớ bot thật trước); chạy thật
+  `chep_nho.py` (tạo tệp mới trên Drive) qua hàng đợi máy; lịch chạy cùng `dong-bo.py`.
+
+## Điểm NHẸ từ xác nhận hẹp `7d67c9d` để lại cho lượt sau
+
+- Việc 3 (Neon): `goi_nho.py kiem` chỉ kiểm bảo toàn bội số và dòng mới trên `MEMORY.nhap.md` cộng các tệp `dich`
+  MỚI khai trong `anh-xa.json`; tệp có sẵn trong `--that` (`bai-hoc/loi.md`, `ho-so/*.md`) chỉ kiểm tồn tại liên kết.
+- Việc 5 (Neon): (a) mốc 30 ngày tính từ `max(ngày gap/bat cuối, ngày gán chan)`, lưu ngày gán `chan`;
+  (b) từ chối `gop` vào bài đang `da-gop-vao` (tránh chuỗi A → B → C làm rơi `gap` của A).
+- Việc 4 (Helium): chỉ cập nhật `_chay.txt` ở pha 4b khi bảng phản xạ đã nạp và dò xong không lỗi; ca thử bảng
+  phản xạ hỏng thì không cập nhật `_chay.txt`.
+- Đã xử lý trong việc 2: Neon NHẸ 2 (phiên chạy dài), Helium NHẸ 2 (`nguon-da-xac-minh.json` vào gói `chep_nho`).
 
 ## Đang chờ / việc kế
 
