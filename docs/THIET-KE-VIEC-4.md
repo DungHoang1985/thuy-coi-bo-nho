@@ -1,48 +1,88 @@
-# Thiết kế việc 4 · Hook `UserPromptSubmit`: nhắc giờ và phản xạ cụm từ → đường dẫn
+# Thiết kế việc 4 · Hook `UserPromptSubmit`: nhắc giờ (4a), phản xạ cụm từ → đường dẫn (4b)
 
-Bản 21/12/2026, chờ soát. Chưa viết mã, chưa sửa cấu hình nào. Số đo 21/12: cấu hình chung đã có đúng một hook
-`UserPromptSubmit` (hook của Orca, chạy nền). Hook mới phải đứng cạnh, không thay hook đó.
+Bản 2 (21/12/2026), sau kiểm mù. Chưa viết mã, chưa sửa cấu hình nào. Phần chung ở
+`docs/THIET-KE-CHUNG-2-5.md`. Cấu hình chung hiện có đúng một hook `UserPromptSubmit` (hook Orca, chạy nền).
+Hook mới đứng cạnh, không thay hook đó. Bật làm hai bước: 4a trước, 4b sau khi đo xong.
 
 ## Mục tiêu
-Mỗi lượt người dùng gửi, chèn ngắn vào ngữ cảnh:
-- (a) một dòng giờ Việt Nam: thứ, ngày, giờ:phút, buổi, và cách lượt trước bao lâu;
-- (b) nếu lời có cụm từ đã đăng ký thì thêm tối đa 3 ĐƯỜNG DẪN tệp, không chèn nội dung.
+- 4a: mỗi lượt chèn một dòng giờ Việt Nam: thứ, ngày, giờ:phút, buổi, cách lượt trước CỦA CÙNG PHIÊN.
+- 4b: thêm tối đa 3 ĐƯỜNG DẪN tệp ứng với cụm từ đã đăng ký; không chèn nội dung.
 
-## Tệp đụng tới
-- Repo: `cong-cu/hook_nhac.py`, `cong-cu/cai_hook.py` (cài/gỡ), `docs/mau-phan-xa.json` (cụm tự đặt).
-- Ngoài repo: bảng phản xạ thật ở thư mục nhớ của bot; trạng thái lượt trước `<lam_viec>/hook-luot.json`.
-- Cấu hình, ưu tiên phạm vi hẹp: `<bot>/.claude/settings.local.json` (chỉ phiên của bot). Cấu hình chung
-  `~/.claude/settings.json` chỉ khi chủ máy chọn cho mọi phiên.
+## Hợp đồng với Claude Code (kiểm lại bằng skill update-config trước khi viết mã)
+- Vào: JSON trên `stdin` (`session_id`, `prompt`, `cwd`, `hook_event_name`).
+  - Đọc tối đa 2 MiB.
+  - Quá cỡ, JSON hỏng hay rỗng: in mỗi dòng giờ, không có khoảng cách lượt, không đọc bảng phản xạ.
+- Ra: văn bản thuần trên `stdout`, mã 0. Không bao giờ thoát mã 2 (mã chặn lượt). Lỗi bất kỳ: mã 0, không in.
+- Lệnh trong cấu hình dùng đường dẫn TUYỆT ĐỐI: `"<python.exe>" -I -X utf8 "<repo>/cong-cu/hook_nhac.py"`,
+  `timeout` 2 giây.
 
-## Sao lưu và gỡ (bắt buộc trước khi sửa cấu hình)
-1. Chép tệp cấu hình sang `<tên>.bak-<YYYYMMDD-HHMMSS>` cùng thư mục: tạo mới, không đè; đọc lại so băm.
-2. `cai_hook.py --cai` đọc JSON và thêm đúng một mục có dấu nhận (lệnh chứa `hook_nhac.py`). Ghi tệp tạm rồi
-   thay nguyên khối; đọc lại kiểm JSON hợp lệ, hook Orca còn nguyên, các khóa khác không đổi.
-3. Gỡ: `cai_hook.py --go` xóa đúng mục có dấu nhận, rồi kiểm như bước 2. Cách tay: mở tệp, xóa mục chứa
-   `hook_nhac.py`, hoặc chép lại bản `.bak` nếu băm phần còn lại trùng bản sao lưu.
-4. Làm theo skill update-config. Công cụ lưu hội thoại (việc 1) vẫn không bao giờ ghi cấu hình.
+## Chọn nơi cài (bước kiểm chứng bắt buộc, chỉ đọc)
+- Đọc cách Orca khởi chạy phiên bot: dòng lệnh, `cwd`, `--settings`, `CLAUDE_CONFIG_DIR` của tiến trình đang
+  chạy.
+- Nếu phiên bot chạy với `cwd` là thư mục bot thì cài ở `<bot>/.claude/settings.local.json`. Không thì dùng cấu
+  hình chung, kèm cờ tường minh `--cau-hinh-chung`.
+- Ghi kết quả kiểm chứng vào thiết kế trước khi cài.
 
-## Bất biến
-1. Không bao giờ chặn lượt: mọi lỗi thì thoát 0 và không in gì. Đặt timeout 2 giây; mục tiêu dưới 300 ms.
-2. Chỉ in đường dẫn, tối đa 3; không đọc nội dung tệp đích, không gọi mạng hay AI.
-3. Khớp cụm dài (ít nhất 2 từ hay 8 ký tự), bỏ dấu, khớp trọn từ.
-4. Không chèn khi lời là tin tự động: `[phien-cache]`, lời giao việc tác tử (dùng luật của `loc.py`).
-5. Chỉ ghi tệp trạng thái của chính nó, qua tệp tạm + thay; lỗi ghi thì bỏ qua.
-6. Giờ lấy theo múi Asia/Ho_Chi_Minh (`chung.py`), không theo múi máy.
+## Lọc tin máy, trước mọi việc khác
+- Thêm hàm công khai thuần `loc.la_tin_may(prompt)`: chạy `go_boc` rồi áp các luật máy hiện có (`[phien-cache]`,
+  lời giao worker, thư tác tử). Một nguồn luật duy nhất, có ca thử.
+- Đo thời gian nạp `loc.py`. Nếu quá 50 ms thì tách luật sang `loc_may.py` dùng chung cho cả `loc.py` lẫn hook.
+- Tin máy: không in gì và KHÔNG đọc hay ghi tệp trạng thái (giữ ấm cache, không làm lệch mốc lượt).
 
-## Mô hình đe dọa
-Trong phạm vi: khớp nhầm gây nhiễu; hook chậm hay treo; cấu hình JSON hỏng sau khi sửa; hai phiên ghi tệp
-trạng thái cùng lúc; bảng phản xạ hỏng; đồng hồ máy đổi múi. Ngoài phạm vi: người dùng tự sửa tay cấu hình.
+## Trạng thái và thời gian
+- Mốc lượt theo phiên: `<lam_viec>/hook-luot/<session_id>.txt` (ổ D). Chỉ nhận `session_id` dạng UUID, khác
+  thì bỏ phần khoảng cách.
+- Đồng hồ lùi (`bây giờ < mốc`): không in khoảng cách.
+- Mỗi ngày tối đa một lần, dọn mốc cũ quá 30 ngày.
+- Ghi an toàn theo phần chung (tệp tạm cùng thư mục, `finally`). Lỗi ghi thì bỏ qua.
+- Giờ dùng `chung.VN` (UTC+7 cố định), không dùng `zoneinfo` (Windows có thể thiếu `tzdata`).
 
-## Phép thử (ca cố ý sai phải trượt)
-- Giờ: định dạng, buổi theo mốc (sáng, trưa, chiều, tối, khuya), khoảng cách lượt.
-- Khớp: bỏ dấu; trọn từ (một cụm không được khớp vào giữa một từ khác); tối đa 3.
-- Lỗi: bảng hỏng, tệp trạng thái khóa hay cấu hình lạ thì mã 0 và không in gì. Tin tự động thì không chèn.
-- `cai_hook.py`: cài rồi gỡ ra đúng tệp ban đầu (so băm). Hook Orca còn nguyên. Tệp `.bak` không bị đè.
-- Mỗi phép kiểm có ca cố ý sai và vào bước đột biến CI.
-- Đo trước khi bật: `hook_nhac.py --thu-lich-su` chạy trên lời người dùng thật (chỉ mục việc 1, ngoài repo).
-  Đếm lượt có chèn và đọc mẫu khớp nhầm. Chỉ bật khi khớp nhầm không quá 5% số lượt có chèn và chủ máy duyệt.
+## Phản xạ (4b)
+- Chỉ dò 8 KiB đầu của lời, sau khi bỏ khối mã và đoạn dán dài. Lời quá 50 KiB thì bỏ dò, vẫn in giờ.
+- Khớp:
+  - cụm 2 từ phải khớp CÓ DẤU, NFC, trọn từ;
+  - cụm từ 3 từ trở lên được khớp bỏ dấu;
+  - cụm ngắn hơn 8 ký tự bị `--kiem-bang` từ chối.
+- Chọn tất định: cụm dài hơn trước, hòa thì theo thứ tự bảng. Khử trùng đường dẫn; tối đa 3.
+- Bảng ở ổ D. `--kiem-bang` từ chối đích trên `G:` hay đường dẫn mạng, đích không tồn tại, cụm trùng. Lúc chạy
+  không `stat` đích nào.
+- Ghi ngày khớp gần nhất theo mã cụm vào `<lam_viec>/hook-thong-ke/` (cho việc 5 biết hook còn chạy).
+
+## `cai_hook.py`: sao lưu, cài, gỡ
+- Sao lưu tệp cấu hình vào `<lam_viec>/sao-luu/<tên>-<thời điểm>-<uuid>.bak` (mở `xb`, không đè, ổ D), đọc lại so
+  băm.
+- `--cai` thêm MỘT phần tử nhóm riêng vào mảng `hooks.UserPromptSubmit`, có dấu nhận `hook_nhac.py`:
+  - lũy đẳng: đã có thì không thêm;
+  - tệp chưa có thì tạo;
+  - giữ UTF-8 không BOM và mọi khóa khác;
+  - hook Orca giữ nguyên.
+- `--go` xóa đúng phần tử có dấu nhận.
+- Khôi phục tay: chép lại `.bak`, chỉ khi băm phần ngoài hook vẫn trùng.
+- Bất biến cũ «công cụ việc 1 không ghi cấu hình» giữ nguyên. `cai_hook.py` là công cụ riêng, chạy tay một lần có
+  người duyệt; câu đó trong `AGENTS.md` sẽ được ghi rõ phạm vi khi cài.
+
+## Phép thử (ca cố ý sai phải trượt, đưa vào bước đột biến CI)
+- Lọc và lỗi đầu vào:
+  - tin `[phien-cache]` không in và không chạm trạng thái;
+  - `stdin` rỗng, hỏng hay 3 MiB: mã 0;
+  - không bao giờ ra mã 2.
+- Trạng thái và giờ:
+  - hai `session_id` độc lập; đồng hồ lùi không in số âm;
+  - giờ và buổi theo mốc;
+  - `session_id` lạ không tạo tệp.
+- Phản xạ: dấu; trọn từ; cụm 2 từ không khớp bỏ dấu; tối đa 3 đường dẫn, khử trùng; thứ tự tất định; lời 200 KB
+  dưới 300 ms.
+- `cai_hook.py`:
+  - cài hai lần chỉ một mục;
+  - cài rồi gỡ: JSON đã phân tích bằng bản đầu;
+  - `.bak` không bị đè; thiếu cờ thì không ghi cấu hình chung;
+  - hook Orca còn nguyên.
+- Đo trước khi bật, chạy tuần tự qua `cho_may.py`:
+  - độ trễ khởi động lạnh thật trên máy (đạt khi dưới 300 ms);
+  - `--thu-lich-su` đọc theo con trỏ trên ít nhất 200 lượt thật, in tổng lượt, % lượt có chèn, và mẫu để chấm
+    tay.
+  - 4b bật khi khớp nhầm không quá 5% trên mẫu chấm và chủ máy duyệt.
 
 ## Không làm
-- Không chèn nội dung tệp; không thêm hook sự kiện khác; không sửa hay thay hook Orca.
-- Không cài khi chưa có số đo khớp nhầm và chưa được duyệt; không ghi cấu hình mà không có bản `.bak`.
+- Không chèn nội dung tệp; không gọi mạng hay AI; không thêm hook sự kiện khác; không sửa hook Orca.
+- Không cài khi chưa kiểm chứng nơi cài và chưa có `.bak`.

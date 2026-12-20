@@ -1,45 +1,63 @@
 # Thiết kế việc 2 · Hồ sơ theo dự án/việc thay bàn giao theo ngày
 
-Bản 21/12/2026, chờ soát. Chưa viết mã. Số đo 21/12: thư mục nhớ của bot có 35 tệp, 22 tệp đặt tên theo ngày
-(19 tệp bàn giao, 2 tệp quyết định).
+Bản 2 (21/12/2026), sau kiểm mù. Chưa viết mã. Phần chung (ghi an toàn, sổ dòng chỉ thêm, nguồn, riêng tư, sao
+lưu Drive) ở `docs/THIET-KE-CHUNG-2-5.md`. Số đo 21/12: 35 tệp nhớ, 22 tệp đặt tên theo ngày.
 
 ## Mục tiêu
-Phiên sau tìm được «đã chốt gì, đã bác gì và vì sao» theo VIỆC, không phải lần theo ngày. Mỗi hồ sơ một
-dự án/việc, các mục: Từ khóa · Mục tiêu · Đã chốt · Đã bác và vì sao · Lỗi đã mắc · Đang chờ · Nguồn. Bàn giao
-của phiên chính vẫn viết, nhưng chỉ trỏ vào hồ sơ thay vì chép lại quyết định.
+Phiên sau tìm được «đã chốt gì, đã bác gì và vì sao» theo VIỆC, không lần theo ngày, và không đề xuất lại cách
+đã bác. Mỗi hồ sơ một dự án/việc, 7 mục: Từ khóa · Mục tiêu · Đã chốt · Đã bác và vì sao · Lỗi đã mắc ·
+Đang chờ · Nguồn. Bàn giao phiên chính vẫn viết, nhưng trỏ vào hồ sơ thay vì chép quyết định.
 
 ## Tệp đụng tới
-- Mới: `~/.orca/bots/<bot>/memory/ho-so/<du-an>--<viec>.md` (ngoài repo; bản sao lên Drive theo KE-HOACH).
-- Repo: `docs/mau-ho-so.md` (mẫu rỗng, câu tự đặt), `cong-cu/ho_so.py` (kiểm cấu trúc, liệt kê, tạo nháp).
-- Chỉ đọc: các tệp bàn giao theo ngày, chỉ mục lời người dùng của việc 1 (`tra.py`).
+- Ngoài repo: `~/.orca/bots/<bot>/memory/ho-so/<du-an>--<viec>.md`. Tên theo quy tắc chung; đúng một `--`
+  ngăn dự án và việc.
+- Repo: `cong-cu/ho_so.py`, `docs/mau-ho-so.md` (câu tự đặt), phần mở rộng `kiem_rieng_tu.py`.
+- Chỉ đọc: bàn giao theo ngày; chỉ mục việc 1 (`mode=ro`); tệp phiên gốc (nguồn `hoi:`).
 
-## Cấu trúc một dòng
-- Đã chốt: `- [NGƯỜI DÙNG] «nguyên văn» — <ngày>, phiên <mã>`. Chỉ nhận lời người dùng có nguồn.
-- Đã bác: `- <phương án> — bác bởi <ai> ngày <ngày> vì <lý do> — nguồn <mã phiên|PR>`.
-- Mọi điều tác tử suy ra ghi `[SUY RA]` và chỉ được nằm ở Mục tiêu, Đang chờ hay Lỗi đã mắc.
-- Lỗi đã mắc: một dòng trỏ tới bài trong sổ bài học (việc 5), không chép bài.
+## Ghi chỉ qua công cụ
+- Lệnh ghi: `tao`, `them-chot`, `them-bac`, `them-cho`, `xong-cho`, `them-loi`. Mỗi lệnh ghi an toàn và cập
+  nhật bản kê dòng (phần chung 1–2).
+- Tác tử không sửa tay; sửa tay bị `kiem` phát hiện.
+
+## Cấu trúc dòng (mỗi dòng có mã `C-<n>`, `B-<n>`, …)
+- Đã chốt: `- C-<n> [NGƯỜI DÙNG] «nguyên văn» — <ngày> — <nguồn>`. Nguồn theo phần chung 3.
+- Đổi ý: thêm dòng mới `C-<m> … [THAY CHO C-<n>]`, không sửa dòng cũ. `ho_so.py xem` chỉ hiện dòng còn hiệu
+  lực, và ghi rõ dòng nào bị thay.
+- Đã bác: `- B-<n> <phương án> — bác bởi <ai> <ngày> vì <lý do> — <nguồn>`. Mở lại thì thêm `B-<m> [MỞ LẠI B-<n>] …`.
+- `[SUY RA]` chỉ được ở Mục tiêu, Đang chờ, Lỗi đã mắc.
+- Lỗi đã mắc: trước việc 5 dùng dạng tạm (phần chung, mục phụ thuộc), sau đó là `BH-<số>`.
 
 ## Bất biến
-1. «Đã chốt» chỉ có dòng `[NGƯỜI DÙNG]` kèm mã phiên; trích đoạn phải tìm thấy trong chỉ mục việc 1 (so bỏ dấu).
-2. «Đã bác» chỉ thêm, không xóa, không sửa. Đổi ý thì thêm dòng «mở lại ngày …, vì …».
-3. Công cụ không sửa hay xóa tệp bàn giao cũ. Chuyển sang hồ sơ là tạo tệp mới.
-4. Ghi hồ sơ qua tệp tạm + đổi tên; lệch mtime so với lúc đọc thì dừng (hai phiên ghi chen).
-5. Repo không chứa hồ sơ thật, chỉ mẫu tự đặt (`kiem_rieng_tu.py` giữ).
+1. Đã chốt chỉ nhận `[NGƯỜI DÙNG]` có nguồn kiểm được. Trích đoạn nằm trong ĐÚNG phiên ghi trên dòng, đủ 4 từ và
+   16 ký tự, khớp nguyên văn NFC.
+2. Đã chốt và Đã bác chỉ thêm. Không xóa, không sửa, không chuyển lưu trữ. Đã bác luôn nằm trọn trong tệp chính.
+3. Chỉ «Đang chờ» đã xong được chuyển NGUYÊN VĂN sang `ho-so/luu-tru/<tên>.md` (băm dòng phải có ở tệp đích).
+   Hồ sơ quá 400 dòng thì báo để tách việc, không tự cắt.
+4. Công cụ không sửa, không xóa tệp bàn giao cũ.
+5. Repo không có hồ sơ thật (`kiem_rieng_tu.py` chặn, có ca thử).
 
 ## Mô hình đe dọa
-Trong phạm vi: tác tử bịa «đã chốt» không có nguồn hay diễn đạt lại làm lệch nghĩa; hai phiên ghi cùng hồ sơ;
-hồ sơ phình (mỗi mục quá 30 dòng thì chuyển phần cũ sang `ho-so/luu-tru/`, để lại dòng trỏ); mã phiên sai.
-Ngoài phạm vi: người dùng tự sửa tay hồ sơ (công cụ chỉ báo, không chặn).
+- Trong phạm vi:
+  - tác tử bịa «đã chốt», trích câu ngắn kiểu «ok», hay gắn nhầm mã phiên;
+  - quyết định đi qua hộp hỏi hay bình luận PR (ngoài chỉ mục);
+  - phiên đang chạy chưa vào chỉ mục;
+  - hai phiên ghi chen; sửa tay; quyết định cũ hết hiệu lực mà vẫn bị áp; lệch dấu đổi nghĩa (`bỏ`/`bộ`).
+- Ngoài phạm vi: chủ máy cố ý sửa tay (vẫn bị báo, không chặn).
 
-## Phép thử (ca cố ý sai phải trượt)
-- `ho_so.py --kiem`: đủ 7 mục; dòng Đã chốt có `[NGƯỜI DÙNG]`, mã phiên hợp lệ, trích đoạn có trong chỉ mục.
-  Ca sai: thiếu nguồn; trích đoạn không có trong chỉ mục; `[SUY RA]` trong Đã chốt.
-- So với bản trước: dòng Đã bác không mất. Ca sai: xóa một dòng Đã bác.
-- Ghi chen: hai lần ghi cùng lúc, lần sau phải dừng. Ca sai: bỏ kiểm mtime.
-- Thử dùng: dựng hồ sơ cho 3 dự án có nhiều bàn giao nhất. Bên soát đặt 10 câu «đã chốt gì về X, vì sao bỏ Y».
-  Hỏi trên phiên mới, so với nguồn; đạt khi trả lời đúng ít nhất 9/10 và không câu nào dẫn quyết định sai.
+## Phép thử (mỗi phép có ca cố ý sai phải trượt, đưa vào bước đột biến CI)
+- Nguồn:
+  - Ca sai: thiếu nguồn; trích đoạn có ở phiên KHÁC; trích dưới 4 từ; lệch dấu; `[SUY RA]` trong Đã chốt; dòng
+    Đã chốt không nhãn.
+  - Ca đúng: `hoi:` với bản ghi hộp hỏi giả; `[CHỜ CHỈ MỤC]` còn hạn đạt, quá hạn trượt.
+  - CI dùng chỉ mục và tệp phiên giả qua `--chi-muc <tệp>` và `--nguon-phien <thư mục>`.
+- Chỉ thêm. Ca sai: xóa, hay sửa tại chỗ, một dòng Đã chốt hoặc Đã bác; chuyển dòng Đã bác sang `luu-tru/`.
+- Ghi chen. Ca sai: tắt kiểm băm, phiên thứ hai ghi đè.
+- Thay thế. Ca sai: `xem` vẫn hiện dòng đã bị `THAY CHO`.
+- Thử dùng: dựng hồ sơ 3 dự án có nhiều bàn giao nhất, từng hồ sơ có người duyệt. Bên soát đặt 10 câu:
+  - ít nhất 3 câu về đã bác hay mở lại;
+  - 2 câu ngoài hồ sơ (phải đáp «chưa có trong hồ sơ»).
+  Hỏi tuần tự trên phiên mới. Đạt khi đúng ít nhất 9/10 và không bịa quyết định nào.
 
 ## Không làm
-- Không chuyển hàng loạt bằng AI rồi ghi đè; mỗi hồ sơ tạo nháp rồi có người duyệt.
-- Không xóa, không đổi tên bàn giao cũ; dọn là việc của chủ máy sau khi hồ sơ đủ.
-- Không gộp sổ bài học vào hồ sơ; không đưa hồ sơ thật lên repo công khai.
+- Không chuyển hàng loạt bằng AI rồi ghi đè; không xóa hay đổi tên bàn giao cũ.
+- Không lưu trữ dòng Đã chốt hay Đã bác; không gộp sổ bài học vào hồ sơ; không đưa hồ sơ thật lên repo.
