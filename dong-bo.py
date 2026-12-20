@@ -1,0 +1,185 @@
+"""Một lệnh làm cả hai việc: đóng gói hội thoại lên Drive rồi cập nhật chỉ mục.
+
+    python -I -X utf8 dong-bo.py            đóng gói + chỉ mục
+    python -I -X utf8 dong-bo.py --chep     chỉ đóng gói lên Drive
+    python -I -X utf8 dong-bo.py --chi-muc  chỉ cập nhật chỉ mục (từ nguồn trên máy)
+    python -I -X utf8 dong-bo.py --kiem     đối chiếu danh mục với Drive và máy (chỉ đọc; đọc sha256 mọi gói)
+    python -I -X utf8 dong-bo.py --khoi-phuc <khóa hay mã phiên> --ra <tệp MỚI> [--goi <tên gói>]
+    python -I -X utf8 dong-bo.py --dung-lai-chi-muc --ra <tệp .db MỚI>   chỉ mục chỉ từ các gói trên Drive
+    python -I -X utf8 dong-bo.py --kiem-giu-phien [3650]
+                                            CHỈ ĐỌC cleanupPeriodDays trong ~/.claude/settings.json,
+                                            thiếu hay nhỏ hơn thì cảnh báo (mã ra 1), không bao giờ ghi
+
+Drive chỉ được THÊM tệp: mỗi lượt một gói bất biến + manifest (xem đầu goi.py). Ngắt giữa chừng rồi chạy lại là
+tiếp tục. Chỉ một bản chạy một lúc (khóa tệp). Mã ra: 0 đủ hoặc chép có bản chờ bền trong ngưỡng; 1 chưa đủ hay có báo động (lỗi đóng gói, gói
+thiếu/hỏng, tệp bị máy xóa mà chưa lưu, lỗi đọc/duyệt); 2 không thấy Drive, sai cấu hình hay sai tham số;
+3 đã có bản đang chạy; 4 (khôi phục) đã ghi ra nhưng có thể không phải bản mới nhất
+(gói mới hơn vắng/hỏng, đồng hồ lệch: xem cảnh báo).
+"""
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+from datetime import datetime
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I bỏ thư mục script
+
+import cau_hinh_claude  # noqa: E402
+import chi_muc  # noqa: E402
+import an_toan  # noqa: E402
+import goi  # noqa: E402
+from chung import VN, CauHinh  # noqa: E402
+
+
+khoa_mot_ban = an_toan.khoa_mot_ban
+
+
+def lich_orca(db):
+    """Nhớ cả prompt của lịch Orca đã xóa: thêm vào bảng, không bao giờ bớt."""
+    db.execute("CREATE TABLE IF NOT EXISTS lich(prompt TEXT PRIMARY KEY)")
+    orca = shutil.which("orca")
+    if orca:
+        try:
+            r = subprocess.run([orca, "automations", "list", "--json"], capture_output=True,
+                               encoding="utf-8", timeout=30)
+            kq = json.loads(r.stdout).get("result")
+            muc = kq.get("automations", []) if isinstance(kq, dict) else kq or []
+            for a in muc:
+                if a.get("prompt"):
+                    db.execute("INSERT OR IGNORE INTO lich VALUES(?)", (a["prompt"].strip(),))
+        except (OSError, ValueError, AttributeError, subprocess.TimeoutExpired):
+            pass
+    return [r[0] for r in db.execute("SELECT prompt FROM lich")]
+
+
+def bao(s):
+    print(f"{datetime.now(VN):%H:%M:%S} {s}", flush=True)
+
+
+def _gon(dc):
+    """Kết quả -> số liệu gọn (danh sách thì đếm)."""
+    return {k: (len(v) if isinstance(v, list) else v) for k, v in dc.items()}
+
+
+BAO_DONG = goi.BAO_DONG
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--chi-muc", action="store_true")
+    ap.add_argument("--kiem", action="store_true")
+    ap.add_argument("--chep", action="store_true")
+    ap.add_argument("--khoi-phuc", metavar="MAU")
+    ap.add_argument("--dung-lai-chi-muc", action="store_true")
+    ap.add_argument("--goi", metavar="TEN_GOI")
+    ap.add_argument("--ra")
+    ap.add_argument("--kiem-giu-phien", type=int, nargs="?", const=cau_hinh_claude.MUC_MONG_MUON,
+                    metavar="SO_NGAY")
+    a = ap.parse_args(argv)
+    ch = CauHinh()
+    loi_tach = an_toan.kiem_tach_roi(ch.drive, ch.lam_viec, goc_drive=ch.drive.parent)
+    if loi_tach:  # mọi thao tác ghi cục bộ (chỉ mục, danh mục, trang-thai.json) sẽ đụng tệp trên Drive
+        bao("LỖI: " + loi_tach)
+        return 2
+    if a.kiem_giu_phien is not None:  # chỉ đọc, không bao giờ ghi settings.json
+        kq = cau_hinh_claude.kiem_thoi_han(ch.settings_claude, a.kiem_giu_phien)
+        bao(("CẢNH BÁO: " + kq["canh_bao"]) if kq["canh_bao"] else f"cleanupPeriodDays = {kq['gia_tri']}: đủ")
+        return 0 if kq["dat"] else 1
+    if (a.kiem or a.khoi_phuc or a.dung_lai_chi_muc) and not ch.drive.parent.exists():
+        bao(f"LỖI: không thấy {ch.drive.parent} (Google Drive chưa chạy?)")
+        return 2
+    if a.khoi_phuc:
+        if not a.ra:
+            bao("LỖI: cần --ra <tệp MỚI>")
+            return 2
+        if os.path.lexists(a.ra):
+            bao(f"LỖI: {a.ra} đã có: không đè")
+            return 2
+        ma, thong_bao = goi.khoi_phuc(ch.drive, a.khoi_phuc, a.ra, a.goi, lam_viec=ch.lam_viec, nguon=ch.nguon)
+        bao(thong_bao)
+        return ma
+    if a.kiem:
+        kq = goi.kiem(ch.nguon, ch.drive, ch.lam_viec)
+        print(json.dumps(_gon(kq), ensure_ascii=False))
+        for k in BAO_DONG:
+            for x in kq[k][:5]:
+                bao(f"BÁO ĐỘNG {k}: {x}")
+        for x in kq["tep_tam_tren_drive"][:5]:
+            bao(f"CẢNH BÁO: tệp tạm sót trên Drive (lượt sau dọn nếu nhật ký có và khớp băm; không thì xóa tay): {x}")
+        return 0 if kq["day_du"] else 1
+    giu = khoa_mot_ban(ch.lam_viec / "dong-bo.khoa")
+    if giu is None:
+        bao("đã có một bản đang chạy, dừng.")
+        return 3
+    if a.dung_lai_chi_muc:
+        if not a.ra:
+            bao("LỖI: cần --ra <tệp .db MỚI>")
+            return 2
+        ra = an_toan.trong_lam_viec(os.path.abspath(a.ra), ch.lam_viec, ch.drive.parent, ch.settings_claude)
+        kq = goi.dung_lai_chi_muc(ch.drive, ch.lam_viec, ra, ch.nguon, bao=bao,
+                                  du_phong=ch.hoi_thoai if ch.hoi_thoai.exists() else None)
+        bao(json.dumps(_gon(kq), ensure_ascii=False))
+        for x in kq["can_thu_lai"][:10]:
+            bao(f"CHƯA ĐỦ, cần thử lại: {x}")
+        return 0 if kq["day_du"] else 1
+    loi, tk = [], {}
+    db = chi_muc.mo_db(an_toan.trong_lam_viec(ch.db, ch.lam_viec, ch.drive.parent, ch.settings_claude))
+    lich = lich_orca(db)
+    db.commit()
+    if not a.chi_muc:
+        kq = goi.dong_goi(ch.nguon, ch.drive, ch.lam_viec, lich=lich, bao=bao)
+        loi += kq.pop("loi")
+        canh = kq.pop("canh_bao")
+        if kq.get("drive_vang"):
+            db.close()
+            bao(loi[-1])
+            _ghi_trang_thai(ch, kq, loi)
+            return 2
+        hoan = kq.pop("phien_hoan", {})
+        dc = goi.kiem(ch.nguon, ch.drive, ch.lam_viec, hoan)
+        hoan = set(dc["hoan_hop_le"])
+        for k in BAO_DONG:
+            muc = [x for x in dc[k] if k not in ("cho", "chua_luu") or x not in hoan]
+            if muc:
+                loi.append(f"{k}: {len(muc)} mục, xem --kiem")
+        tk.update(_gon(kq), day_du=dc["day_du"] and not loi)
+        if hoan:
+            bao(f"CẢNH BÁO: còn {kq['byte_cho']} byte trên ổ làm việc, tuổi {kq['tuoi_cho_giay']} giây")
+        bao(json.dumps(tk, ensure_ascii=False))
+        for x in loi[:5] + [f"CẢNH BÁO: {c}" for c in canh[:5]]:
+            bao("  " + x)
+    if a.chep:
+        db.close()
+        _ghi_trang_thai(ch, tk, loi)
+        return 1 if loi else 0
+    kq = chi_muc.cap_nhat(db, ch.nguon, lich=lich, bao=bao, du_phong=ch.hoi_thoai if ch.hoi_thoai.exists() else None)
+    db.commit()
+    tk.update(chi_muc.thong_ke(db, lich))
+    db.close()
+    loi += kq["loi_doc"] + kq["loi_duyet"]
+    tk.update(phien_can_quet=kq["phien_can_quet"], phien_da_quet=kq["phien_da_quet"],
+              loi_doc=len(kq["loi_doc"]), loi_duyet_chi_muc=len(kq["loi_duyet"]), bo_tin_lich=kq["bo_lich"],
+              ban_luu_vang=len(kq["ban_vang"]), ban_drive_hong=len(kq["ban_hong"]), ban_cut=len(kq["ban_cut"]),
+              co_chi_muc_byte=ch.db.stat().st_size,
+              claude_cleanupPeriodDays=cau_hinh_claude.xem_thoi_han(ch.settings_claude))
+    giu_phien = cau_hinh_claude.kiem_thoi_han(ch.settings_claude)
+    if giu_phien["canh_bao"]:  # chỉ cảnh báo, không ghi settings.json
+        tk["canh_bao_giu_phien"] = giu_phien["canh_bao"]
+        bao("CẢNH BÁO: " + giu_phien["canh_bao"])
+    _ghi_trang_thai(ch, tk, loi)
+    bao(json.dumps(tk, ensure_ascii=False))
+    for x in loi[:5]:
+        bao("  " + x)
+    return 1 if loi else 0
+
+
+def _ghi_trang_thai(ch, tk, loi):
+    tk = dict(tk, loi=loi[:20], luc=datetime.now(VN).isoformat(timespec="seconds"))
+    tt = an_toan.trong_lam_viec(ch.lam_viec / "trang-thai.json", ch.lam_viec, ch.drive.parent, ch.settings_claude)
+    tt.write_text(json.dumps(tk, ensure_ascii=False, indent=2), "utf-8")  # trang-thai.json
+
+
+if __name__ == "__main__":
+    sys.exit(main())

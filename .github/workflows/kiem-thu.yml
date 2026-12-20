@@ -1,0 +1,31 @@
+name: kiem-thu
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  pytest:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: pip install pytest
+      - name: Repo không chứa dữ liệu riêng
+        run: python -X utf8 cong-cu/kiem_rieng_tu.py
+      # Bộ đủ. Ca cố ý sai là xfail(strict=True, raises=AssertionError): ca nào lỡ đạt thì bộ trượt.
+      - run: python -X utf8 -m pytest -q -rx --junitxml=kq-pytest.xml
+      # Chặn việc ca cố ý sai bị gỡ hay bị bỏ qua lặng lẽ: phải còn đủ số ca, mỗi ca trượt đúng lý do.
+      - name: Đếm ca cố ý sai
+        shell: python
+        run: |
+          import sys, xml.etree.ElementTree as ET
+          ca = [s for s in ET.parse("kq-pytest.xml").iter("skipped") if "ca cố ý sai" in (s.get("message") or "")]
+          print("ca cố ý sai đã trượt đúng:", len(ca))
+          TOI_THIEU = 103  # 20/12/2026: 97 ca bộ nhớ + 6 ca kiểm riêng tư. Chỉ được tăng.
+          if len(ca) < TOI_THIEU:
+              sys.exit(f"Chỉ còn {len(ca)} ca cố ý sai, cần ít nhất {TOI_THIEU}")

@@ -1,0 +1,165 @@
+# thuy-coi-bo-nho · Bộ nhớ hội thoại: lưu lên Google Drive và tra lời người dùng
+
+Đóng gói hội thoại Claude Code và Codex (`.jsonl`, `.jsonl.zst`) thành gói bất biến trên thư mục Google Drive
+for desktop, kiểm đủ, khôi phục từng phiên, và tra lại lời người dùng theo từ khóa hay ngày. Quy tắc dự án ở
+`AGENTS.md`; kế hoạch và thiết kế ở `docs/`; tiến độ ở `TIEN-DO.md`.
+
+## Dùng nhanh
+
+| Muốn | Lệnh | Xong khi |
+|---|---|---|
+| Chép lên Drive + cập nhật chỉ mục | `python -I -X utf8 dong-bo.py` | mã 0 (xem `day_du` trong `trang-thai.json`) |
+| Kiểm Drive có đủ chưa (chỉ đọc) | `python -I -X utf8 dong-bo.py --kiem` | mã 0; mã 1 là có báo động |
+| Lấy lại một phiên | `python -I -X utf8 dong-bo.py --khoi-phuc <mã phiên> --ra <tệp mới>` | mã 0; mã 4 là có thể chưa mới nhất |
+| Dựng lại chỉ mục chỉ từ Drive | `python -I -X utf8 dong-bo.py --dung-lai-chi-muc --ra <tệp .db mới>` | mã 0 |
+| Tra lời người dùng | `python -I -X utf8 tra.py --tu 'từ khóa'` hoặc `--ngay hom-qua` | in danh sách phiên |
+
+Hướng dẫn từng bước cho tác tử: `.claude/skills/thuy-coi-bo-nho-chay-luot/` và `.claude/skills/thuy-coi-bo-nho-tra-hoi-thoai/`.
+
+
+Cần Python 3.14 (đọc được `.jsonl.zst` của Codex). Không cần thư viện ngoài; `pytest` chỉ để thử.
+
+## Mô hình đe dọa
+
+Công cụ cá nhân, MỘT người dùng trên máy riêng. Không tính kẻ tấn công cục bộ cố tình đặt liên kết cứng hay
+liên kết mềm, hay chiếm thư mục làm việc của chính công cụ (vẫn có kiểm rẻ: nhật ký tệp tạm, danh mục là liên
+kết thì từ chối ghi). Trong phạm vi: máy tắt giữa chừng, ghi chen, Drive đồng bộ chậm, chạy hai lượt cùng lúc,
+hết chỗ ổ. Mục tiêu an toàn:
+- KHÔNG mất hay đè hội thoại trên Drive do lỗi lập trình, ngắt giữa chừng, chạy chồng, hay Drive đồng bộ xen vào;
+- KHÔNG mất lời anh trong chỉ mục (lọc thừa lời tác tử còn hơn lọc mất lời anh).
+
+## Lệnh
+
+    python -I -X utf8 dong-bo.py               # đóng gói lên Drive + cập nhật chỉ mục
+    python -I -X utf8 dong-bo.py --chep        # chỉ đóng gói lên Drive
+    python -I -X utf8 dong-bo.py --chi-muc     # chỉ cập nhật chỉ mục (từ nguồn trên máy)
+    python -I -X utf8 dong-bo.py --kiem        # đối chiếu danh mục với Drive và máy, chỉ đọc (mã ra 1 nếu báo động)
+    python -I -X utf8 dong-bo.py --khoi-phuc <khóa hay mã phiên> --ra <tệp MỚI> [--goi <tên gói>]
+    python -I -X utf8 dong-bo.py --dung-lai-chi-muc --ra D:/bo-nho-chi-muc/<tên mới>.db
+    python -I -X utf8 dong-bo.py --kiem-giu-phien [3650]   # CHỈ ĐỌC cleanupPeriodDays (mã ra 1 nếu thiếu)
+
+| Mã ra | Ý nghĩa |
+|---|---|
+| 0 | Lệnh thành công. Riêng chép được hoãn phần nối đã kiểm bền trên D trong ngưỡng. Khi đó `day_du=False`, xem `byte_cho` và `tuoi_cho_giay` trong `trang-thai.json`. |
+| 1 | Có lỗi hoặc chưa đủ. Kiểm và dựng báo cả dữ liệu đang chờ. Lỗi ghi tệp khôi phục dừng ngay. |
+| 2 | Sai cấu hình, đối số hoặc Drive vắng. Lệnh chép vẫn ghi nhận nguồn trước khi báo Drive vắng. |
+| 3 | Lượt khác giữ khóa đồng bộ. |
+| 4 | Đã xuất tệp khôi phục, còn cảnh báo về tính đầy đủ hoặc thứ tự phiên bản. |
+
+    python -I -X utf8 tra.py --tu 'từ khóa' [--so 10]   # xếp phiên theo số lần nhắc
+    python -I -X utf8 tra.py --ngay hom-qua             # hom-nay | tuan-truoc | 2026-12-18 | 2026-12-15..2026-12-18
+    python -I -X utf8 tra.py --mo 5a09b4d9 [--day]      # lời anh trong một phiên, theo thứ tự
+
+Bỏ dấu khi so, khớp nguyên từ, giờ hiển thị là giờ Việt Nam. `tuan-truoc` = thứ Hai đến Chủ nhật tuần trước.
+
+## Nơi đặt dữ liệu
+
+| Gì | Ở đâu |
+|---|---|
+| Gói hội thoại (mỗi lượt một gói + manifest) | `G:/My Drive/THUY-COI-BO-NHO/goi/<YYYYMMDD-HHMMSS>-<băm12>.tar.zst` và `.manifest.json` |
+| Bản của các thiết kế trước (không dùng, không xóa) | `G:/My Drive/THUY-COI-BO-NHO/hoi-thoai/`, `chi-muc/` |
+| Chỉ mục, danh mục `danh-muc-2.db`, thư mục làm tạm `lam/`, nhật ký tệp tạm `tam-drive.txt`, khóa chạy, `trang-thai.json` | `D:/bo-nho-chi-muc/` |
+
+Đổi bằng biến môi trường `BO_NHO_DRIVE`, `BO_NHO_LAM_VIEC`.
+
+## Cách lưu: gói bất biến, Drive CHỈ THÊM
+
+Trên Drive chỉ được TẠO tệp mới: không mở tệp đã có để ghi, không cắt, không thay, không đổi tên đè, không
+xóa. Ngoại lệ duy nhất là xóa tệp tạm `.bo-nho-tam-<uuid>.tam` do chính công cụ tạo (tên có trong nhật ký
+`tam-drive.txt`). Phép thử `test_kho_drive.py::test_ma_khong_co_thao_tac_pha` quét mã: thao tác ghi/xóa/đổi
+tên ngoài danh sách hàm đã duyệt thì trượt. Chi tiết ở đầu `goi.py` và `an_toan.py`:
+
+### Khi nào đủ?
+
+Danh mục `danh-muc-2.db` gắn với từng gốc Drive, giữ tên và SHA-256 gói cần có, các băm đã thấy,
+trạng thái nguồn, lịch và bản chờ. Chép, kiểm, khôi phục và dựng lại dùng chung phép đối chiếu trong
+`goi.Kho`. Mỗi lượt đọc tuần tự, so SHA-256 toàn gói, từng mục và nội dung nguồn, kể cả khi cỡ và
+mtime trùng. Manifest trong gói xác định nội dung. Bản ngoài phải trùng cả tên, cỡ, băm và danh sách mục.
+Thiếu bản ngoài thì lượt chép tạo bù từ gói tốt. Bản ngoài sai được giữ nguyên và báo lỗi.
+
+- Lượt chép giữ khóa, ghi nhận nguồn trước khi cần Drive. Phiên vừa đổi trong 10 phút hoặc đang nối chỉ
+  chụp JSONL tới cuối dòng hoàn chỉnh. Mọi phần đuôi chưa bảo vệ đều phải kiểm lại.
+- Giữ bản chờ `D:/bo-nho-chi-muc/lam/cho-*` và danh mục cùng nhau. Không dọn tay. Chỉ thay bản chờ
+  bằng bản đã ghi xuống đĩa, đọc lại, khớp tiền tố và ghi nhận trong giao dịch SQLite. Khi nguồn mất,
+  chạy lại `--chep` để đưa bản chờ lên Drive rồi khôi phục. Phiên cụt, đổi tiền tố hoặc vắng vẫn báo
+  động dù phiên bản trước đã có trong gói. Nếu nguồn vắng, kiểm tra cả trường hợp ứng dụng tự dọn.
+- Mỗi lượt tạo tối đa một gói tự đứng. Khi có dòng đầu, khi tệp yên 10 phút, khi thêm ít nhất 1 MiB
+  hoặc bản gói đã cũ 2 giờ, lượt chép sẽ đưa bản đầy đủ lên Drive. Chỉ hoãn phiên đang nối đúng tiền tố.
+  Lịch chưa có trong các gói tốt được đóng bù kể cả khi các tệp hội thoại đứng yên.
+- Tệp tạm trên Drive được tạo độc quyền, kiểm băm rồi đổi tên không đè và đọc lại. Gói chưa kịp ghi
+  danh mục được xác minh trước khi nhận lại. Giữ dự phòng 5 GB cộng hai lần cỡ tệp trên ổ làm việc
+  và 1 GB trên Drive. Lỗi công bố giữ bản chờ cho lượt sau.
+- Danh mục cũ `danh-muc.db` được mở chỉ đọc để nhập cả gói vắng. `ton_cu` đánh dấu quan sát chưa có
+  bằng chứng lưu đủ. Hãy đối chiếu nguồn và bản sao lưu cũ. Nếu mất danh mục tại kho có sẵn, sao lưu
+  dữ liệu còn lại và tìm lại danh mục gốc. Nhận lại gói đang hiện không chứng minh đã có đủ lịch sử.
+  Gói mới bỏ danh sách mọi gói trước, vẫn đọc danh sách này từ gói đời cũ.
+- `--kiem` báo từng nhóm thiếu. `--khoi-phuc` ưu tiên khóa đúng, đọc bản mới nhất trước, cứu mục
+  còn nguyên trong gói hỏng nếu được. Từ chối ghi đè hoặc ghi vào `lam/`. Nếu còn bản chờ hoặc thiếu
+  lịch sử, đầu ra có thể cũ hơn dữ liệu đã thấy, mã 4.
+
+### Khoảng có thể mất và chi phí
+
+Sau lượt chép thành công, nếu chỉ mất nguồn và các ổ lưu vẫn nguyên, có thể cứu đủ byte hoàn chỉnh tại
+mốc chụp bằng gói hoặc bản chờ. Nếu mất cả ổ D thì phần chưa công bố có thể mất. Giữa hai lượt, sau
+lỗi hoặc trước khi ghi bền, **không có mức tối đa bảo đảm**. Ngưỡng 1 MiB và 2 giờ chỉ được xét khi chạy.
+Một lượt có thể vượt ngưỡng ngay sau khi đọc. Thời gian chờ tính từ lúc tạo gói tốt làm mốc.
+
+Đo 100 lượt nối JSONL giả (khoảng 1/6 dữ liệu ngẫu nhiên), sau đó thêm một lượt khi yên.
+Các cột dung lượng tính bằng byte trên kho giả, nén zstd mức 9.
+
+| Nguồn cuối | Chờ lớn nhất sau lượt | Gồm manifest sau 100 lượt | Gói sau khi yên | Byte gói | Cả manifest |
+|---:|---:|---:|---:|---:|---:|
+| 6.553.600 | 983.040 | 3.774.624 | 8 | 4.869.866 | 4.874.120 |
+| 31.457.280 | 943.719 | 64.382.266 | 26 | 69.622.854 | 69.636.741 |
+
+Đo lại bằng `python -B -X utf8 cong-cu/do_dung_luong.py <thư mục tạm>` (trên máy chủ dự án: chạy qua hàng đợi máy, xem AGENTS.md).
+Để **chạy thật một lượt chép** và so băm mọi tệp cũ trên Drive trước và sau (phải 0 đổi, 0 mất):
+`python -B -X utf8 cong-cu/kiem_tang_them.py --chay`.
+
+- GIỚI HẠN: «đọc lại khớp sha256» đọc bản trên G: (bộ đệm cục bộ của Google Drive for desktop), CHƯA chứng minh
+  tệp đã lên mây. Drive hết hạn mức, mất mạng hay đồng bộ kẹt thì danh mục vẫn ghi đã lưu và lệnh kiểm vẫn
+  xanh. Xem trạng thái đồng bộ trong ứng dụng Google Drive; kiểm qua API Drive chưa làm (cần thư viện/khóa).
+- Nhật ký tệp tạm `tam-drive.txt`: mỗi tệp tạm ghi {tên, số byte, sha256} ngay sau khi tạo, «xong» ngay sau khi
+  đổi tên hay tự dọn. Lượt sau đọc DẠNG BYTE, dòng hỏng bỏ qua; chỉ xóa tệp chưa «xong» khớp CẢ mẫu tên, số byte
+  và băm. Thư mục `lam/`: lượt sau chỉ dọn tên do công cụ đặt (`chup-`, `goi-`, `manifest-`, `xep-`, `dung-lai-`).
+- Thư mục làm việc (`BO_NHO_LAM_VIEC`) nằm trong Drive hoặc ngược lại: từ chối chạy, mã ra 2.
+- Chỉ lưu `.jsonl` / `.jsonl.zst`; các tệp phụ của phiên (`tool-results`, ảnh, `.meta.json`) không lưu.
+
+## Chỉ mục
+
+- Dựng từ nguồn trên máy như trước (cùng bản cũ trong `hoi-thoai/` nếu còn: bản đầy đủ, `.v-*`, `.cu-*`; không
+  đọc `.n-*`). KHÔNG chép chỉ mục lên Drive nữa: `--dung-lai-chi-muc` dựng một chỉ mục MỚI chỉ từ các gói (đọc
+  tuần tự từng gói, từ cũ tới mới; mục khớp manifest trong mới đưa vào; một khóa có sha256 mới thì buộc đọc lại
+  kể cả khi cùng cỡ + mtime; chỉ mục chỉ thêm tin nên bản cũ hơn không làm mất tin) và thư mục `hoi-thoai/` cũ;
+  lịch là hợp lịch của mọi gói. Khi kiểm chưa đủ hoặc lập chỉ mục lỗi, mã ra 1 và `can_thu_lai` ghi rõ. Cần chỗ trống D: cỡ bằng dữ liệu gốc.
+- Khử trùng theo định danh bản ghi (uuid Claude, id tin Codex; thiếu thì phiên + thời điểm + vai + băm chữ).
+  Chỉ mục chỉ THÊM tin; đổi luật lọc thì xét lại đúng các bản ghi còn đọc được. `nghi_lot`: số tin còn mang
+  dấu của máy (phải là 0).
+- Codex: khử trùng theo id thật khi có. Tin dạng cũ (không id) chỉ được ghép với tin dạng mới khi CÙNG LƯỢT
+  và cùng chữ. Lượt của một sự kiện: turn_id ghi ngay trên sự kiện nếu có, không thì mốc task_started đang
+  mở; hai ID lượt khác nhau không bao giờ ghép; ghép thì định danh dự phòng của dạng cũ thành bí danh (bảng
+  `bi_danh`). Không có mốc lượt thì không ghép (có thể thừa, không mất).
+- Bảng `lich` (prompt lịch Orca đã nhớ): khi đổi cách đặt định danh, chỉ mục cũ được cất sang bên và lần mở
+  nào cũng nhận lại lịch từ các chỉ mục đã cất; mỗi manifest cũng mang danh sách lịch.
+
+## Giữ phiên Claude trên máy
+
+Công cụ KHÔNG ghi `~/.claude/settings.json`. `--kiem-giu-phien [N]` (mã ở `cau_hinh_claude.py`) chỉ đọc
+`cleanupPeriodDays`: thiếu, không phải số nguyên (kể cả `true`) hay nhỏ hơn N thì in cảnh báo, mã ra 1.
+Lượt đồng bộ thường cũng kiểm và ghi cảnh báo vào `trang-thai.json` (`canh_bao_giu_phien`). Sửa thì sửa tay.
+
+## Luật lọc
+
+Ghi ở đầu `loc.py`, mỗi luật có phép thử trong `test_bo_nho.py`. Đổi luật thì tăng `PHIEN_BAN_LUAT`.
+Đổi cách đặt định danh tin thì tăng `chi_muc.DINH_DANH`: chỉ mục cũ được cất sang `chi-muc.db.dinh-danh-cu-*`
+và dựng lại từ đầu.
+
+Ưu tiên KHÔNG mất lời anh: chỉ loại khi có dấu hiệu chắc chắn của lời tác tử (mẫu đầu tin cố định của
+worker/Orca/Thủy Còi, vai và nguồn bản ghi, ngữ cảnh phiên worker); không dò từ khóa tự do («PR #», «kiểm mù»,
+«SHA» ở giữa tin không làm tin bị loại).
+
+Giới hạn đã biết:
+- Lời tác tử gửi dạng tin thường (không có «──── From:» hay mẫu đầu tin cố định) vẫn lọt. Bản ghi Orca của
+  anh và của Thủy Còi giống hệt nhau về cấu trúc, nên chỉ chặn được theo mẫu đầu tin (xem đầu `loc.py`).
+- Câu anh trả lời hộp hỏi `AskUserQuestion` nằm trong kết quả công cụ nên bị lọc.
+- Đoạn anh dán trong Orca không có thẻ đánh dấu nên được tính như lời gõ.

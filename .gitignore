@@ -1,0 +1,34 @@
+# Mã
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Dữ liệu: KHÔNG BAO GIỜ đưa lên repo (repo công khai)
+*.db
+*.db-*
+*.sqlite*
+*.jsonl
+*.jsonl.zst
+*.tar
+*.tar.*
+*.zst
+*.manifest.json
+*.log
+*.tam
+trang-thai.json
+tam-drive.txt
+*.khoa
+lam/
+chup/
+goi/
+hoi-thoai/
+chi-muc/
+bo-nho-chi-muc/
+
+# Cấu hình máy
+.env
+.env.*
+*.local.*
+.claude/settings.local.json
+.vscode/
+.idea/
