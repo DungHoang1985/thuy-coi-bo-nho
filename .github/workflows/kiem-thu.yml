@@ -31,6 +31,6 @@ jobs:
           import sys, xml.etree.ElementTree as ET
           ca = [s for s in ET.parse("kq-pytest.xml").iter("skipped") if "ca cố ý sai" in (s.get("message") or "")]
           print("ca cố ý sai đã trượt đúng:", len(ca))
-          TOI_THIEU = 360  # 168 tới việc 1, 116 việc 2, 76 việc 5 (sổ bài học). Chỉ được tăng.
+          TOI_THIEU = 363  # 168 tới việc 1, 116 việc 2, 79 việc 5 (sổ bài học). Chỉ được tăng.
           if len(ca) < TOI_THIEU:
               sys.exit(f"Chỉ còn {len(ca)} ca cố ý sai, cần ít nhất {TOI_THIEU}")

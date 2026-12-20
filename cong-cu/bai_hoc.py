@@ -379,6 +379,10 @@ def kiem_day_du(so, ch, hom_nay, nguon=True, luat=True):
     for b in bai.values():
         if not TRANG_THAI.fullmatch(b.trang_thai):
             loi.append(f"{b.ma}: trạng thái không hợp lệ: {b.trang_thai}")
+        if b.trang_thai == "tat" and not b.meta.get("duyet-tat"):
+            loi.append(f"{b.ma}: bài tat thiếu duyet-tat")
+        if "ngoai-le-den" in b.meta and not b.meta.get("duyet-ngoai-le"):
+            loi.append(f"{b.ma}: ngoại lệ lõi thiếu duyet-ngoai-le")
         for k in ("ngay-chan", "ngoai-le-den"):
             if k in b.meta:
                 try:
@@ -738,6 +742,11 @@ def lenh_khoi_tao_lai(ch, a):
                     thieu.append(f"{e.get('ma')} ({e['muc']})")
         if thieu:
             raise nc.LoiNho("sổ hiện tại thiếu hay sửa dòng so với bản sao, không dựng lại: " + ", ".join(thieu))
+        roi_loi = [e.get("ma") for e in sao["dong"] if e["muc"] == "bai" and e["tep"] == LOI
+                   and e.get("ma") in bai and bai[e["ma"]].tep != LOI and bai[e["ma"]].nhom == "an-toan"
+                   and bai[e["ma"]].hieu_luc()]
+        if roi_loi:  # bản sao ghi bài an-toan ở lõi mà nay nằm ở mảng: không dựng lại để «rửa» việc chuyển tay
+            raise nc.LoiNho("bài an-toan đang hiệu lực đã rời lõi so với bản sao: " + ", ".join(roi_loi))
         cu_vd = {e.get("ma"): e.get("vong_doi") for e in sao["dong"] if e["muc"] == "bai"}
         doi_vd = sum(1 for e in moi if e["muc"] == "bai" and e["ma"] in cu_vd and cu_vd[e["ma"]] != e["vong_doi"])
         so.so = {"phien_ban": nc.PHIEN_BAN_SO, "ten": so.ten_so, "goc": str(so.thu_muc.resolve()), "dong": moi,

@@ -676,3 +676,32 @@ def test_ngoai_le_can_duyet(m, sai):
     with pytest.raises(SystemExit) as e:
         m.chay("ngoai-le", "BH-1", "--den", "2026-06-20")
     assert (e.value.code == 2) != sai
+
+
+
+# ---- xác nhận hẹp 92284b8 (Helium VỪA, Neon/Helium NHẸ)
+def test_khoi_tao_lai_khong_rua_an_toan_roi_loi(m, sai):
+    m.tao("không ghi đè dữ liệu", "an-toan")
+    goi = _goi_so(m)
+    d = m.dong()
+    m.viet(["# Sổ bài học · khac", ""] + d[2:], "khac")
+    m.viet(d[:2])
+    nc.duong_so(m.lv, "bai-hoc--bot-thu").unlink()
+    assert (m.chay("khoi-tao-lai", "--xac-nhan", "--tu-goi", goi) == 1) != sai
+
+
+@pytest.mark.parametrize("bo", ["duyet-tat", "duyet-ngoai-le"])
+def test_thieu_nguoi_duyet_khi_dung_lai(m, bo, sai):
+    if bo == "duyet-tat":
+        m.tao()
+        m.tao("bài hai")
+        m.chay("tat", "BH-2", "--mang", "cu", "--duyet", "chủ máy")
+        goi = _goi_so(m)
+        m.viet([x for x in m.dong("cu") if not x.startswith("- duyet-tat:")], "cu")
+    else:
+        m.tao("không ghi đè dữ liệu", "an-toan")
+        m.chay("ngoai-le", "BH-1", "--den", "2026-06-20", "--duyet", "chủ máy")
+        goi = _goi_so(m)
+        m.viet([x for x in m.dong() if not x.startswith("- duyet-ngoai-le:")])
+    nc.duong_so(m.lv, "bai-hoc--bot-thu").unlink()
+    assert (m.chay("khoi-tao-lai", "--xac-nhan", "--tu-goi", goi) == 1) != sai

@@ -1,6 +1,6 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 03:31 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 04:49 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
@@ -248,6 +248,13 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
   lỗi cấu trúc (chặn lệnh ghi) với luật sống (chỉ `kiem`, chỉ bài đang hiệu lực), có phép thử bất biến cho mọi loại
   luật sống. Thêm `khoi-tao-lai` cho sổ. Bảng: `docs/XU-LY-KIEM-MU-VIEC-5.md`. Ca cố ý sai việc 5: 76; mốc CI 360;
   bước đột biến 143.
+- Xác nhận hẹp `92284b8`: Neon DUYỆT (1 NHẸ), Helium CHƯA DUYỆT (1 VỪA, 1 NHẸ), cùng một lỗ: `khoi-tao-lai` của sổ
+  «rửa» được bài an-toan đã chuyển tay khỏi lõi (đối chiếu bản sao bỏ qua tệp), và chưa kiểm người duyệt của bài
+  tat / ngoại lệ. Đã sửa (04:48 21/12): từ chối dựng lại khi bài an-toan đang hiệu lực ở lõi trong bản sao nay nằm ở
+  mảng; kiểm cấu trúc đòi `duyet-tat` cho bài tat và `duyet-ngoai-le` khi có ngoại lệ. 3 ca cố ý sai mới, mốc CI 363.
+  Phép thử nhanh trên máy xanh; đẩy lên PR #5 lúc máy sắp tắt, CI chạy trên GitHub.
+- VIỆC TIẾP (phiên sau): kiểm `gh pr checks 5` xanh đúng SHA mới nhất của `viec-5-so-bai-hoc`, rồi giao Neon + Helium
+  xác nhận hẹp SHA đó; DUYỆT thì gộp PR #5. Kỹ năng nên gọi: orchestration, thuy-coi-bo-nho-chay-luot.
 - Giữ nguyên, có lý do: bất biến 4 «sổ không chép quy tắc cấp máy» chưa có định nghĩa kiểm được bằng máy (để bên
   soát đọc); «hai phiên tao cùng lúc» chặn bằng khóa không chờ (phiên sau mã 1), không xếp hàng.
 - Chạy thử trên BẢN SAO bot (thư mục tạm, chỉ mục thật chỉ đọc): tạo bài, ghi `gap` có nguồn thật, ghi trùng bị
