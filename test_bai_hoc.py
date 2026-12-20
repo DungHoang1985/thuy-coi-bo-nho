@@ -263,7 +263,8 @@ def test_chan_chua_qua_han(m, sai):
 def test_chan_may_kho_chua_anh_xa_kiem_mang_luc_ghi(m):
     import base64
     m.tao()
-    m.gh = {"repos/chu/kho-khac/contents/t.py": {"content": base64.b64encode(b"def test_x():\n    pass\n").decode()}}
+    m.gh = {"repos/chu/kho-khac/contents/t.py": {"encoding": "base64",
+                                                "content": base64.b64encode(b"def test_x():\n    pass\n").decode()}}
     assert m.chay("chan", "BH-1", "--gia-tri", "may phep-thu: chu/kho-khac:t.py::test_x") == 0, m.ra
     m.gh = {}
     assert m.chay("kiem") == 0 and "chưa có ánh xạ" in m.ra  # ngoại tuyến: chỉ cảnh báo
@@ -297,7 +298,7 @@ def test_khong_day_bai_an_toan(m, sai):
 
 def test_ngoai_le_qua_han(m, sai):
     m.tao("không ghi đè dữ liệu", "an-toan")
-    assert m.chay("ngoai-le", "BH-1", "--den", "2026-06-20") == 0, m.ra
+    assert m.chay("ngoai-le", "BH-1", "--den", "2026-06-20", "--duyet", "chủ máy") == 0, m.ra
     assert (m.chay("kiem", hom_nay="2026-06-21") == 1 and "ngoại lệ" in m.ra) != sai
 
 
@@ -458,9 +459,9 @@ def test_chan_script_khong_phai_script(m, sai):
 
 def test_ngoai_le_chi_an_toan_co_han(m, sai):
     m.tao()
-    assert (m.chay("ngoai-le", "BH-1", "--den", "2026-06-20") == 1) != sai
+    assert (m.chay("ngoai-le", "BH-1", "--den", "2026-06-20", "--duyet", "chủ máy") == 1) != sai
     m.tao("không ghi đè dữ liệu", "an-toan")
-    assert (m.chay("ngoai-le", "BH-2", "--den", "2026-12-31") == 2) != sai
+    assert (m.chay("ngoai-le", "BH-2", "--den", "2026-12-31", "--duyet", "chủ máy") == 2) != sai
 
 
 def test_trung_nguon_chuan_hoa(m, sai):
@@ -519,3 +520,159 @@ def test_chep_nho_bo_so_bot_khac(m, sai):
     tep, _ = chep_nho.gom(m.bot, m.lv)
     assert ("lam-viec/so-dong/bai-hoc--bot-thu.json" in tep
             and "lam-viec/so-dong/bai-hoc--bot-khac.json" not in tep) != sai
+
+
+
+# ================================================================ kiểm mù 15dc51d (Neon, Helium)
+# ---- lỗi lặp «luật sống khóa chết lệnh ghi» (phản biện 7afeb56 lõi đầy -> Neon NẶNG): chặn gốc bằng phép thử bất
+#      biến «vi phạm luật sống thì kiem mã 1 nhưng lệnh ghi vẫn chạy», cho mọi loại luật sống
+def _vi_pham(m, kieu):
+    if kieu == "gap2-khong-chan":
+        m.tao()
+        m.gap("BH-1", 0)
+        m.gap("BH-1", 1)
+    elif kieu == "ngoai-le-qua-han":
+        m.tao("không ghi đè dữ liệu", "an-toan")
+        assert m.chay("ngoai-le", "BH-1", "--den", "2026-06-20", "--duyet", "chủ máy") == 0, m.ra
+    elif kieu == "chua-qua-han":
+        m.tao()
+        assert m.chay("chan", "BH-1", "--gia-tri", "chua chờ (hạn xét: 2026-06-20)") == 0, m.ra
+    elif kieu == "chan-tro-mat":
+        (m.bot / "MEMORY.md").write_text("## Quy tắc ghi tệp\n", encoding="utf-8")
+        m.tao()
+        assert m.chay("chan", "BH-1", "--gia-tri", "mem luat-nap: MEMORY.md:## Quy tắc ghi tệp") == 0, m.ra
+        (m.bot / "MEMORY.md").write_text("## Mục khác hẳn\n", encoding="utf-8")
+
+
+@pytest.mark.parametrize("kieu", ["gap2-khong-chan", "ngoai-le-qua-han", "chua-qua-han", "chan-tro-mat"])
+def test_luat_song_khong_khoa_lenh_ghi(m, kieu, sai):
+    _vi_pham(m, kieu)
+    bao = m.chay("kiem", hom_nay="2026-06-21") == 1
+    ghi = m.tao("bài mới ở mảng", "thuong", "--mang", "khac") == 0
+    sua = (m.chay("ngoai-le", "BH-1", "--den", "2026-07-01", "--duyet", "chủ máy", hom_nay="2026-06-21") == 0
+           if kieu == "ngoai-le-qua-han" else True)
+    assert (bao and ghi and sua) != sai
+
+
+@pytest.mark.parametrize("kieu", ["hook", "mem", "chua", "ngoai-le"])
+def test_bai_da_tat_khong_bi_kiem_song(m, kieu, sai):
+    """Tắt bài rồi gỡ hook hay luật nạp (đúng quy trình luật 30 ngày), hay hạn xét/ngoại lệ qua: kiem vẫn đạt."""
+    if kieu == "hook":
+        (m.lv / "phan-xa.json").write_text(json.dumps({"cum": {"nhac-gio": {}}}), encoding="utf-8")
+        m.tao()
+        m.chay("chan", "BH-1", "--gia-tri", "may hook: nhac-gio", "--da-chan")
+    elif kieu == "mem":
+        (m.bot / "MEMORY.md").write_text("## Quy tắc ghi tệp\n", encoding="utf-8")
+        m.tao()
+        m.chay("chan", "BH-1", "--gia-tri", "mem luat-nap: MEMORY.md:## Quy tắc ghi tệp")
+    elif kieu == "chua":
+        m.tao()
+        m.chay("chan", "BH-1", "--gia-tri", "chua chờ (hạn xét: 2026-06-20)")
+    else:
+        m.tao("không ghi đè dữ liệu", "an-toan")
+        m.chay("ngoai-le", "BH-1", "--den", "2026-06-20", "--duyet", "chủ máy")
+    assert m.chay("tat", "BH-1", "--mang", "cu", "--duyet", "chủ máy") == 0, m.ra
+    (m.lv / "phan-xa.json").write_text(json.dumps({"cum": {}}), encoding="utf-8")
+    (m.bot / "MEMORY.md").write_text("## Mục khác\n", encoding="utf-8")
+    assert (m.chay("kiem", hom_nay="2026-06-25") == 0) != sai
+
+
+# ---- Neon VỪA 1, Helium VỪA 4: đếm lặp theo nguồn trên cả nhóm gộp; không ghi vào bài đã gộp
+def test_gop_cung_nguon_dem_mot(m, sai):
+    m.tao()
+    m.tao("bài hai")
+    m.gap("BH-1", 0)
+    m.gap("BH-2", 0)  # cùng một sự cố lỡ ghi ở hai bài
+    m.chay("gop", "BH-1", "--vao", "BH-2", "--mang", "cu")
+    assert (m.chay("kiem") == 0) != sai
+
+
+def test_ghi_vao_bai_da_gop(m, sai):
+    m.tao()
+    m.tao("bài hai")
+    m.chay("gop", "BH-1", "--vao", "BH-2", "--mang", "cu")
+    assert (m.gap("BH-1", 3) == 1) != sai
+
+
+# ---- Neon VỪA 2: khoi-tao-lai cho sổ
+def _goi_so(m):
+    import chep_nho
+    (m.tmp / "drive").mkdir(exist_ok=True)
+    chep_nho.chep(m.bot, m.tmp / "drive", m.lv, du_trong_drive=0)
+    return str(sorted((m.tmp / "drive" / "nho" / "bot-thu").glob("nho-*.tar.zst"))[0])
+
+
+def test_khoi_tao_lai_so(m):
+    m.tao()
+    m.gap("BH-1", 0)
+    goi = _goi_so(m)
+    m.tao("bài sau bản sao")
+    nc.duong_so(m.lv, "bai-hoc--bot-thu").write_text("{", encoding="utf-8")
+    assert m.chay("khoi-tao-lai", "--xac-nhan", "--tu-goi", goi) == 0, m.ra
+    assert m.chay("kiem") == 0 and "dựng lại" in m.ra, m.ra
+
+
+@pytest.mark.parametrize("kieu", ["ban-ke-con-tot", "mat-gap"])
+def test_khoi_tao_lai_so_tu_choi(m, kieu, sai):
+    m.tao()
+    m.gap("BH-1", 0)
+    goi = _goi_so(m)
+    if kieu == "mat-gap":
+        m.viet([d for d in m.dong() if not d.startswith("- gap ")])
+        nc.duong_so(m.lv, "bai-hoc--bot-thu").unlink()
+    else:
+        m.tao("bài hai")  # thêm hợp lệ, bản kê vẫn tốt: chỉ phép «bản kê còn tốt» chặn dựng lại
+    assert (m.chay("khoi-tao-lai", "--xac-nhan", "--tu-goi", goi) == 1) != sai
+
+
+# ---- Neon VỪA 3, Helium VỪA 2, 3: chan phep-thu/ci không ra ngoài kho, khớp def thật
+@pytest.mark.parametrize("gt", ["may phep-thu: chu/kho:../ngoai.py::test_co_that",
+                                "may phep-thu: chu/kho:test_chu_thich.py::test_x"])
+def test_chan_phep_thu_doi_pho(m, gt, sai):
+    m.tao()
+    _anh_xa(m)
+    (m.tmp / "ngoai.py").write_text("def test_co_that():\n    pass\n", encoding="utf-8")
+    (m.tmp / "kho" / "test_chu_thich.py").write_text("# def test_x():\nx = 'def test_x'\n", encoding="utf-8")
+    assert (m.chay("chan", "BH-1", "--gia-tri", gt) == 1) != sai
+
+
+def test_chan_phep_thu_async(m):
+    m.tao()
+    _anh_xa(m)
+    (m.tmp / "kho" / "test_b.py").write_text("async def test_y():\n    pass\n", encoding="utf-8")
+    assert m.chay("chan", "BH-1", "--gia-tri", "may phep-thu: chu/kho:test_b.py::test_y", "--da-chan") == 0, m.ra
+
+
+# ---- Helium VỪA 1: hook khi chưa có bảng phản xạ
+def test_chan_hook_chua_co_bang(m, sai):
+    m.tao()
+    assert (m.chay("chan", "BH-1", "--gia-tri", "may hook: ten-bia", "--da-chan") == 1) != sai
+
+
+# ---- NHẸ
+def test_nhip_tim_hong(m, sai):
+    _hook(m)
+    (m.lv / "hook-thong-ke" / "_chay.txt").write_text("hỏng\n", encoding="utf-8")  # ghi hỏng hôm nay
+    _bai_hook(m)
+    m.chay("kiem", hom_nay="2026-05-06")
+    assert ("có thể hỏng" in m.ra and "ĐỀ XUẤT" not in m.ra) != sai
+
+
+def test_chua_ngay_khong_co_that(m, sai):
+    m.tao()
+    assert (m.chay("chan", "BH-1", "--gia-tri", "chua chờ (hạn xét: 2026-02-30)") == 2) != sai
+
+
+def test_hook_lech_khong_de_xuat(m, sai):
+    _hook(m, nhip="2026-05-05")
+    _bai_hook(m)
+    (m.lv / "phan-xa.json").write_text(json.dumps({"cum": {}}), encoding="utf-8")
+    m.chay("kiem", hom_nay="2026-05-06")
+    assert ("ĐỀ XUẤT TẮT" not in m.ra) != sai
+
+
+def test_ngoai_le_can_duyet(m, sai):
+    m.tao("không ghi đè dữ liệu", "an-toan")
+    with pytest.raises(SystemExit) as e:
+        m.chay("ngoai-le", "BH-1", "--den", "2026-06-20")
+    assert (e.value.code == 2) != sai

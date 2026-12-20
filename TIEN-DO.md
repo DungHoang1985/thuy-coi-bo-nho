@@ -1,6 +1,6 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 03:08 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 03:31 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
@@ -16,7 +16,7 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 | 2. Hồ sơ theo việc | Mã ĐÃ GỘP (PR #3, `edd6c31`; Neon + Helium DUYỆT `5335786`). Chạy thật 21/12: 2 hồ sơ thật, gói nhớ lên Drive đọc lại khớp, thử 10 câu 10/10 (tự đặt câu, chưa phải thử mù). CHƯA có lịch chạy: chờ Thủy Còi tạo automation (lệnh ở mục «Chạy thật việc 2»). |
 | 3. Gọt tệp nhớ chính < 25 KB | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-3.md` + `docs/THIET-KE-CHUNG-2-5.md` |
 | 4. Hook UserPromptSubmit | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-4.md` + `docs/THIET-KE-CHUNG-2-5.md` |
-| 5. Sổ bài học | Thiết kế bản 3 DUYỆT. Mã: nhánh `viec-5-so-bai-hoc`, PR nháp (xem mục «Mã việc 5»), chờ kiểm mù. Chưa áp lên bot thật. |
+| 5. Sổ bài học | Thiết kế bản 3 DUYỆT. Mã: PR nháp #5, nhánh `viec-5-so-bai-hoc`. Kiểm mù `15dc51d` cả hai CHƯA DUYỆT; đã sửa cả 14 điểm (`docs/XU-LY-KIEM-MU-VIEC-5.md`), chờ xác nhận hẹp. Chưa áp lên bot thật. |
 
 ## Đã làm khi tách dự án (20/12/2026)
 
@@ -243,6 +243,11 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
   trùng; hai đường sập (ngày hỏng, ánh xạ không phải chuỗi); `chep_nho` bỏ bản kê sổ của bot khác; hạn xét `chua` tối
   đa 60 ngày, bước `ci` khớp dòng `name:`; ca nguồn mạng ngoại tuyến giả; chú thích sai chỗ; bảng 10 câu và đường
   dẫn trong TIEN-DO viết lại trung tính.
+- Kiểm mù `15dc51d` (Neon 1 NẶNG 3 VỪA 2 NHẸ; Helium 4 VỪA 4 NHẸ; cả hai: không lùi việc 2): 14 điểm gộp 10 nhóm,
+  sửa cả 14. Lỗi lặp «luật sống khóa chết lệnh ghi» (lần trước ở phản biện `7afeb56`) chặn gốc: `kiem_day_du` tách
+  lỗi cấu trúc (chặn lệnh ghi) với luật sống (chỉ `kiem`, chỉ bài đang hiệu lực), có phép thử bất biến cho mọi loại
+  luật sống. Thêm `khoi-tao-lai` cho sổ. Bảng: `docs/XU-LY-KIEM-MU-VIEC-5.md`. Ca cố ý sai việc 5: 76; mốc CI 360;
+  bước đột biến 143.
 - Giữ nguyên, có lý do: bất biến 4 «sổ không chép quy tắc cấp máy» chưa có định nghĩa kiểm được bằng máy (để bên
   soát đọc); «hai phiên tao cùng lúc» chặn bằng khóa không chờ (phiên sau mã 1), không xếp hàng.
 - Chạy thử trên BẢN SAO bot (thư mục tạm, chỉ mục thật chỉ đọc): tạo bài, ghi `gap` có nguồn thật, ghi trùng bị
