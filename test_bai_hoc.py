@@ -160,7 +160,7 @@ def test_doi_chung_vong_doi_khong_bao_sua(m):
     script = m.tmp / "chan.py"
     script.write_text("x = 1\n", encoding="utf-8")
     assert m.chay("chan", "BH-1", "--gia-tri", f"may script: {script.as_posix()}", "--da-chan") == 0, m.ra
-    assert m.chay("tat", "BH-3", "--mang", "cu") == 0, m.ra
+    assert m.chay("tat", "BH-3", "--mang", "cu", "--duyet", "chủ máy, thử") == 0, m.ra
     assert m.chay("gop", "BH-2", "--vao", "BH-1", "--mang", "cu") == 0, m.ra
     assert m.chay("kiem") == 0, m.ra
 
@@ -260,10 +260,19 @@ def test_chan_chua_qua_han(m, sai):
     assert (m.chay("kiem", hom_nay="2026-06-21") == 1 and "quá hạn" in m.ra) != sai
 
 
-def test_chan_may_kho_chua_anh_xa_chi_canh_bao(m):
+def test_chan_may_kho_chua_anh_xa_kiem_mang_luc_ghi(m):
+    import base64
     m.tao()
+    m.gh = {"repos/chu/kho-khac/contents/t.py": {"content": base64.b64encode(b"def test_x():\n    pass\n").decode()}}
     assert m.chay("chan", "BH-1", "--gia-tri", "may phep-thu: chu/kho-khac:t.py::test_x") == 0, m.ra
-    assert m.chay("kiem") == 0 and "chưa có ánh xạ" in m.ra
+    m.gh = {}
+    assert m.chay("kiem") == 0 and "chưa có ánh xạ" in m.ra  # ngoại tuyến: chỉ cảnh báo
+
+
+def test_chan_kho_chua_anh_xa_khong_co_that(m, sai):
+    m.tao()
+    m.gh = {}  # gh không thấy tệp: chan đối phó trỏ kho bịa bị từ chối ngay lúc ghi
+    assert (m.chay("chan", "BH-1", "--gia-tri", "may phep-thu: bia/bia:t.py::test_x", "--da-chan") == 1) != sai
 
 
 # ================================================================ lõi
@@ -287,14 +296,21 @@ def test_khong_day_bai_an_toan(m, sai):
 
 
 def test_ngoai_le_qua_han(m, sai):
-    m.tao()
+    m.tao("không ghi đè dữ liệu", "an-toan")
     assert m.chay("ngoai-le", "BH-1", "--den", "2026-06-20") == 0, m.ra
     assert (m.chay("kiem", hom_nay="2026-06-21") == 1 and "ngoại lệ" in m.ra) != sai
 
 
 def test_tat_o_loi_can_mang(m, sai):
     m.tao()
-    assert (m.chay("tat", "BH-1") == 2) != sai
+    assert (m.chay("tat", "BH-1", "--duyet", "chủ máy") == 2) != sai
+
+
+def test_tat_can_nguoi_duyet(m, sai):
+    m.tao()
+    with pytest.raises(SystemExit) as e:
+        m.chay("tat", "BH-1", "--mang", "cu")
+    assert (e.value.code == 2) != sai
 
 
 # ================================================================ luật 30 ngày
@@ -390,3 +406,116 @@ def test_chuyen_tay_bai_giua_tep(m):
     m.viet(["# Sổ bài học · quy-trinh", ""] + d[i:], "quy-trinh")
     m.viet(d[:i])
     assert m.chay("kiem") == 0, m.ra
+
+
+
+# ================================================================ phản biện 7afeb56
+@pytest.mark.parametrize("kieu", ["khac-nhom", "an-toan-ra-mang"])
+def test_gop_khong_day_an_toan(m, kieu, sai):
+    m.tao("không ghi đè dữ liệu", "an-toan")
+    if kieu == "khac-nhom":  # cả hai ở lõi: chỉ phép «cùng nhóm» chặn
+        m.tao("bài thường", "thuong")
+    else:
+        m.tao("không xóa tệp người dùng", "an-toan", "--mang", "khac")
+    assert (m.chay("gop", "BH-1", "--vao", "BH-2", "--mang", "khac") == 1) != sai
+
+
+def test_chuyen_tay_an_toan_khoi_loi(m, sai):
+    m.tao("không ghi đè dữ liệu", "an-toan")
+    d = m.dong()
+    m.viet(["# Sổ bài học · khac", ""] + d[2:], "khac")
+    m.viet(d[:2])
+    assert (m.chay("kiem") == 1 and "an-toan" in m.ra) != sai
+
+
+@pytest.mark.parametrize("doi", ["trang-thai: theo-doi|trang-thai: tat", "ap-cho: công cụ ghi tệp|ap-cho: x"])
+def test_sua_tay_vong_doi(m, doi, sai):
+    m.tao()
+    m.gap("BH-1", 0)
+    a, b = doi.split("|")
+    m.viet([d.replace(a, b) for d in m.dong()])
+    bat = m.chay("kiem") == 1 and "khác bản kê" in m.ra
+    assert (bat if "trang-thai" in a else not bat) != sai  # dòng vòng đời bị bắt; dòng mô tả thì không
+
+
+@pytest.mark.parametrize("gt,mong", [
+    ("mem luat-nap: memory/bai-hoc/loi.md:luôn kiểm băm trước khi ghi", 1),
+    ("mem luat-nap: MEMORY.md:-", 1),
+    ("may script: chan.py", 1),
+    ("chua chờ (hạn xét: 2026-12-31)", 2)])
+def test_chan_doi_pho(m, gt, mong, sai):
+    (m.bot / "MEMORY.md").write_text("- a\n## Quy tắc ghi tệp\n", encoding="utf-8")
+    (m.tmp / "doc.txt").write_text("x", encoding="utf-8")
+    m.tao()
+    assert (m.chay("chan", "BH-1", "--gia-tri", gt) == mong) != sai
+
+
+def test_chan_script_khong_phai_script(m, sai):
+    m.tao()
+    (m.tmp / "doc.txt").write_text("x", encoding="utf-8")
+    assert (m.chay("chan", "BH-1", "--gia-tri", f"may script: {(m.tmp / 'doc.txt').as_posix()}") == 1) != sai
+
+
+def test_ngoai_le_chi_an_toan_co_han(m, sai):
+    m.tao()
+    assert (m.chay("ngoai-le", "BH-1", "--den", "2026-06-20") == 1) != sai
+    m.tao("không ghi đè dữ liệu", "an-toan")
+    assert (m.chay("ngoai-le", "BH-2", "--den", "2026-12-31") == 2) != sai
+
+
+def test_trung_nguon_chuan_hoa(m, sai):
+    m.tao()
+    m.gh = {f"repos/{k}/issues/3": {"number": 3, "title": "t", "body": CAU[2], "pull_request": {}}
+            for k in ("chu/kho", "Chu/Kho")}
+    for k in ("chu/kho", "Chu/Kho"):
+        m.gh.update({f"repos/{k}/issues/3/comments": [[]], f"repos/{k}/pulls/3/reviews": [[]],
+                     f"repos/{k}/pulls/3/comments": [[]]})
+    assert m.chay("gap", "BH-1", "--trich", CAU[2], "--ngay", "2026-06-01", "--nguon", "chu/kho#3") == 0, m.ra
+    assert (m.chay("gap", "BH-1", "--trich", CAU[2], "--ngay", "2026-06-01", "--nguon", "Chu/Kho#3") == 1) != sai
+
+
+def test_bo_dem_so_khong_lam_bang_chung_ho_so(m, sai):
+    """Mục do sổ bài học lưu (nhận đoạn tác tử viết) không được hồ sơ dùng làm bằng chứng lời người dùng."""
+    test_gap_nguon_pr_tac_tu_viet(m)
+    assert (not nc.da_xac_minh(m.lv, "chu/kho#3", CAU[2])
+            and nc.da_xac_minh(m.lv, "chu/kho#3", CAU[2], chi_nguoi_dung=False)) != sai
+
+
+def test_nguon_mang_ngoai_tuyen_gia(m, sai):
+    test_gap_nguon_pr_tac_tu_viet(m)
+    p = nc.duong_nguon_xac_minh(m.lv)
+    o = json.loads(p.read_text("utf-8"))
+    o["muc"] = []
+    p.write_text(json.dumps(o), encoding="utf-8")
+    assert (m.chay("kiem") == 1) != sai
+
+
+@pytest.mark.parametrize("hong", ["ngay", "anh-xa"])
+def test_kiem_khong_sap(m, hong, sai):
+    _hook(m, nhip="2026-06-14")
+    m.tao()
+    m.gap("BH-1", 5)
+    assert m.chay("chan", "BH-1", "--gia-tri", "may hook: nhac-gio", "--da-chan") == 0, m.ra
+    if hong == "ngay":
+        m.viet([d.replace("2026-06-01", "2026-02-30") for d in m.dong()])
+    else:
+        (m.lv / "anh-xa-kho.json").write_text('{"chu/kho": 3}', encoding="utf-8")
+    assert (m.chay("kiem") == 1 and "Traceback" not in m.ra) != sai
+
+
+def test_gap_sau_khi_tat(m, sai):
+    m.tao()
+    m.tao("bài hai")
+    m.chay("tat", "BH-1", "--mang", "cu", "--duyet", "chủ máy", hom_nay="2026-06-01")
+    m.gap("BH-1", 0, ngay="2026-06-10")
+    m.chay("kiem")
+    assert ("vẫn gặp lại sau ngày tắt" in m.ra) != sai
+
+
+def test_chep_nho_bo_so_bot_khac(m, sai):
+    import chep_nho
+    m.tao()
+    (m.lv / "so-dong" / "bai-hoc--bot-khac.json").write_text("{}", encoding="utf-8")
+    tep, _ = chep_nho.gom(m.bot, m.lv)
+    assert ("lam-viec/so-dong/bai-hoc--bot-thu.json" in tep
+            and "lam-viec/so-dong/bai-hoc--bot-khac.json" not in tep) != sai

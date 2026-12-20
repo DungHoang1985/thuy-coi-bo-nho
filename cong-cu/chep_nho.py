@@ -95,8 +95,8 @@ def gom(bot, lam_viec):
     _gom_cay(bot / "memory", "memory", ra, canh)
     rieng = f"ho-so--{bot.name}--"
     for t in THU_MUC_LAM_VIEC:  # bản kê hồ sơ của bot khác không vào gói của bot này
-        _gom_cay(lam_viec / t, f"lam-viec/{t}", ra, canh, lambda ten: ten.startswith("ho-so--")
-                 and not ten.startswith(rieng))
+        _gom_cay(lam_viec / t, f"lam-viec/{t}", ra, canh, lambda ten: (ten.startswith("ho-so--")
+                 and not ten.startswith(rieng)) or (ten.startswith("bai-hoc--") and ten != f"bai-hoc--{bot.name}.json"))
     for t in TEP_LAM_VIEC:
         if (lam_viec / t).is_file():
             _gom_tep(lam_viec / t, f"lam-viec/{t}", ra, canh)

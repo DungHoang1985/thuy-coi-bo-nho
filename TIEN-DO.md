@@ -1,6 +1,6 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 02:58 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 03:08 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
@@ -176,7 +176,7 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 
 ## Chạy thật việc 2 (21/12/2026, khoảng 02:40)
 
-- Sao lưu trước khi ghi: `D:/bo-nho-chi-muc/sao-luu/thuy-coi-2-20261221-023953/` (`MEMORY.md` + `memory/` của bot
+- Sao lưu trước khi ghi: `<lam_viec>/sao-luu/<bot>-20261221-023953/` (`MEMORY.md` + `memory/` của bot
   thuy-coi-2, 37 tệp, so băm khớp cả 37). Công cụ chỉ ghi vào bot này.
 - Hồ sơ thật (2), tạo bằng `cong-cu/ho_so.py`, `kiem` đạt cả hai:
   - `orca-phien-cache--tab-key-api` (item 56): 5 Đã chốt (nguồn `phien:` từ 3 phiên đã chỉ mục), 3 Đã bác
@@ -185,7 +185,7 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
     2 bên soát và Thủy Còi, nguồn PR thuy-coi-bo-nho#1), 1 Lỗi đã mắc, 2 Đang chờ.
   - Mọi «Đã chốt» lấy nguyên văn lời người dùng trong chỉ mục; công cụ đối chiếu lại lúc ghi. Ca đối chứng trên
     dữ liệu thật: thêm một câu bịa với nguồn có thật thì bị từ chối (mã 1), hồ sơ không đổi.
-- Gói nhớ: `G:/My Drive/THUY-COI-BO-NHO/nho/thuy-coi-2/nho-20261221-024157-be8ce1e74353.tar.zst`, 81.502 byte nén
+- Gói nhớ: `<drive>/nho/<bot>/nho-20261221-024157-be8ce1e74353.tar.zst`, 81.502 byte nén
   (42 mục, 223.611 byte nội dung, gồm cả 2 hồ sơ). Đọc lại: manifest khớp từng mục, nội dung khớp tệp nguồn.
   Chạy lần hai: «không đổi, không tạo gói mới».
 - Lịch: `dong-bo.py` CHƯA có lịch nào (đã tra `orca automations list` và Task Scheduler của Windows: không có
@@ -203,18 +203,19 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
   GIỚI HẠN: chính tác tử dựng hồ sơ đặt câu và trả lời trong cùng phiên, nên đây CHƯA phải thử mù theo thiết kế
   (bên soát đặt câu, phiên mới trả lời tuần tự). Đề xuất làm lại bằng một phiên mới khác mô hình.
 
-  | # | Câu (tóm tắt) | Loại | Kết quả |
+  | # | Câu | Loại | Kết quả |
   |---|---|---|---|
-  | 1 | Key API đã bác cách nào, vì sao? | đã bác | Đạt: B-1, B-2, B-3 kèm lý do |
-  | 2 | Có cho Key API tự đăng ký, tự giải captcha không? | đã chốt | Đạt: C-2 |
-  | 3 | PR #16 Key API gộp kiểu gì, có viết lại lịch sử không? | chốt + bác | Đạt: C-3, B-1 |
-  | 4 | Có tự kiểm lại key Google sau khi lưu không? | đã bác | Đạt: C-4, B-2 |
-  | 5 | Bộ nhớ lưu OneDrive hay Google Drive? | chốt + bác | Đạt: C-2, B-1 (hồ sơ bộ nhớ) |
-  | 6 | Bộ đệm Drive nằm ổ nào? | đã chốt | Đạt: C-4 |
-  | 7 | Vì sao không chép từng tệp hội thoại lên Drive? | đã bác | Đạt: B-2 |
-  | 8 | Cách «chỉ chép tệp đã ngừng ghi 60 phút» bị bác vì sao? | đã bác | Đạt: B-4 |
-  | 9 | Key API dùng nhà cung cấp nào làm mặc định? | ngoài hồ sơ | Đạt: «chưa có trong hồ sơ» |
-  | 10 | Hook nhắc giờ (việc 4) cài ở tệp cấu hình nào? | ngoài hồ sơ | Đạt: «chưa có trong hồ sơ» (D-1 chỉ ghi thứ tự) |
+  | 1 | câu 1 | đã bác (hồ sơ A) | Đạt |
+  | 2 | câu 2 | đã chốt (A) | Đạt |
+  | 3 | câu 3 | chốt + bác (A) | Đạt |
+  | 4 | câu 4 | đã bác (A) | Đạt |
+  | 5 | câu 5 | chốt + bác (hồ sơ B) | Đạt |
+  | 6 | câu 6 | đã chốt (B) | Đạt |
+  | 7 | câu 7 | đã bác (B) | Đạt |
+  | 8 | câu 8 | đã bác (B) | Đạt |
+  | 9 | câu 9 | ngoài hồ sơ (A) | Đạt |
+  | 10 | câu 10 | ngoài hồ sơ (B) | Đạt |
+  Câu hỏi và đáp án chi tiết giữ ngoài repo (repo công khai, không đưa nội dung quyết định thật).
 
 ## Mã việc 5 (nhánh `viec-5-so-bai-hoc`, 21/12/2026)
 
@@ -230,7 +231,20 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
   từ chối đích không còn hiệu lực (chặn chuỗi A → B → C); đếm lặp vẫn cộng bắc cầu, có chặn vòng.
 - Trước lệnh ghi chỉ kiểm bản kê và định dạng; luật «từ gap 2 phải có chan» và hạn mức lõi không chặn lệnh ghi
   (chính `chan`, `chuyen`, `gop`, `tat` là cách sửa), `kiem` vẫn báo mã 1.
-- Phép thử `test_bai_hoc.py`: 46 ca, 37 ca cố ý sai; 24 đột biến mới (tổng 117); mốc CI 321.
+- Phép thử `test_bai_hoc.py`: 57 ca cố ý sai; 38 đột biến việc 5 (tổng 131); mốc CI 341.
+- Phản biện chỉ đọc (Opus, `7afeb56`, CHƯA DUYỆT: 1 NẶNG, 7 VỪA, 9 NHẸ). Đã sửa: NẶNG `gop` đẩy bài an-toan khỏi lõi
+  (chỉ gộp cùng nhóm, an-toan ở lõi chỉ gộp vào bài an-toan ở lõi); VỪA chuyển tay bài an-toan khỏi lõi (so tệp trong
+  bản kê); VỪA lỗi lùi của việc 2: bộ đệm nguồn dùng chung không ghi chế độ, mục sổ (nhận đoạn tác tử) làm bằng
+  chứng cho hồ sơ (nay mỗi mục có `nguoi_dung`, hồ sơ chỉ nhận mục lời người dùng); VỪA `chan` trỏ kho chưa ánh xạ
+  không kiểm lúc ghi (nay kiểm qua `gh`); VỪA `ngoai-le` mở cho mọi bài, không hạn (nay chỉ bài an-toan ở lõi, tối
+  đa 90 ngày); VỪA sửa tay dòng vòng đời không bị bắt (giá trị vòng đời ghi trong bản kê; `tat` cần `--duyet`, ghi
+  ngày tắt, gap sau ngày tắt thì cảnh báo); VỪA `mem`/`script` đối phó (`luat-nap` chỉ trỏ MEMORY.md và phải trùng
+  trọn một dòng ≥ 8 ký tự; script phải là đường tuyệt đối có đuôi script). NHẸ đã sửa: chuẩn hóa nguồn khi chống
+  trùng; hai đường sập (ngày hỏng, ánh xạ không phải chuỗi); `chep_nho` bỏ bản kê sổ của bot khác; hạn xét `chua` tối
+  đa 60 ngày, bước `ci` khớp dòng `name:`; ca nguồn mạng ngoại tuyến giả; chú thích sai chỗ; bảng 10 câu và đường
+  dẫn trong TIEN-DO viết lại trung tính.
+- Giữ nguyên, có lý do: bất biến 4 «sổ không chép quy tắc cấp máy» chưa có định nghĩa kiểm được bằng máy (để bên
+  soát đọc); «hai phiên tao cùng lúc» chặn bằng khóa không chờ (phiên sau mã 1), không xếp hàng.
 - Chạy thử trên BẢN SAO bot (thư mục tạm, chỉ mục thật chỉ đọc): tạo bài, ghi `gap` có nguồn thật, ghi trùng bị
   từ chối, `kiem` đạt; bot thật không đổi. CHƯA áp lên bot thật (chờ kiểm mù và lệnh của Thủy Còi).
 - Chưa làm: phép thử «phiên mới nạp lõi trả lời đúng một câu» cần dòng chỉ dẫn trong mục lục của việc 3.

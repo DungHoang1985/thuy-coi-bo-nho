@@ -206,11 +206,11 @@ def kiem_nguon_chot(m, ch, hom_nay):
     if ch.kiem_mang:
         loi = nc.kiem_mang(loai, d, m["trich"], ch.chay_gh, getattr(ch, "chi_nguoi_dung", True))
         if loi is None:
-            ch.cho_luu.append((m["nguon"], m["trich"]))  # lưu sau khi ghi xong (hay cuối lệnh kiem)
+            ch.cho_luu.append((m["nguon"], m["trich"], getattr(ch, "chi_nguoi_dung", True)))  # lưu sau khi ghi xong
         return loi, None
     if not nc.du_dai(m["trich"]):
         return "trích đoạn quá ngắn", None
-    if nc.da_xac_minh(ch.lam_viec, m["nguon"], m["trich"]):
+    if nc.da_xac_minh(ch.lam_viec, m["nguon"], m["trich"], getattr(ch, "chi_nguoi_dung", True)):
         return None, None
     return f"nguồn {m['nguon']}: trích đoạn chưa xác minh hay khác băm đã lưu (chạy lại với --kiem-mang)", None
 

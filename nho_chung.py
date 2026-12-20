@@ -577,10 +577,13 @@ def doc_nguon_xac_minh(lam_viec):
     return o["muc"], h
 
 
-def da_xac_minh(lam_viec, nguon, trich):
-    """Ngoại tuyến: (nguồn, sha256 trích đoạn đã chuẩn hóa) có trong bộ đệm đã xác minh không."""
+def da_xac_minh(lam_viec, nguon, trich, chi_nguoi_dung=True):
+    """Ngoại tuyến: (nguồn, sha256 trích đoạn đã chuẩn hóa) có trong bộ đệm đã xác minh không. `chi_nguoi_dung`:
+    chỉ nhận mục được xác minh là lời NGƯỜI DÙNG (lọc dấu tác tử); mục do sổ bài học lưu (nhận cả đoạn tác tử viết)
+    không làm bằng chứng cho hồ sơ. Mục cũ thiếu cờ là của hồ sơ (coi như lời người dùng)."""
     h = bam(chuan(trich))
     return any(isinstance(m, dict) and m.get("nguon") == nguon and m.get("sha256") == h
+               and (not chi_nguoi_dung or m.get("nguoi_dung", True) is True)
                for m in doc_nguon_xac_minh(lam_viec)[0])
 
 
@@ -589,19 +592,20 @@ def luu_xac_minh(lam_viec, nguon, trich):
 
 
 def luu_xac_minh_nhieu(lam_viec, cap):
-    """Thêm các (nguồn, trích đoạn, sha256) vào bộ đệm, trong khóa riêng. Chỉ thêm. Người gọi chỉ lưu SAU khi dòng
-    dựa vào nguồn đó đã ghi xong (không để mục mồ côi)."""
+    """Thêm các (nguồn, trích đoạn[, là lời người dùng]) kèm sha256 vào bộ đệm, trong khóa riêng. Chỉ thêm. Người gọi
+    chỉ lưu SAU khi dòng dựa vào nguồn đó đã ghi xong (không để mục mồ côi). Mỗi mục ghi chế độ xác minh
+    (`nguoi_dung`) để mục của sổ bài học không bị hồ sơ dùng làm bằng chứng lời người dùng."""
     if not cap:
         return
     with giu_khoa(lam_viec, "nguon-da-xac-minh"):
         muc, h = doc_nguon_xac_minh(lam_viec)
-        co = {(m.get("nguon"), m.get("sha256")) for m in muc if isinstance(m, dict)}
+        co = {(m.get("nguon"), m.get("sha256"), m.get("nguoi_dung", True)) for m in muc if isinstance(m, dict)}
         moi = list(muc)
-        for nguon, trich in cap:
-            t = chuan(trich)
-            if (nguon, bam(t)) not in co:
-                co.add((nguon, bam(t)))
-                moi.append({"nguon": nguon, "trich": t, "sha256": bam(t)})
+        for nguon, trich, *nd in cap:
+            t, nd = chuan(trich), (nd[0] if nd else True)
+            if (nguon, bam(t), nd) not in co:
+                co.add((nguon, bam(t), nd))
+                moi.append({"nguon": nguon, "trich": t, "sha256": bam(t), "nguoi_dung": nd})
         if len(moi) != len(muc):
             ghi_an_toan(duong_nguon_xac_minh(lam_viec), _json_bytes({"phien_ban": 1, "muc": moi}), h)
 
