@@ -47,6 +47,8 @@ def lich_orca(db, canh=None):
         try:
             r = subprocess.run([orca, "automations", "list", "--json"], capture_output=True,
                                encoding="utf-8", timeout=30)
+            if r.returncode:
+                raise OSError(f"orca trả mã {r.returncode}: {(r.stdout or '')[:80]}")
             kq = json.loads(r.stdout).get("result")
             muc = kq.get("automations", []) if isinstance(kq, dict) else kq or []
             for a in muc:
@@ -76,7 +78,8 @@ BAO_DONG = goi.BAO_DONG
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--chi-muc", action="store_true")
-    ap.add_argument("--kiem", action="store_true")
+    ap.add_argument("--kiem", action="store_true",
+                    help="chỉ đọc kho; vẫn giữ khóa nên tạo thư mục làm việc và tệp khóa nếu chưa có")
     ap.add_argument("--chep", action="store_true")
     ap.add_argument("--khoi-phuc", metavar="MAU")
     ap.add_argument("--dung-lai-chi-muc", action="store_true")

@@ -24,11 +24,18 @@ DOT_BIEN = [
      "        if not kq['loi_doc']:\n            _doi_ten_khong_de(db_tam, duong_dai(ra_db))", "dung_lai_loi_doc_van_ghi_ra"),
     ("dong-bo.py", "        if not isinstance(cu, dict):\n            bao(", "        if False:\n            bao(",
      "trang_thai_khong_phai_doi_tuong"),
-    ("goi.py", "            if _mo_coi_da_co(p, ban_cho, da_luu):", "            if True:", "mo_coi_khi_chua_co_goi"),
-    ("goi.py", "    if (n, sha) in da_luu:\n        return True\n", "", "mo_coi_da_luu_tren_drive"),
-    ("goi.py", "        if 0 < n2 < n and (n2,", "        if (n2,", "mo_coi_khong_dong"),
-    ("goi.py", "    if da_luu and not dau.startswith(_MA_ZSTD):", "    if False:", "mo_coi_da_luu_tren_drive"),
-    ("goi.py", "    if da_luu and not dau.startswith(_MA_ZSTD):", "    if da_luu:", "mo_coi_zstd_khong_cat"),
+    ("goi.py", "            if _mo_coi_da_co(p, ban_cho, da_luu, nho):", "            if True:", "mo_coi_khi_chua_co_goi"),
+    ("goi.py", "    if n == 0 or (n, sha) in da_luu:", "    if n == 0:", "mo_coi_da_luu_tren_drive"),
+    ("goi.py", "    if n == 0 or (n, sha) in da_luu:", "    if (n, sha) in da_luu:", "mo_coi_rong_thu_hoi"),
+    ("goi.py", "    _thu_hoi_mo_coi(lam_viec, dm, set(), kq, nho)\n    ds = chi_muc", "    ds = chi_muc",
+     "mo_coi_thu_hoi_truoc_khi_do_cho"),
+    ("goi.py", '        if k.endswith(".zst") and (k, n, sha) not in da_cut:', '        if k.endswith(".zst"):',
+     "zst_cut_nguon_mat_khi_drive_vang"),
+    ("goi.py", "if not (yen and (st is None or (st.st_size", "if not (yen and ((st.st_size",
+     "zst_cut_cu_nguon_mat"),
+    ("goi.py", "            except ThieuZstd:\n                raise  #", "            except KeyError:\n                raise  #",
+     "thieu_zstd_khong_ghi_nhan_cut"),
+    ("dong-bo.py", "            if r.returncode:", "            if False:", "lich_orca_ma_loi"),
     ("goi.py", "            if _dau_trung(q, n, sha):\n                return True",
      "            if False:\n                return True", "don_rac_khi_drive_vang or don_mo_coi_giu"),
     ("goi.py", "if not _dau_trung(nguon, st.st_size, _bam_dau(p, st.st_size)):", "if True:",
@@ -61,8 +68,8 @@ DOT_BIEN = [
      "dung_lai_khac_o"),
     ("goi.py", 'dc["nen_cut"].append(k)', "pass", "zst_cut_dung_yen"),
     ("goi.py", 'dc["cho_mo_coi"] = sorted(', 'dc["x"] = sorted(', "mo_coi_khi_chua_co_goi"),
-    ("goi.py", "if not (st and (st.st_size, st.st_mtime_ns) == (n, mt) and mt",
-     "if True or not (st and (st.st_size, st.st_mtime_ns) == (n, mt) and mt", "zst_cut_dung_yen"),
+    ("goi.py", "                if not (yen and (st is None or", "                if True or not (yen and (st is None or",
+     "zst_cut_cu_nguon_mat"),
 ]
 
 
@@ -83,10 +90,13 @@ def main():
             try:
                 r = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider",
                                     "test_sua_kiem_mu.py", "-k", f"({k}) and not sai"],
-                                   cwd=tam, capture_output=True, text=True, encoding="utf-8")
+                                   cwd=tam, capture_output=True, text=True, encoding="utf-8", timeout=300)
+                bat = r.returncode == 1 and " failed" in r.stdout  # 1: có ca trượt (2+ là lỗi thu thập, không tính)
+            except subprocess.TimeoutExpired:
+                bat = False  # treo không phải là «bắt được»: báo SỐNG để người xem
+                print(f"QUÁ GIỜ  {tep}: {k}")
             finally:
                 dich.write_text(goc, "utf-8")
-            bat = r.returncode == 1 and " failed" in r.stdout  # 1: có ca trượt (2+ là lỗi thu thập, không tính)
             song += not bat
             print(("bắt được " if bat else "SỐNG     ") + f"{tep}: {k}")
         print(f"đột biến sống: {song}/{len(DOT_BIEN)}")

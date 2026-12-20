@@ -64,6 +64,8 @@ def do_nghi(goc):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) != 2 or not Path(sys.argv[1]).is_dir():
+        raise SystemExit("Cách dùng: python -X utf8 cong-cu/do_dung_luong.py <thư mục có sẵn để đặt kho giả>")
     do_nghi(sys.argv[1])
     for size in (100 * 65536, 30 << 20):
         do(size, sys.argv[1])

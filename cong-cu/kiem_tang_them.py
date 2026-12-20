@@ -10,6 +10,7 @@ GOC = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(GOC))
 from an_toan import bam_on_dinh
 from chung import CauHinh, duong_dai
+from goi import MAU_GOI, MAU_MANIFEST, THU_MUC_GOI
 
 
 def loi(exc):
@@ -20,6 +21,12 @@ def anh(goc):
     goc = Path(duong_dai(goc))
     return {p.relative_to(goc): bam_on_dinh(duong_dai(p))[:2]
             for root, _, files in os.walk(goc, onerror=loi) for p in (Path(root) / f for f in files)}
+
+
+def ten_la(moi):
+    """Tệp mới trên Drive mà không phải gói hay manifest trong goi/ (tệp tạm sót, tên lạ): phải báo."""
+    return sorted(p for p in moi if not (len(p.parts) == 2 and p.parts[0] == THU_MUC_GOI and
+                                         (MAU_GOI.fullmatch(p.name) or MAU_MANIFEST.fullmatch(p.name))))
 
 
 def main():
@@ -36,14 +43,18 @@ def main():
     sau = anh(ch.drive)
     mat = len(truoc.keys() - sau.keys())
     doi = sum(truoc[p] != sau[p] for p in truoc.keys() & sau.keys())
-    print("Sau", len(sau), "thêm", len(sau.keys() - truoc.keys()), "đổi", doi, "mất", mat, "mã chép", r.returncode)
+    la = ten_la(sau.keys() - truoc.keys())
+    print("Sau", len(sau), "thêm", len(sau.keys() - truoc.keys()), "đổi", doi, "mất", mat, "lạ", len(la),
+          "mã chép", r.returncode)
+    for p in la[:10]:
+        print("  tệp mới lạ:", p)
     for line in r.stdout.splitlines()[-6:]:
         if line[9:].startswith('{"'):
             q = json.loads(line[9:])
             print({k: q.get(k) for k in ("goi", "tep_vao_goi", "goi_byte", "byte_cho", "day_du", "giay")})
         elif r.returncode:
             print(line[:150])
-    return 1 if mat or doi else r.returncode
+    return 1 if mat or doi or la else r.returncode
 
 
 if __name__ == "__main__":

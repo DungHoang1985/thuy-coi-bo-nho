@@ -486,7 +486,7 @@ def test_lich_orca_loi_co_canh_bao(tmp_path, monkeypatch, sai):
     m = _dong_bo(tmp_path, monkeypatch)
     monkeypatch.setattr(m.shutil, "which", lambda _: "orca")
     ra = json.dumps({"result": [{"prompt": "lịch tốt"}, {"prompt": 5}, "rác"]})
-    monkeypatch.setattr(m.subprocess, "run", lambda *a, **kw: SimpleNamespace(stdout=ra))
+    monkeypatch.setattr(m.subprocess, "run", lambda *a, **kw: SimpleNamespace(returncode=0, stdout=ra))
     db = sqlite3.connect(":memory:")
     canh = []
     assert m.lich_orca(db, canh) == ["lịch tốt"]
@@ -509,9 +509,9 @@ def test_mo_coi_khi_chua_co_goi_khong_xoa(k, sai):
     assert bool(ban and dc["cho_mo_coi"] and not dc["day_du"]) != sai
 
 
-@pytest.mark.parametrize("du", [b"A\n", b"A\nnua dong"])
+@pytest.mark.parametrize("du", [b"A\n"])
 def test_mo_coi_da_luu_tren_drive_thi_thu_hoi(k, du, sai):
-    """Bản chờ mồ côi có nội dung (cả tệp hay tới hết dòng cuối) đã nằm trong gói tốt: thu hồi, không báo."""
+    """Bản chờ mồ côi có nội dung cả tệp đã nằm trong gói tốt: thu hồi, không báo."""
     dat(k.p, b"A\n", T0)
     k.chay()
     k.p.unlink()
@@ -683,3 +683,109 @@ def test_mo_coi_zstd_khong_cat_theo_dong(k, sai):
     dat(mo, dau + b"duoi nen")
     k.chay()
     assert mo.exists() != sai
+
+
+# ---- Xác nhận hẹp 9cfa319 (Helium 2 VỪA, Neon 2 NHẸ, Helium NHẸ)
+def _zst_cut(p, mtime=T0):
+    dat(p, zstd.compress(b'{"type":"session_meta"}\n' * 50)[:8], mtime)
+
+
+def test_zst_cut_nguon_mat_khi_drive_vang(tmp_path, sai):
+    """[VỪA 1] .zst cụt đã ghi nhận lúc chụp, nguồn bị dọn khi Drive vắng: lượt Drive về đưa lên, không báo lặp."""
+    nguon = [("codex", tmp_path / "n", (".jsonl", ".jsonl.zst"))]
+    p, drive = tmp_path / "n" / "r.jsonl.zst", tmp_path / "g" / "bo-nho"
+    _zst_cut(p)
+    assert goi.dong_goi(nguon, drive, tmp_path / "lv").get("drive_vang")
+    p.unlink()
+    (tmp_path / "g").mkdir()
+    q = goi.dong_goi(nguon, drive, tmp_path / "lv")
+    assert q["goi"]
+    assert bool(not any("khung" in x for x in q["loi"])) != sai
+
+
+def test_zst_cut_cu_nguon_mat_van_dua_len(tmp_path, monkeypatch, sai):
+    """[VỪA 1] Bản chờ .zst cụt do phiên bản cũ tạo (chưa ghi nhận cụt), nguồn đã mất: bản duy nhất, đưa lên."""
+    nguon = [("codex", tmp_path / "n", (".jsonl", ".jsonl.zst"))]
+    p, drive = tmp_path / "n" / "r.jsonl.zst", tmp_path / "g" / "bo-nho"
+    _zst_cut(p)
+    with monkeypatch.context() as ch:
+        ch.setattr(goi, "_kiem_zst", lambda *a: None)
+        goi.dong_goi(nguon, drive, tmp_path / "lv")
+    p.unlink()
+    (tmp_path / "g").mkdir()
+    assert bool(goi.dong_goi(nguon, drive, tmp_path / "lv")["goi"]) != sai
+
+
+@pytest.mark.parametrize("du", [b'{"a":1}\n{"type":"user","text":"dong tron thieu xuong dong"}',
+                                b'{"a":1}\n\x50\x2a\x4d\x18\x04\x00\x00\x00\x0aduoi'])
+def test_mo_coi_duoi_chua_luu_thi_giu(k, du, sai):
+    """[VỪA 2] Phần sau «\\n» cuối của bản mồ côi chưa từng được lưu (dòng JSON trọn thiếu «\\n», khung zstd
+    skippable): không được coi là đã lưu nhờ phần đầu trùng một mục trong gói."""
+    dat(k.p, b'{"a":1}\n', T0)
+    k.chay()
+    k.p.unlink()
+    mo = k.lv / "lam" / ("cho-" + "7" * 32)
+    dat(mo, du)
+    k.chay()
+    assert bool(mo.exists() and kiem(k)["cho_mo_coi"]) != sai
+
+
+def test_mo_coi_rong_thu_hoi(k, sai):
+    """[Neon NHẸ 1] Bản chờ mồ côi 0 byte (mất điện ngay sau khi tạo): không có gì để mất, thu hồi."""
+    dat(k.p, b"A\n", T0)
+    k.chay()
+    mo = k.lv / "lam" / ("cho-" + "6" * 32)
+    dat(mo, b"")
+    k.chay()
+    assert bool(not mo.exists() and not kiem(k)["cho_mo_coi"]) != sai
+
+
+def test_mo_coi_thu_hoi_truoc_khi_do_cho(k, monkeypatch, sai):
+    """[Neon NHẸ 2] Bản mồ côi là tiền tố của bản chờ đã ghi nhận: thu hồi trước khi đo chỗ để chụp."""
+    du = b"x" * (50 * 1024 - 1) + b"\n"
+    dat(k.p, du)
+    k.chay()
+    dat(k.p, du + b"y\n")
+    k.chay()
+    ban, = (k.lv / "lam").glob("cho-*")
+    mo = k.lv / "lam" / ("cho-" + "5" * 32)
+    dat(mo, ban.read_bytes())
+    dat(k.p, du + b"y\nz\n")
+    u = goi.shutil.disk_usage(k.lv)
+    monkeypatch.setattr(goi.shutil, "disk_usage", lambda p: u._replace(free=(60 if mo.exists() else 600) * 1024)
+                        if Path(p) == k.lv / "lam" else u)
+    q = k.chay(du_trong=0)
+    assert bool(not mo.exists() and not any("không đủ chỗ" in x for x in q["loi"])) != sai
+
+
+def test_thieu_zstd_khong_ghi_nhan_cut(tmp_path, monkeypatch, sai):
+    """[Helium NHẸ 4] Python thiếu bộ đọc zstd: không đoán là cụt, không lưu, báo rõ."""
+    nguon = [("codex", tmp_path / "n", (".jsonl", ".jsonl.zst"))]
+    dat(tmp_path / "n" / "r.jsonl.zst", zstd.compress(b'{"a":1}\n'), T0)
+    monkeypatch.setattr(goi, "_LOI_NEN", ())
+    q = goi.dong_goi(nguon, tmp_path / "drive", tmp_path / "lv")
+    assert any("thiếu bộ đọc zstd" in x for x in q["loi"])
+    assert bool(q["goi"] is None) != sai
+
+
+def test_lich_orca_ma_loi_co_canh_bao(tmp_path, monkeypatch, sai):
+    """[Helium NHẸ 10] orca trả mã khác 0 kèm JSON: cảnh báo, không im lặng."""
+    from types import SimpleNamespace
+    m = _dong_bo(tmp_path, monkeypatch)
+    monkeypatch.setattr(m.shutil, "which", lambda _: "orca")
+    monkeypatch.setattr(m.subprocess, "run", lambda *a, **kw: SimpleNamespace(
+        returncode=1, stdout=json.dumps({"error": "not running"})))
+    canh = []
+    m.lich_orca(sqlite3.connect(":memory:"), canh)
+    assert bool(canh) != sai
+
+
+def test_kiem_tang_them_bao_ten_la(sai):
+    """[Helium NHẸ 13] Lượt chạy thật để lại tệp mới không phải gói hay manifest (tệp tạm, tên lạ): phải báo."""
+    spec = importlib.util.spec_from_file_location("ktt", Path(__file__).parent / "cong-cu/kiem_tang_them.py")
+    ktt = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ktt)
+    g = "20261220-000000-" + "a" * 12
+    moi = {Path("goi") / (g + goi.DUOI_GOI), Path("goi") / (g + ".manifest.json"),
+           Path("goi") / (g + " (1)" + goi.DUOI_GOI), Path("goi") / ".bo-nho-tam-x.tam"}
+    assert (len(ktt.ten_la(moi)) == 2) != sai

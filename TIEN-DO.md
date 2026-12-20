@@ -1,6 +1,6 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 23:59 ngày 20/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 01:30 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
@@ -58,6 +58,26 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
   chụp nguồn). Helium 3, 9, 11, 13–15, 17–20 không nằm trong danh sách ưu tiên; 3, 11, 19 đã sửa ở lượt Neon.
 - Sau khi mất danh mục, bản chờ cũ mà nội dung chưa có trên Drive và nguồn đã mất thành mồ côi: `--kiem` báo
   `cho_mo_coi` tới khi người dùng đối chiếu rồi xóa tay (cố ý: không tự xóa thứ chưa chứng minh đã lưu).
+
+## Xác nhận hẹp `9cfa319` (Neon DUYỆT 2 nhẹ; Helium CHƯA DUYỆT 2 vừa 11 nhẹ) — đã xử lý trên nhánh
+
+- VỪA 1: bản chờ .zst cụt đã ghi nhận ở bảng `nen_cut` được đưa lên kể cả khi nguồn bị dọn lúc Drive vắng;
+  bản chờ .zst cụt của phiên bản cũ đưa lên khi đã đứng yên và nguồn đã mất (bản duy nhất còn lại).
+- VỪA 2: bỏ hẳn phép so «tới hết dòng cuối» khi thu hồi bản mồ côi (phần đuôi có thể chưa từng được lưu,
+  kể cả dòng JSON trọn thiếu «\n» hay khung zstd skippable). Chỉ còn: cả tệp trong gói tốt, tiền tố phần đã
+  ghi nhận của bản chờ trong danh mục, hoặc tệp rỗng.
+- Neon nhẹ 1 (bản mồ côi rỗng), nhẹ 2 (thu hồi thêm một lần trước khi đo chỗ): đã sửa, có ca thử.
+- Helium nhẹ đã sửa: 3 (nhớ băm bản mồ côi trong lượt; khớp chéo khóa giữ nguyên vì so nội dung byte, khóa nào
+  cũng là bản đã lưu), 4 (thiếu zstd: lỗi riêng `ThieuZstd`, không ghi nhận cụt), 5 (bản đã ghi nhận cụt không
+  kiểm khung lại, hết báo lặp), 6 (hòa `luc_ns` chọn bản dài hơn), 8 (lzma dùng `muc_nen`), 10 (orca trả mã
+  khác 0 thì cảnh báo), 11 (ghi vào trợ giúp `--kiem`: giữ khóa nên tạo thư mục và tệp khóa), 12 (bước đột
+  biến có `timeout=300`, treo tính là SỐNG), 13 (`kiem_tang_them.py` báo tệp mới lạ và trả 1;
+  `do_dung_luong.py` kiểm tham số).
+- Helium nhẹ không đổi, có lý do: 7 `tuoi_cho_giay` tính từ gói trước là cố ý, vì đó là khoảng thời gian dữ
+  liệu chỉ nằm trên máy (đúng thứ cần cảnh báo). 9 hạ `dang_ghi=0` ở đường nhanh là đúng nghĩa (gói chứa trọn
+  tệp hiện tại, đã so băm cả tệp) và chỉ ghi một lần, không phải mỗi lượt. 13 phần «đo dữ liệu khó nén» là việc
+  đo tay của công cụ đo, không phải mã bảo vệ: để lượt bảo trì sau.
+- Ca thử: 9 ca mới có đối chứng cố ý sai; bước đột biến 37 đột biến; mốc ca cố ý sai 167.
 
 ## Đang chờ / việc kế
 

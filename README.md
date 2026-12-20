@@ -80,8 +80,8 @@ Thiếu bản ngoài thì lượt chép tạo bù từ gói tốt. Bản ngoài 
 - Lượt chép giữ khóa, ghi nhận nguồn trước khi cần Drive. Phiên vừa đổi trong 10 phút hoặc đang nối chỉ
   chụp JSONL tới cuối dòng hoàn chỉnh. Mọi phần đuôi chưa bảo vệ đều phải kiểm lại.
 - Giữ bản chờ `D:/bo-nho-chi-muc/lam/cho-*` và danh mục cùng nhau. Không dọn tay. Bản chờ không còn
-  hàng nào trong danh mục chỉ được tự thu hồi khi chính nội dung của nó đã có trong gói tốt trên Drive hoặc
-  là tiền tố byte phần đã ghi nhận của một bản chờ còn trong danh mục; không thì giữ và `--kiem` báo `cho_mo_coi` (đối chiếu với gói
+  hàng nào trong danh mục chỉ được tự thu hồi khi CẢ tệp đã có trong gói tốt trên Drive, là tiền tố byte
+  phần đã ghi nhận của một bản chờ còn trong danh mục, hoặc rỗng; không thì giữ và `--kiem` báo `cho_mo_coi` (đối chiếu với gói
   trên Drive trước khi xóa tay). `tep_la`, `nen_cut`, `cho_mo_coi` cần xử lý tay: thử lại không gỡ được.
   Tên lạ trong `goi/` (bản sao xung đột của Drive kiểu «… (1).tar.zst») báo `tep_la`. Chỉ thay bản chờ
   bằng bản đã ghi xuống đĩa, đọc lại, khớp tiền tố và ghi nhận trong giao dịch SQLite. Khi nguồn mất,
@@ -93,7 +93,9 @@ Thiếu bản ngoài thì lượt chép tạo bù từ gói tốt. Bản ngoài 
   nối không quá 1% của phiên đã nghỉ có thể chỉ nằm ở bản chờ trên máy tới 2 giờ; trong lúc đó `--kiem`
   báo chưa đủ (`chua_luu`, `cho`). Tệp zstd thay đổi trong lúc đọc hoặc chưa đủ khung mà còn đang ghi
   phải chờ lượt sau, có báo lỗi. Tệp zstd cụt đã đứng yên 10 phút được lưu nguyên byte (nguồn bị dọn
-  cũng không mất) và `--kiem` báo `nen_cut` chừng nào nguồn còn đúng bản cụt đó. Tệp JSONL đổi mà không
+  cũng không mất; nguồn bị dọn khi Drive vắng thì bản chờ vẫn lên ở lượt Drive về) và `--kiem` báo `nen_cut`
+  chừng nào nguồn còn đúng bản cụt đó. Cần Python 3.14 (`compression.zstd`): thiếu thì tệp .zst bị từ chối
+  và báo rõ, không đoán là cụt. Tệp JSONL đổi mà không
   dài ra trong lúc đọc được so lại nội dung: khác bản chụp là bị ghi đè, không lưu, chờ lượt sau.
   Lịch chưa có trong các gói tốt được đóng bù kể cả khi các tệp hội thoại đứng yên.
 - Tệp tạm trên Drive được tạo độc quyền, kiểm băm rồi đổi tên không đè và đọc lại. Gói chưa kịp ghi
