@@ -1,6 +1,6 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 01:30 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 02:40 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
@@ -12,7 +12,7 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 
 | Việc (docs/KE-HOACH.md) | Trạng thái |
 |---|---|
-| 1. Giữ + chỉ mục hội thoại | Nhánh `sua-kiem-mu-antigravity` (PR nháp #1): đã sửa 11 điểm kiểm mù, rồi điểm của Antigravity, Helium, Duet sau `e1b9c4e` (mục dưới). Chờ CI xanh và xác nhận hẹp mới trước khi gộp. |
+| 1. Giữ + chỉ mục hội thoại | SẴN SÀNG GỘP về mã: PR nháp #1, nhánh `sua-kiem-mu-antigravity`. Neon DUYỆT `9cfa319`, Helium DUYỆT `8173ad7` (xác nhận hẹp lần 2), CI xanh. Còn một bước trước khi gộp: chạy thật `kiem_tang_them.py --chay` (lần 21/12 chưa chạy được vì máy thiếu RAM, xem dưới). Gộp do chủ máy hoặc Thủy Còi quyết. |
 | 2. Hồ sơ theo việc | Chưa làm |
 | 3. Gọt tệp nhớ chính < 25 KB | Chưa làm |
 | 4. Hook UserPromptSubmit | Chưa làm |
@@ -81,12 +81,28 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 - Ca thử: 10 ca mới có đối chứng cố ý sai; bước đột biến 37 đột biến; mốc ca cố ý sai 168. Phản biện chỉ
   đọc trên 3c4d7f5: DUYỆT (2 nhẹ đã xử lý: giữ preset xz 6, thêm ca nguồn đổi sau khi ghi nhận cụt).
 
+## Xác nhận hẹp lần 2 `8173ad7` (Helium DUYỆT, 2 nhẹ) và chạy thật (21/12/2026)
+
+- Nhẹ 1 (thu hồi bản mồ côi so `da_luu` gộp mọi khóa): giữ nguyên, có lý do. Phép so là nội dung byte trọn tệp;
+  trùng với mục của khóa nào thì byte đó cũng đã nằm trong gói tốt trên Drive.
+- Nhẹ 2: `cong-cu/do_dung_luong.py` có thêm ca dữ liệu khó nén và đếm tổng byte chép vào bản chờ. Đo 5 MiB khó
+  nén, nối 100 lượt: 264,8 MB chép vào `lam/cho-*` (chụp lại cả tệp mỗi lượt), 6 gói, 12,0 MB trên Drive
+  (2,3 lần nguồn). Ghi để cân nhắc khi làm tối ưu; không phải lỗi mất dữ liệu.
+- Chạy thật `kiem_tang_them.py --chay` qua `cho_may.py` (21/12, khoảng 02:00): CHƯA CHẠY ĐƯỢC. Lượt đứng đầu
+  hàng đợi khoảng 30 phút vì RAM trống 0,9–2,4 GB (hàng đợi cần 2,5 GB), rồi Claude Code dừng tiến trình vì máy
+  thiếu bộ nhớ. Lệnh chép chưa khởi động nên Drive không bị đụng. Chạy lại khi máy rảnh RAM, phải in
+  `đổi 0 mất 0 lạ 0`.
+- Bài học: đo hay thử trên ổ D thì dùng `tempfile.TemporaryDirectory(dir=<thư mục con của dự án hay
+  D:/orca-migration>)`, không tạo hay xóa thư mục ngay dưới gốc `D:/` (Claude Code chặn `rmdir` ở đó).
+
 ## Đang chờ / việc kế
 
-- Antigravity đã nêu 6 điểm vừa và 5 điểm nhẹ. Đã bổ sung `test_sua_kiem_mu.py` cùng 17 ca đảo kỳ vọng.
-  Hai phiên bản cho ca nghỉ 11 phút tạo lần lượt 11 và 2 gói sau 2 giờ. Đo lại bằng `cong-cu/do_dung_luong.py`.
-- Kiểm tra SHA nhánh PR, kết quả `gh pr checks`, báo cáo xác nhận hẹp và số liệu lượt chép trước khi gộp.
-  Xem `day_du` trong trạng thái chép, kể cả khi mã thoát là 0.
+- Việc 1: chạy thật một lượt khi máy đủ RAM (`python -I <cho_may.py> --chay -- python -B -X utf8
+  cong-cu/kiem_tang_them.py --chay`), yêu cầu `đổi 0 mất 0 lạ 0`; rồi chủ máy hoặc Thủy Còi gộp PR #1.
+  Sau khi gộp: xem `day_du` trong `trang-thai.json` mỗi lượt, kể cả khi mã thoát 0.
+- Việc 2–5 theo `docs/KE-HOACH.md`, theo thứ tự: 2 hồ sơ theo dự án/việc thay bàn giao theo ngày; 3 gọt tệp nhớ
+  chính dưới 25 KB; 4 hook `UserPromptSubmit` (giờ, phản xạ cụm từ → tệp; sao lưu `settings.json` trước, dùng
+  skill update-config); 5 sổ bài học riêng, đếm lặp. Mỗi việc: thiết kế ngắn `docs/THIET-KE-*.md` được bên soát
+  duyệt TRƯỚC khi viết mã; bên viết và bên kiểm mù khác mô hình.
 - Đề xuất skill dùng chung «tra hội thoại cũ» đã lập phiếu PĐX, chờ chủ máy duyệt.
 - Kho cũ giữ nguyên tới khi chủ máy cho dọn.
-- Việc 2–5: mỗi việc thiết kế ngắn trong `docs/` được duyệt trước khi viết mã.
