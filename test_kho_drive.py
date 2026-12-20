@@ -1695,6 +1695,7 @@ CHO_PHEP = {
     "tra.py": {"mo_chi_muc": ["sqlite3.connect@mode=ro"]},
     "cong-cu/do_dung_luong.py": {"do": ["open:ab@tep.open", "os.utime@(tep,"]},
     "cong-cu/kiem_tang_them.py": {"main": ["subprocess.run@dong-bo.py"]},
+    "cong-cu/kiem_rieng_tu.py": {"quet": ["subprocess.run@ls-files"]},  # chỉ đọc danh sách tệp git
     "chung.py": {},
     "loc.py": {},
     "cau_hinh_claude.py": {},  # không có gì: settings.json chỉ được đọc
