@@ -37,6 +37,33 @@ def do(tong, goc):
               sum(p.stat().st_size for p in (drive / "goi").iterdir()), flush=True)
 
 
+def do_nghi(goc):
+    with tempfile.TemporaryDirectory(dir=goc) as tmp:
+        kho = Path(tmp)
+        drive, lv, tep = kho / "drive", kho / "lv", kho / "nguon/phien.jsonl"
+        tep.parent.mkdir()
+        nguon = [("claude", tep.parent, (".jsonl",))]
+        chu = base64.b64encode(random.Random(7).randbytes(512000))
+        with tep.open("xb") as f:
+            f.write(b'{"x":"' + chu.ljust(985 * 1024 - 9, b"x") + b'"}\n')
+        moc = time.time()
+        for i in range(11):
+            if i:
+                with tep.open("ab") as f:
+                    f.write(b'{"x":"' + b"a" * 20 + b'"}\n')
+            luc = moc + 660 * i
+            os.utime(tep, (luc - 660,) * 2)
+            kq = goi.dong_goi(nguon, drive, lv, bay_gio=luc)
+            assert not kq["loi"], kq["loi"]
+        def dem():
+            ds = list((drive / "goi").glob("*.tar.*"))
+            return len(ds), sum(p.stat().st_size for p in ds), sum(p.stat().st_size for p in (drive / "goi").iterdir())
+        print("10 lan noi cach 11 phut", tep.stat().st_size - 985 * 1024, "byte", dem())
+        assert not goi.dong_goi(nguon, drive, lv, bay_gio=moc + 7201)["loi"]
+        print("sau 2 gio", dem())
+
+
 if __name__ == "__main__":
+    do_nghi(sys.argv[1])
     for size in (100 * 65536, 30 << 20):
         do(size, sys.argv[1])

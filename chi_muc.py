@@ -175,8 +175,7 @@ def doc_claude(duong_dan, nen=False, da_xet=None, cut=None, bi_danh=None):
             gio = b'"timestamp"' in dong
             if gio:
                 co_gio.append(dong)
-            can = (_LA_USER.search(dong) or b"queued_command" in dong) and not (
-                b'"tool_use_id"' in dong and b'"tool_result"' in dong)
+            can = _LA_USER.search(dong) or b"queued_command" in dong
             if not can and not (gio and (not dau or not du_an)):
                 continue
             o = _json(dong)
@@ -304,7 +303,7 @@ def liet_ke(nguon, loi=None, lich_su=False):
                 p = os.path.join(thu_muc, ten)
                 rel = os.path.relpath(p, g).replace("\\", "/")
                 try:
-                    ra.append((f"{nhan}/{rel}", p, os.stat(p)))
+                    ra.append((f"{nhan}/{rel}", p, os.stat(duong_dai(p))))
                 except FileNotFoundError:
                     pass
                 except OSError as e:

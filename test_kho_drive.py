@@ -950,7 +950,8 @@ def test_sai_danh_muc_mat_khong_bao(k):
 def test_khoi_phuc_khoa_dung_uu_tien(tmp_path):
     nguon = [("codex", tmp_path / "n", (".jsonl", ".jsonl.zst"))]
     dat(tmp_path / "n" / "r.jsonl", b"J\n", T0)
-    dat(tmp_path / "n" / "r.jsonl.zst", b"Z", T0)
+    from compression import zstd
+    dat(tmp_path / "n" / "r.jsonl.zst", zstd.compress(b"Z"), T0)
     goi.dong_goi(nguon, tmp_path / "drive", tmp_path / "lv")
     ra = tmp_path / "ra"
     assert goi.khoi_phuc(tmp_path / "drive", "codex/r.jsonl", str(ra), lam_viec=tmp_path / "lv")[0] == 0 and ra.read_bytes() == b"J\n"
@@ -1248,13 +1249,19 @@ def test_dung_lai_loi_doc_tep_giai_ra(k, monkeypatch):
     assert kq["day_du"] is False and kq["loi_doc"]
 
 
-def test_dung_lai_zst_cut(tmp_path):
+def test_dung_lai_zst_cut(tmp_path, monkeypatch):
     from compression import zstd
     nguon = [("codex", tmp_path / "n", (".jsonl", ".jsonl.zst"))]
     dat(tmp_path / "n" / "r.jsonl.zst", zstd.compress(b'{"type":"session_meta"}\n' * 50)[:8], T0)
-    goi.dong_goi(nguon, tmp_path / "drive", tmp_path / "lv")
+    luot = goi.dong_goi(nguon, tmp_path / "drive", tmp_path / "lv")
+    assert luot["loi"] and luot["goi"] is None  # từ chối ngay trước công bố
     kq = goi.dung_lai_chi_muc(tmp_path / "drive", tmp_path / "lv", str(tmp_path / "lv" / "moi.db"), nguon)
-    assert kq["day_du"] is False and kq["loi_doc"]
+    assert not kq["day_du"] and kq["goi"] == 0
+    # Mô phỏng gói do phiên bản cũ tạo để giữ phép kiểm ở lúc dựng.
+    monkeypatch.setattr(goi, "_kiem_zst", lambda *a: None)
+    assert goi.dong_goi(nguon, tmp_path / "drive", tmp_path / "lv")["goi"]
+    kq = goi.dung_lai_chi_muc(tmp_path / "drive", tmp_path / "lv", tmp_path / "lv" / "cu.db", nguon)
+    assert not kq["day_du"] and kq["loi_doc"]
 
 
 @sai_co_y
@@ -1684,16 +1691,16 @@ CHO_PHEP = {
     "goi.py": {
         "DanhMuc.__init__": ["sqlite3.connect@mode=ro", "sqlite3.connect@str(duong_dan)"],
         "DanhMuc._nhap_cu": ["sqlite3.connect@mode=ro"],
-        "_xoa_cuc_bo": ["shutil.rmtree@(t)", "os.remove@(t)"], "_xoa_tep_chup": ["os.remove@(p)"],
+        "_xoa_cuc_bo": ["shutil.rmtree@(t)", "os.remove@(t)"], "_xoa_tep_chup": ["os.remove@duong_dai(p)"],
         "_dong_tar": ["open:?@fileobj=ra"],
         "dung_lai_chi_muc": ["os.rename@os.path.join(xep", "os.utime@dich"]},
     "dong-bo.py": {
-        "_ghi_trang_thai": ["Path.write_text@tt.write_text"],
+        "_ghi_trang_thai": ["os.replace@duong_dai(tam), duong_dai(tt)"],
         "lich_orca": ["subprocess.run@automations"]},
     "chi_muc.py": {"mo_db": ["os.rename@dinh-danh", "os.rename@cat", "sqlite3.connect@duong_dan"],
                    "_nhan_lich_cu": ["sqlite3.connect@mode=ro"]},
     "tra.py": {"mo_chi_muc": ["sqlite3.connect@mode=ro"]},
-    "cong-cu/do_dung_luong.py": {"do": ["open:ab@tep.open", "os.utime@(tep,"]},
+    "cong-cu/do_dung_luong.py": {ham: ["open:ab@tep.open", "os.utime@(tep,"] for ham in ("do", "do_nghi")},
     "cong-cu/kiem_tang_them.py": {"main": ["subprocess.run@dong-bo.py"]},
     "cong-cu/kiem_rieng_tu.py": {"quet": ["subprocess.run@ls-files"]},  # chỉ đọc danh sách tệp git
     "chung.py": {},

@@ -20,6 +20,9 @@ import argparse
 import json
 import os
 import shutil
+import sqlite3
+import uuid
+from contextlib import ExitStack, closing
 import subprocess
 import sys
 from datetime import datetime
@@ -30,7 +33,7 @@ import cau_hinh_claude  # noqa: E402
 import chi_muc  # noqa: E402
 import an_toan  # noqa: E402
 import goi  # noqa: E402
-from chung import VN, CauHinh  # noqa: E402
+from chung import VN, CauHinh, duong_dai  # noqa: E402
 
 
 khoa_mot_ban = an_toan.khoa_mot_ban
@@ -90,11 +93,29 @@ def main(argv=None):
     if (a.kiem or a.khoi_phuc or a.dung_lai_chi_muc) and not ch.drive.parent.exists():
         bao(f"LỖI: không thấy {ch.drive.parent} (Google Drive chưa chạy?)")
         return 2
+    try:
+        with ExitStack() as phien:
+            khoa = ["dong-bo.khoa"]
+            if a.kiem or a.khoi_phuc or a.dung_lai_chi_muc:
+                khoa.append("goi.khoa")
+            for ten in khoa:
+                giu = khoa_mot_ban(ch.lam_viec / ten)
+                if giu is None:
+                    bao("đã có một bản đang chạy, dừng.")
+                    return 3
+                phien.enter_context(giu)
+            return _chay(ch, a, phien)
+    except (OSError, sqlite3.Error, json.JSONDecodeError) as e:
+        bao(f"LỖI lưu trữ: {e}")
+        return 1
+
+
+def _chay(ch, a, phien):
     if a.khoi_phuc:
         if not a.ra:
             bao("LỖI: cần --ra <tệp MỚI>")
             return 2
-        if os.path.lexists(a.ra):
+        if os.path.lexists(duong_dai(a.ra)):
             bao(f"LỖI: {a.ra} đã có: không đè")
             return 2
         ma, thong_bao = goi.khoi_phuc(ch.drive, a.khoi_phuc, a.ra, a.goi, lam_viec=ch.lam_viec, nguon=ch.nguon)
@@ -109,10 +130,6 @@ def main(argv=None):
         for x in kq["tep_tam_tren_drive"][:5]:
             bao(f"CẢNH BÁO: tệp tạm sót trên Drive (lượt sau dọn nếu nhật ký có và khớp băm; không thì xóa tay): {x}")
         return 0 if kq["day_du"] else 1
-    giu = khoa_mot_ban(ch.lam_viec / "dong-bo.khoa")
-    if giu is None:
-        bao("đã có một bản đang chạy, dừng.")
-        return 3
     if a.dung_lai_chi_muc:
         if not a.ra:
             bao("LỖI: cần --ra <tệp .db MỚI>")
@@ -125,20 +142,21 @@ def main(argv=None):
             bao(f"CHƯA ĐỦ, cần thử lại: {x}")
         return 0 if kq["day_du"] else 1
     loi, tk = [], {}
-    db = chi_muc.mo_db(an_toan.trong_lam_viec(ch.db, ch.lam_viec, ch.drive.parent, ch.settings_claude))
+    duong_db = an_toan.trong_lam_viec(ch.db, ch.lam_viec, ch.drive.parent, ch.settings_claude)
+    db = phien.enter_context(closing(chi_muc.mo_db(duong_db)))
     lich = lich_orca(db)
     db.commit()
     if not a.chi_muc:
-        kq = goi.dong_goi(ch.nguon, ch.drive, ch.lam_viec, lich=lich, bao=bao)
+        da_doc = {}
+        kq = goi.dong_goi(ch.nguon, ch.drive, ch.lam_viec, lich=lich, bao=bao, da_doc=da_doc)
         loi += kq.pop("loi")
         canh = kq.pop("canh_bao")
         if kq.get("drive_vang"):
-            db.close()
             bao(loi[-1])
             _ghi_trang_thai(ch, kq, loi)
             return 2
         hoan = kq.pop("phien_hoan", {})
-        dc = goi.kiem(ch.nguon, ch.drive, ch.lam_viec, hoan)
+        dc = goi.kiem(ch.nguon, ch.drive, ch.lam_viec, hoan, da_doc)
         hoan = set(dc["hoan_hop_le"])
         for k in BAO_DONG:
             muc = [x for x in dc[k] if k not in ("cho", "chua_luu") or x not in hoan]
@@ -151,13 +169,11 @@ def main(argv=None):
         for x in loi[:5] + [f"CẢNH BÁO: {c}" for c in canh[:5]]:
             bao("  " + x)
     if a.chep:
-        db.close()
         _ghi_trang_thai(ch, tk, loi)
         return 1 if loi else 0
     kq = chi_muc.cap_nhat(db, ch.nguon, lich=lich, bao=bao, du_phong=ch.hoi_thoai if ch.hoi_thoai.exists() else None)
     db.commit()
     tk.update(chi_muc.thong_ke(db, lich))
-    db.close()
     loi += kq["loi_doc"] + kq["loi_duyet"]
     tk.update(phien_can_quet=kq["phien_can_quet"], phien_da_quet=kq["phien_da_quet"],
               loi_doc=len(kq["loi_doc"]), loi_duyet_chi_muc=len(kq["loi_duyet"]), bo_tin_lich=kq["bo_lich"],
@@ -168,17 +184,30 @@ def main(argv=None):
     if giu_phien["canh_bao"]:  # chỉ cảnh báo, không ghi settings.json
         tk["canh_bao_giu_phien"] = giu_phien["canh_bao"]
         bao("CẢNH BÁO: " + giu_phien["canh_bao"])
-    _ghi_trang_thai(ch, tk, loi)
+    _ghi_trang_thai(ch, tk, loi, chi_muc=a.chi_muc)
     bao(json.dumps(tk, ensure_ascii=False))
     for x in loi[:5]:
         bao("  " + x)
     return 1 if loi else 0
 
 
-def _ghi_trang_thai(ch, tk, loi):
-    tk = dict(tk, loi=loi[:20], luc=datetime.now(VN).isoformat(timespec="seconds"))
+def _ghi_trang_thai(ch, tk, loi, chi_muc=False):
     tt = an_toan.trong_lam_viec(ch.lam_viec / "trang-thai.json", ch.lam_viec, ch.drive.parent, ch.settings_claude)
-    tt.write_text(json.dumps(tk, ensure_ascii=False, indent=2), "utf-8")  # trang-thai.json
+    luc = datetime.now(VN).isoformat(timespec="seconds")
+    if chi_muc:
+        cu = json.loads(tt.read_bytes()) if tt.exists() else {}
+        tk = dict(cu, **tk, loi_chi_muc=loi[:20], luc_chi_muc=luc)
+    else:
+        tk = dict(tk, loi=loi[:20], luc=luc)
+    tam = tt.with_name(f"{an_toan.TIEN_TO_TAM}{uuid.uuid4().hex}{an_toan.DUOI_TAM}")
+    try:
+        with open(duong_dai(tam), "xb") as f:
+            f.write(json.dumps(tk, ensure_ascii=False, indent=2).encode("utf-8"))
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(duong_dai(tam), duong_dai(tt))
+    finally:
+        an_toan._xoa_tam(duong_dai(tam))
 
 
 if __name__ == "__main__":

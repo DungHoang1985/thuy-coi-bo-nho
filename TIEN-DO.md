@@ -1,6 +1,6 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 21:50 ngày 20/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 22:07 ngày 20/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
@@ -12,7 +12,7 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 
 | Việc (docs/KE-HOACH.md) | Trạng thái |
 |---|---|
-| 1. Giữ + chỉ mục hội thoại | Đã làm, hướng C (commit `0218cab` trước khi tách dự án). Kiểm mù Duet trên `0218cab` đang chờ kết quả lúc tách. |
+| 1. Giữ + chỉ mục hội thoại | Hướng C đã sửa 11 điểm kiểm mù trên nhánh `sua-kiem-mu-antigravity`. Cần kiểm tra CI và xác nhận hẹp trước khi gộp. |
 | 2. Hồ sơ theo việc | Chưa làm |
 | 3. Gọt tệp nhớ chính < 25 KB | Chưa làm |
 | 4. Hook UserPromptSubmit | Chưa làm |
@@ -32,12 +32,15 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 
 - https://github.com/DungHoang1985/thuy-coi-bo-nho — công khai từ một commit gốc duy nhất; CI `kiem-thu` xanh.
 - Nhánh `lich-su-rieng` trên máy giữ lịch sử phát triển cũ (có email cá nhân, mã phiên trong lời commit):
-  KHÔNG BAO GIỜ đẩy lên. Chỉ đẩy `main`. Sau mỗi lần đẩy kiểm `git ls-remote origin` chỉ có `main`.
+  KHÔNG BAO GIỜ đẩy lên. Lần sửa kiểm mù chỉ đẩy nhánh PR được giao từ `main` công khai. Kiểm tra các nhánh từ xa sau khi đẩy.
 - Commit trên repo này dùng email ẩn của GitHub (đặt trong cấu hình git cục bộ của kho), không thêm dòng mã phiên.
 
 ## Đang chờ / việc kế
 
-- Kết quả kiểm mù `0218cab` (nếu có điểm phải sửa: sửa ở repo này, không ở kho cũ).
+- Antigravity đã nêu 6 điểm vừa và 5 điểm nhẹ. Đã bổ sung `test_sua_kiem_mu.py` cùng 17 ca đảo kỳ vọng.
+  Hai phiên bản cho ca nghỉ 11 phút tạo lần lượt 11 và 2 gói sau 2 giờ. Đo lại bằng `cong-cu/do_dung_luong.py`.
+- Kiểm tra SHA nhánh PR, kết quả `gh pr checks`, báo cáo xác nhận hẹp và số liệu lượt chép trước khi gộp.
+  Xem `day_du` trong trạng thái chép, kể cả khi mã thoát là 0.
 - Đề xuất skill dùng chung «tra hội thoại cũ» đã lập phiếu PĐX, chờ chủ máy duyệt.
 - Kho cũ giữ nguyên tới khi chủ máy cho dọn.
 - Việc 2–5: mỗi việc thiết kế ngắn trong `docs/` được duyệt trước khi viết mã.

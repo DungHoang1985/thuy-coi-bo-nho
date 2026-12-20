@@ -9,7 +9,7 @@ from pathlib import Path
 GOC = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(GOC))
 from an_toan import bam_on_dinh
-from chung import CauHinh
+from chung import CauHinh, duong_dai
 
 
 def loi(exc):
@@ -17,7 +17,8 @@ def loi(exc):
 
 
 def anh(goc):
-    return {p.relative_to(goc): bam_on_dinh(p)[:2]
+    goc = Path(duong_dai(goc))
+    return {p.relative_to(goc): bam_on_dinh(duong_dai(p))[:2]
             for root, _, files in os.walk(goc, onerror=loi) for p in (Path(root) / f for f in files)}
 
 

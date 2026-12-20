@@ -42,7 +42,7 @@ Lịch Orca (so nội dung với prompt lịch, ở chi_muc.py) chỉ áp cho ti
 """
 import re
 
-PHIEN_BAN_LUAT = 10
+PHIEN_BAN_LUAT = 11
 
 _DAU_KHOI = (
     "[Orca:", "[Orca rules update", "[Your ", "[You have ", "[Since your last message",
@@ -354,11 +354,11 @@ def loc_claude(o, la_phu=False, api_cli=False, worker=False):
         meta = dinh.get("isMeta") or o.get("isMeta")
     elif loai == "user":
         noi_dung = (o.get("message") or {}).get("content")
-        if o.get("toolUseResult") is not None or (
-                isinstance(noi_dung, list)
-                and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in noi_dung)):
+        chu = _chu_cua(noi_dung)  # chỉ các khối text cùng cấp, không lấy chữ lồng trong kết quả
+        co_ket_qua = isinstance(noi_dung, list) and any(
+            isinstance(b, dict) and b.get("type") == "tool_result" for b in noi_dung)
+        if (co_ket_qua and not chu.strip()) or (not co_ket_qua and o.get("toolUseResult") is not None):
             return None, "ket_qua_cong_cu"
-        chu = _chu_cua(noi_dung)
         nguon = o.get("origin") or {}
         meta = o.get("isMeta")
     else:
