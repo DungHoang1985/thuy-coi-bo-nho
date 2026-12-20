@@ -44,15 +44,19 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
   Sửa: 5 gói lệch băm tên không vào dựng lại hay khôi phục; 6 ghi đè cùng cỡ lúc đọc thì không lưu;
   7 tên lạ trong `goi/` báo `tep_la`; 8 `--chi-muc` mã 1 khi bản lưu cũ vắng/hỏng/cụt; 10 bool không là số;
   12 hai MANIFEST.json là gói lỗi; 16c lịch Orca lỗi có cảnh báo.
-- Duet (PR #1): bản chờ mồ côi chỉ thu hồi khi danh mục có gói, không thì giữ và báo `cho_mo_coi`;
+- Duet (PR #1) và phản biện 9ed1bc8: bản chờ mồ côi chỉ thu hồi khi chính nội dung đã có trong gói tốt trên
+  Drive hoặc là tiền tố byte của nguồn còn trên máy, không thì giữ và báo `cho_mo_coi`;
   `.jsonl.zst` cụt đã đứng yên 10 phút được lưu nguyên byte, `--kiem` báo `nen_cut`; đích dựng lại khác ổ bị
   từ chối sớm; README ghi khoảng chờ 1%.
 - Chặn lỗi lặp «phép thử xanh khi gỡ mã bảo vệ»: `cong-cu/dot_bien.py` (bước CI) gỡ 26 phần mã bảo vệ trên
-  bản sao, ca thường tương ứng phải trượt. Mốc ca cố ý sai lên 151.
+  bản sao, ca thường tương ứng phải trượt (32 đột biến). Mốc ca cố ý sai lên 155.
+- `nen_cut` đọc từ bảng `nen_cut` của danh mục (ghi lúc chép), không giải nén mọi .zst mỗi lượt. Ghi đè cùng cỡ
+  được so lại nội dung trước khi báo (NTFS cập nhật mtime lúc đóng tệp). `tep_la`, `nen_cut`, `cho_mo_coi`
+  vào nhóm «cần xử lý tay» (`can_xu_ly_tay`, `--kiem` in cách gỡ).
 - Không đổi: lượt đầu sau nâng cấp danh mục đời 1 vẫn chụp tạm tệp cũ một lần (tránh phải đọc gói trước khi
   chụp nguồn). Helium 3, 9, 11, 13–15, 17–20 không nằm trong danh sách ưu tiên; 3, 11, 19 đã sửa ở lượt Neon.
-- Sau khi mất danh mục, bản chờ cũ thành mồ côi và `--kiem` báo `cho_mo_coi` tới khi người dùng đối chiếu
-  với gói trên Drive rồi xóa tay (cố ý: không tự xóa thứ chưa chứng minh đã lưu).
+- Sau khi mất danh mục, bản chờ cũ mà nội dung chưa có trên Drive và nguồn đã mất thành mồ côi: `--kiem` báo
+  `cho_mo_coi` tới khi người dùng đối chiếu rồi xóa tay (cố ý: không tự xóa thứ chưa chứng minh đã lưu).
 
 ## Đang chờ / việc kế
 

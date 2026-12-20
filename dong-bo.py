@@ -131,6 +131,8 @@ def _chay(ch, a, phien):
         for k in BAO_DONG:
             for x in kq[k][:5]:
                 bao(f"BÁO ĐỘNG {k}: {x}")
+            if kq[k] and k in goi.XU_LY_TAY:
+                bao(f"  cách gỡ ({k}): {goi.XU_LY_TAY[k]}")
         for x in kq["tep_tam_tren_drive"][:5]:
             bao(f"CẢNH BÁO: tệp tạm sót trên Drive (lượt sau dọn nếu nhật ký có và khớp băm; không thì xóa tay): {x}")
         return 0 if kq["day_du"] else 1
@@ -144,6 +146,8 @@ def _chay(ch, a, phien):
         bao(json.dumps(_gon(kq), ensure_ascii=False))
         for x in kq["can_thu_lai"][:10]:
             bao(f"CHƯA ĐỦ, cần thử lại: {x}")
+        for x in kq["can_xu_ly_tay"][:10]:
+            bao(f"CẦN XỬ LÝ TAY: {x}")
         if not kq["day_du"]:
             bao(f"Đã ghi phần đọc được vào {ra}. Thử lại thì dùng một tên --ra MỚI (không đè tệp đã có).")
         return 0 if kq["day_du"] else 1

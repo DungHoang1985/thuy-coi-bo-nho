@@ -66,6 +66,7 @@ CREATE TABLE IF NOT EXISTS cho(goc TEXT, khoa TEXT, n INTEGER, sha TEXT, ten TEX
     tao INTEGER, luc INTEGER, PRIMARY KEY(goc,khoa,n,sha));
 CREATE TABLE IF NOT EXISTS kho(goc TEXT PRIMARY KEY, thieu INTEGER);
 CREATE TABLE IF NOT EXISTS ton(goc TEXT, khoa TEXT, size INTEGER, mt INTEGER, PRIMARY KEY(goc,khoa));
+CREATE TABLE IF NOT EXISTS nen_cut(goc TEXT, khoa TEXT, n INTEGER, sha TEXT, PRIMARY KEY(goc,khoa,n,sha));
 """
 
 
@@ -165,22 +166,71 @@ def _xoa_cuc_bo(p, lam_viec):
 
 
 def _don_lam(lam_viec, dm):
-    """Dọn tệp tạm cục bộ của lượt trước bị ngắt: CHỈ tên do công cụ đặt (chup-/goi-/manifest-/xep-/dung-lai-)."""
+    """Dọn tệp tạm cục bộ của lượt trước bị ngắt: CHỈ tên do công cụ đặt (chup-/goi-/manifest-/xep-/dung-lai-).
+    Bản chờ `cho-*` không bao giờ dọn ở đây (xem _thu_hoi_mo_coi). Khóa goi.khoa bao trùm cả quét và ghi."""
     lam, canh = _thu_muc_lam(lam_viec), []
-    # Khóa goi.khoa bao trùm cả quét và ghi. Cùng ổ có thể giữ nhiều gốc Drive.
-    giu = {ten for ten, in dm.db.execute("SELECT ten FROM cho")}
-    # Mất danh mục có thể để lại bản chờ duy nhất. Chỉ thu hồi khi có lịch sử tin cậy.
-    # thieu=0 cả khi Drive chưa có gói nào (lượt đầu đưa lên lỗi rồi mất danh mục): phải có gói đã ghi.
-    tin_cay = (dm.db.execute("SELECT max(thieu) FROM kho").fetchone()[0] == 0
-               and dm.db.execute("SELECT 1 FROM goi LIMIT 1").fetchone() is not None)
     for t in os.listdir(duong_dai(lam)):
-        mo_coi = tin_cay and re.fullmatch(r"cho-[0-9a-f]{32}", t) and t not in giu
-        if MAU_TAM_CUC_BO.fullmatch(t) or (mo_coi and os.path.isfile(duong_dai(os.path.join(lam, t)))):
+        if MAU_TAM_CUC_BO.fullmatch(t):
             try:
                 _xoa_cuc_bo(os.path.join(lam, t), lam_viec)
             except OSError as e:  # tệp bị chương trình khác giữ: không được chặn việc chụp nguồn
                 canh.append(f"chưa dọn được {t}: {e}")
     return canh
+
+
+def _bam_dau(p, n):
+    h = hashlib.sha256()
+    with open(duong_dai(p), "rb") as f:
+        con = n
+        while con:
+            k = f.read(min(_KHOI, con))
+            if not k:
+                raise LoiChep(f"{p}: ngắn hơn {n} byte")
+            h.update(k)
+            con -= len(k)
+    return h.hexdigest()
+
+
+def _mo_coi_da_co(p, ds, da_luu):
+    """Nội dung bản chờ mồ côi đã được bảo vệ ở nơi khác: (cỡ, sha256) cả tệp hay tới hết dòng cuối có trong gói
+    tốt trên Drive (`da_luu`), hoặc là tiền tố byte của một nguồn còn trên máy (lượt chép tiếp tục giữ nguồn đó)."""
+    sha, n, _ = bam_on_dinh(p)
+    if (n, sha) in da_luu:
+        return True
+    n2 = _het_dong_cuoi(p, n)
+    if da_luu and n2 != n and (n2, _bam_dau(p, n2)) in da_luu:
+        return True
+    with open(duong_dai(p), "rb") as f:
+        dau = f.read(4096)
+    for _, q, st in ds:
+        if st.st_size < n:
+            continue
+        try:
+            with open(duong_dai(q), "rb") as f:
+                if f.read(len(dau)) != dau:
+                    continue
+            if _dau_trung(q, n, sha):
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def _thu_hoi_mo_coi(lam_viec, dm, ds, da_luu, kq):
+    """Bản chờ không còn hàng nào trỏ tới (mất danh mục, lỗi xóa sau giao dịch). Danh mục đáng tin không chứng minh
+    được nội dung đã lưu: chỉ thu hồi khi chính nội dung đã có ở nơi khác (_mo_coi_da_co). Không thì giữ, --kiem
+    báo cho_mo_coi."""
+    lam = _thu_muc_lam(lam_viec)
+    giu = {ten for ten, in dm.db.execute("SELECT ten FROM cho")}  # mọi gốc Drive dùng chung ổ làm việc
+    for t in sorted(os.listdir(duong_dai(lam))):
+        p = os.path.join(lam, t)
+        if not re.fullmatch(r"cho-[0-9a-f]{32}", t) or t in giu or not os.path.isfile(duong_dai(p)):
+            continue
+        try:
+            if _mo_coi_da_co(p, ds, da_luu):
+                _xoa_cuc_bo(p, lam_viec)
+        except OSError as e:
+            kq["canh_bao"].append(f"chưa thu hồi được {t}: {e}")
 
 
 def _tep_moi(thu_muc, tien_to):
@@ -225,8 +275,10 @@ def chup(nguon, thu_muc, bay_gio_ns, nen_san, cut=None):
             raise LoiChep("nguồn ngắn đi trong lúc đọc")
         doi = (sau.st_size, sau.st_mtime_ns) != (st.st_size, st.st_mtime_ns)
         if doi and sau.st_size == st.st_size:
-            # Nhật ký chỉ nối thêm: đổi mà không dài ra là bị ghi đè, bản chụp có thể nửa cũ nửa mới.
-            raise LoiChep("nguồn bị ghi đè trong lúc đọc")
+            # Nhật ký chỉ nối thêm: đổi mà không dài ra có thể là bị ghi đè (bản chụp nửa cũ nửa mới). NTFS cũng có
+            # thể chỉ cập nhật mtime lúc bên ghi đóng tệp: so lại nội dung trước khi kết luận.
+            if not _dau_trung(nguon, st.st_size, _bam_dau(p, st.st_size)):
+                raise LoiChep("nguồn bị ghi đè trong lúc đọc")
         if nen_san:
             if doi:
                 raise LoiChep("tệp nén đang đổi trong lúc đọc")
@@ -582,6 +634,8 @@ def _giu_nguon(dm, ds, lam, luc, du_trong, kq, bat_buoc=()):
             kq["can_xet"] += 1
             if cut:
                 kq["loi"].append(f"{k}: tệp nén cụt đã đứng yên, lưu nguyên byte")
+                with dm.db:
+                    dm.db.execute("INSERT OR IGNORE INTO nen_cut VALUES(?,?,?,?)", (dm.goc, k, n, sha))
             try:
                 if not _dau_trung(ban, n, sha):
                     raise LoiChep("bản chụp không khớp manifest")
@@ -620,6 +674,7 @@ def _dong_goi(nguon, drive, lam_viec, lich, du_trong, du_trong_drive, luc, muc_n
     kq["canh_bao"] += _don_lam(lam_viec, dm)
     ds = chi_muc.liet_ke(nguon, loi=kq["loi"])
     kq["tep_nguon"] = len(ds)
+    _thu_hoi_mo_coi(lam_viec, dm, ds, set(), kq)  # trước khi đo chỗ trống; không cần Drive
     with dm.db:
         dm.db.executemany("INSERT OR IGNORE INTO lich VALUES(?,?)", [(dm.goc, x) for x in lich])
     _giu_nguon(dm, ds, lam, luc, du_trong, kq)
@@ -638,6 +693,7 @@ def _dong_goi(nguon, drive, lam_viec, lich, du_trong, du_trong_drive, luc, muc_n
         kq["loi"].append(f"dừng: {e}")
         return
     kho = Kho(dm, drive, kq, nhat_ky, lam, da_doc)
+    _thu_hoi_mo_coi(lam_viec, dm, ds, {x for m in kho.muc.values() for x in m}, kq)
     mat = {x[0] for x in dm.cac_goi()} - kho.tot
     kq["goi_mat"] = sorted(mat)
     if mat:
@@ -664,6 +720,8 @@ def _dong_goi(nguon, drive, lam_viec, lich, du_trong, du_trong_drive, luc, muc_n
                 # Chỉ đưa lên khi nguồn vẫn đúng bản cụt này và đã đứng yên; đang ghi thì chờ bản trọn.
                 if not (st and (st.st_size, st.st_mtime_ns) == (n, mt) and mt <= luc - DANG_GHI_GIAY * 10**9):
                     continue
+                with dm.db:
+                    dm.db.execute("INSERT OR IGNORE INTO nen_cut VALUES(?,?,?,?)", (dm.goc, k, n, sha))
         dg = k in con and con[k] > luc - DANG_GHI_GIAY * 10**9
         cu = max(kho.muc[k], key=lambda x: kho.muc[k][x], default=None)
         # Nghỉ giữa hai tin ngắn không đồng nghĩa phải chép lại cả phiên lớn.
@@ -763,6 +821,12 @@ BAO_DONG = ("goi_thieu", "goi_hong", "manifest_le", "manifest_loi", "danh_muc_tr
             "nguon_lech", "nguon_vang", "lich_thieu", "ton_cu", "cho", "duoi", "tep_la", "nen_cut", "cho_mo_coi")
 
 
+# Báo động thử lại không gỡ được: cần người xem rồi xử lý tay.
+XU_LY_TAY = {"tep_la": "tên lạ trong goi/ (bản sao xung đột Drive?): so với gói gốc rồi dời ra ngoài goi/",
+             "nen_cut": "tệp .zst nguồn cụt, đã lưu nguyên byte: dời nguồn cụt ra khỏi thư mục phiên khi đã xem",
+             "cho_mo_coi": "bản chờ không còn trong danh mục: so với gói trên Drive rồi mới xóa tay"}
+
+
 def _dau_tep(st):
     return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
 
@@ -860,6 +924,8 @@ class Kho:
         if dm.lich() - self.lich:
             dc["lich_thieu"].append("còn lịch chưa có trong gói tốt")
         con, xac_nhan = set(), set()
+        # Chỉ các bản đã ghi nhận là cụt lúc chép (giải nén mọi .zst mỗi lượt quá tốn).
+        cut = set(dm._q("SELECT khoa,n,sha FROM nen_cut WHERE goc=?")) if dm.co_bang("nen_cut") else set()
         for k, p, _ in chi_muc.liet_ke(nguon, loi=dc["loi_duyet"]):
             con.add(k)
             try:
@@ -868,11 +934,8 @@ class Kho:
                 if c and (n < c[0] or (c[3] is not None and sha != c[3] and
                                        not _dau_trung(duong_dai(p), c[2], c[3]))):
                     dc["nguon_lech"].append(k)
-                if k.endswith(".zst"):
-                    try:
-                        _kiem_zst(p, n)
-                    except LoiChep:
-                        dc["nen_cut"].append(k)
+                if (k, n, sha) in cut:
+                    dc["nen_cut"].append(k)
                 if hoan.get(k) == (n, sha):
                     xac_nhan.add(k)
                 if (n, sha) not in self.muc[k]:
@@ -1085,9 +1148,10 @@ def dung_lai_chi_muc(drive, lam_viec, ra_db, nguon_mau, bao=None, du_phong=None)
         if db is not None:
             db.close()
         _xoa_cuc_bo(tam, lam_viec)
-    kq["can_thu_lai"] = [f"{k}: {x}" for k in BAO_DONG if k != "goi_hong" for x in kho.dc[k]]
+    kq["can_xu_ly_tay"] = [f"{k}: {x}" for k in XU_LY_TAY for x in kho.dc[k]]
+    kq["can_thu_lai"] = [f"{k}: {x}" for k in BAO_DONG if k != "goi_hong" and k not in XU_LY_TAY for x in kho.dc[k]]
     kq["can_thu_lai"] += kq["loi_doc"] + kq["goi_loi"]
     if not kq["goi"]:
         kq["can_thu_lai"].append("không có gói nào đọc được trên Drive (Drive chưa đồng bộ, hay sai thư mục?)")
-    kq["day_du"] = not kq["can_thu_lai"]
+    kq["day_du"] = not kq["can_thu_lai"] and not kq["can_xu_ly_tay"]
     return kq

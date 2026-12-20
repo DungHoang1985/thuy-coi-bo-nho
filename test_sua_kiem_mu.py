@@ -45,9 +45,9 @@ def test_don_mo_coi_giu_ban_cho_goc_khac(k, sai):
     giu, = lam.glob("cho-*")
     mo = lam / ("cho-" + "a" * 32)
     la = lam / "cho-khong-phai-tam"
-    dat(mo, b"x")
+    dat(mo, b"A\n")  # tiền tố của nguồn còn trên máy: thu hồi được
     dat(la, b"y")
-    goi.dong_goi([], k.tmp / "khac", k.lv)
+    goi.dong_goi(k.nguon, k.tmp / "khac", k.lv)
     assert la.exists() and giu.read_bytes() == b"A\nB\n"
     assert mo.exists() == sai
 
@@ -280,7 +280,7 @@ def test_don_rac_khi_drive_vang(k, sai):
     dat(k.p, b"A\n", T0)
     k.chay()
     rac, mo = _rac_lam(k), k.lv / "lam" / ("cho-" + "d" * 32)
-    dat(mo, b"y")
+    dat(mo, b"A")  # tiền tố của nguồn còn trên máy
     q = goi.dong_goi(k.nguon, k.tmp / "vang" / "bo-nho", k.lv)
     assert q.get("drive_vang")
     assert bool(not rac.exists() and not mo.exists()) != sai
@@ -377,19 +377,42 @@ def test_goi_lech_bam_ten_khong_dung(k, sai):
 def test_ghi_de_cung_co_khi_doc(k, monkeypatch, sai):
     """[6] Nguồn bị ghi đè cùng cỡ trong lúc đọc: không lưu bản chụp lượt này."""
     dat(k.p, b"OLD1\nOLD2\n", T0)
-    fstat = os.fstat
+    fstat, lan = os.fstat, []
 
     def de(fd):
         st = fstat(fd)
-        if st.st_size == 10 and os.path.samestat(st, k.p.stat()) and k.p.read_bytes().startswith(b"OLD"):
-            k.p.write_bytes(b"NEW1\nNEW2\n")
-            os.utime(k.p, ns=(T0 + 10**9, T0 + 10**9))
+        if st.st_size == 10 and os.path.samestat(st, k.p.stat()):
+            lan.append(1)
+            if len(lan) == 2:  # lúc đọc xong: bản chụp là OLD, nguồn đã thành NEW
+                k.p.write_bytes(b"NEW1\nNEW2\n")
+                os.utime(k.p, ns=(T0 + 10**9, T0 + 10**9))
+                st = fstat(fd)
         return st
 
     with monkeypatch.context() as ch:
         ch.setattr(goi.os, "fstat", de)
         q = goi.dong_goi(k.nguon, k.drive, k.lv)
     assert bool(any("ghi đè" in x for x in q["loi"]) and not cac_goi(k)) != sai
+
+
+def test_chi_doi_mtime_khi_doc_khong_bao_ghi_de(k, monkeypatch, sai):
+    """Phản biện 9ed1bc8: NTFS cập nhật mtime lúc bên ghi đóng tệp, nội dung y nguyên: không báo ghi đè."""
+    dat(k.p, b"OLD1\nOLD2\n", T0)
+    fstat, lan = os.fstat, []
+
+    def dong(fd):
+        st = fstat(fd)
+        if st.st_size == 10 and os.path.samestat(st, k.p.stat()):
+            lan.append(1)
+            if len(lan) == 2:
+                os.utime(k.p, ns=(T0 + 10**9, T0 + 10**9))
+                st = fstat(fd)
+        return st
+
+    with monkeypatch.context() as ch:
+        ch.setattr(goi.os, "fstat", dong)
+        q = goi.dong_goi(k.nguon, k.drive, k.lv)
+    assert bool(not q["loi"] and cac_goi(k)) != sai
 
 
 def test_ban_sao_xung_dot_drive(k, sai):
@@ -400,7 +423,9 @@ def test_ban_sao_xung_dot_drive(k, sai):
     dat(k.thu_muc_goi / "desktop.ini", b"[x]")
     dc = kiem(k)
     assert len(dc["tep_la"]) == 1
-    assert bool(not dc["day_du"]) != sai
+    kq = goi.dung_lai_chi_muc(k.drive, k.lv, k.lv / "moi.db", k.nguon)
+    assert kq["can_xu_ly_tay"] and not any("tep_la" in x for x in kq["can_thu_lai"])
+    assert bool(not dc["day_du"] and not kq["day_du"]) != sai
 
 
 def test_chi_muc_ban_cut_ra_ma_1(tmp_path, monkeypatch, sai):
@@ -474,12 +499,25 @@ def test_mo_coi_khi_chua_co_goi_khong_xoa(k, sai):
     assert k.chay(du_trong_drive=10**18)["loi"] and not cac_goi(k)
     (k.lv / goi.TEN_DANH_MUC).unlink()
     k.p.unlink()
-    k.chay()
-    k.chay()
+    dat(k.q, _tin("phiên mới"), T0)  # gói mới lên Drive: danh mục lại «có gói», vẫn không chứng minh gì cho bản chờ
+    for _ in range(3):
+        k.chay()
+    assert cac_goi(k)
     ban = list((k.lv / "lam").glob("cho-*"))
     dc = kiem(k)
-    assert ban and dc["cho_mo_coi"] and not dc["day_du"]
-    assert bool(ban) != sai
+    assert bool(ban and dc["cho_mo_coi"] and not dc["day_du"]) != sai
+
+
+@pytest.mark.parametrize("du", [b"A\n", b"A\nnua dong"])
+def test_mo_coi_da_luu_tren_drive_thi_thu_hoi(k, du, sai):
+    """Bản chờ mồ côi có nội dung (cả tệp hay tới hết dòng cuối) đã nằm trong gói tốt: thu hồi, không báo."""
+    dat(k.p, b"A\n", T0)
+    k.chay()
+    k.p.unlink()
+    mo = k.lv / "lam" / ("cho-" + "e" * 32)
+    dat(mo, du)
+    k.chay()
+    assert bool(not mo.exists() and not kiem(k)["cho_mo_coi"]) != sai
 
 
 def test_zst_cut_dung_yen_van_luu(tmp_path, sai):
@@ -596,6 +634,16 @@ def test_dot_bien_bao_khi_song(monkeypatch, sai):
     dot = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(dot)
     # Đổi một chú thích: không ca nào trượt, đột biến sống.
-    monkeypatch.setattr(dot, "DOT_BIEN", [("goi.py", "# thieu=0 cả khi Drive chưa có gói nào",
+    monkeypatch.setattr(dot, "DOT_BIEN", [("goi.py", "# Báo động thử lại không gỡ được: cần người xem rồi xử lý tay.",
                                            "# chu thich doi", "chua_bam_roi_dai_them")])
     assert (dot.main() == 1) != sai
+
+
+def test_zst_cut_mat_danh_muc_van_bao(tmp_path, sai):
+    """[2] Mất danh mục sau khi đã lưu .zst cụt: lượt sau chụp lại vẫn ghi nhận cụt, --kiem vẫn báo nen_cut."""
+    nguon = [("codex", tmp_path / "n", (".jsonl", ".jsonl.zst"))]
+    dat(tmp_path / "n" / "r.jsonl.zst", zstd.compress(b'{"type":"session_meta"}\n' * 50)[:8], T0)
+    assert goi.dong_goi(nguon, tmp_path / "drive", tmp_path / "lv")["goi"]
+    (tmp_path / "lv" / goi.TEN_DANH_MUC).unlink()
+    goi.dong_goi(nguon, tmp_path / "drive", tmp_path / "lv")
+    assert bool(goi.kiem(nguon, tmp_path / "drive", tmp_path / "lv")["nen_cut"]) != sai
