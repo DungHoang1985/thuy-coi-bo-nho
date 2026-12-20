@@ -39,8 +39,8 @@ from chung import VN, CauHinh, duong_dai  # noqa: E402
 khoa_mot_ban = an_toan.khoa_mot_ban
 
 
-def lich_orca(db):
-    """Nhớ cả prompt của lịch Orca đã xóa: thêm vào bảng, không bao giờ bớt."""
+def lich_orca(db, canh=None):
+    """Nhớ cả prompt của lịch Orca đã xóa: thêm vào bảng, không bao giờ bớt. Lỗi gọi orca ghi vào `canh`."""
     db.execute("CREATE TABLE IF NOT EXISTS lich(prompt TEXT PRIMARY KEY)")
     orca = shutil.which("orca")
     if orca:
@@ -50,10 +50,14 @@ def lich_orca(db):
             kq = json.loads(r.stdout).get("result")
             muc = kq.get("automations", []) if isinstance(kq, dict) else kq or []
             for a in muc:
-                if a.get("prompt"):
-                    db.execute("INSERT OR IGNORE INTO lich VALUES(?)", (a["prompt"].strip(),))
-        except (OSError, ValueError, AttributeError, subprocess.TimeoutExpired):
-            pass
+                prompt = a.get("prompt") if isinstance(a, dict) else None
+                if isinstance(prompt, str) and prompt.strip():
+                    db.execute("INSERT OR IGNORE INTO lich VALUES(?)", (prompt.strip(),))
+                elif prompt is not None and canh is not None:
+                    canh.append(f"lịch Orca có prompt không phải chuỗi: {str(prompt)[:60]}")
+        except (OSError, ValueError, AttributeError, TypeError, subprocess.TimeoutExpired) as e:
+            if canh is not None:
+                canh.append(f"không đọc được lịch Orca: {type(e).__name__}: {str(e)[:120]}")
     return [r[0] for r in db.execute("SELECT prompt FROM lich")]
 
 
@@ -140,14 +144,17 @@ def _chay(ch, a, phien):
         bao(json.dumps(_gon(kq), ensure_ascii=False))
         for x in kq["can_thu_lai"][:10]:
             bao(f"CHƯA ĐỦ, cần thử lại: {x}")
-        if not kq["da_ghi_ra"]:
-            bao(f"CHƯA TẠO tệp --ra: {ra}")
+        if not kq["day_du"]:
+            bao(f"Đã ghi phần đọc được vào {ra}. Thử lại thì dùng một tên --ra MỚI (không đè tệp đã có).")
         return 0 if kq["day_du"] else 1
     loi, tk = [], {}
     duong_db = an_toan.trong_lam_viec(ch.db, ch.lam_viec, ch.drive.parent, ch.settings_claude)
     db = phien.enter_context(closing(chi_muc.mo_db(duong_db)))
-    lich = lich_orca(db)
+    canh_lich = []
+    lich = lich_orca(db, canh_lich)
     db.commit()
+    for x in canh_lich:
+        bao("CẢNH BÁO: " + x)
     if not a.chi_muc:
         da_doc = {}
         kq = goi.dong_goi(ch.nguon, ch.drive, ch.lam_viec, lich=lich, bao=bao, da_doc=da_doc)
@@ -176,7 +183,8 @@ def _chay(ch, a, phien):
     kq = chi_muc.cap_nhat(db, ch.nguon, lich=lich, bao=bao, du_phong=ch.hoi_thoai if ch.hoi_thoai.exists() else None)
     db.commit()
     tk.update(chi_muc.thong_ke(db, lich))
-    loi += kq["loi_doc"] + kq["loi_duyet"]
+    # Bản lưu cũ vắng, hỏng hay cụt là bất thường: báo bằng mã khác 0, không chỉ đếm.
+    loi += kq["loi_doc"] + kq["loi_duyet"] + kq["ban_vang"] + kq["ban_hong"] + kq["ban_cut"]
     tk.update(phien_can_quet=kq["phien_can_quet"], phien_da_quet=kq["phien_da_quet"],
               loi_doc=len(kq["loi_doc"]), loi_duyet_chi_muc=len(kq["loi_duyet"]), bo_tin_lich=kq["bo_lich"],
               ban_luu_vang=len(kq["ban_vang"]), ban_drive_hong=len(kq["ban_hong"]), ban_cut=len(kq["ban_cut"]),
@@ -199,10 +207,14 @@ def _ghi_trang_thai(ch, tk, loi, chi_muc=False):
     if chi_muc:
         cu = {}
         if os.path.exists(duong_dai(tt)):
-            with open(duong_dai(tt), "rb") as f:
-                cu = json.loads(f.read())
+            try:
+                with open(duong_dai(tt), "rb") as f:
+                    cu = json.loads(f.read())
+            except ValueError:  # JSON sai hay không phải UTF-8 (UnicodeDecodeError là ValueError)
+                cu = None
         if not isinstance(cu, dict):
-            cu = {}  # trang-thai.json không phải đối tượng JSON: không trộn, ghi lại từ đầu
+            bao("CẢNH BÁO: trang-thai.json cũ không đọc được thành đối tượng, ghi lại từ đầu")
+            cu = {}
         tk = dict(cu, **tk, loi_chi_muc=loi[:20], luc_chi_muc=luc)
     else:
         tk = dict(tk, loi=loi[:20], luc=luc)

@@ -21,6 +21,9 @@ jobs:
         run: python -X utf8 cong-cu/kiem_rieng_tu.py
       # Bộ đủ. Ca cố ý sai là xfail(strict=True, raises=AssertionError): ca nào lỡ đạt thì bộ trượt.
       - run: python -X utf8 -m pytest -q -rx --junitxml=kq-pytest.xml
+      # Gỡ từng phần mã bảo vệ trên bản sao, ca thường tương ứng phải trượt (chặn phép thử «xanh suông»).
+      - name: Đột biến mã bảo vệ
+        run: python -X utf8 cong-cu/dot_bien.py
       # Chặn việc ca cố ý sai bị gỡ hay bị bỏ qua lặng lẽ: phải còn đủ số ca, mỗi ca trượt đúng lý do.
       - name: Đếm ca cố ý sai
         shell: python
@@ -28,6 +31,6 @@ jobs:
           import sys, xml.etree.ElementTree as ET
           ca = [s for s in ET.parse("kq-pytest.xml").iter("skipped") if "ca cố ý sai" in (s.get("message") or "")]
           print("ca cố ý sai đã trượt đúng:", len(ca))
-          TOI_THIEU = 127  # 103 ca cũ, 17 ca hồi quy kiểm mù, 7 ca xác nhận hẹp e1b9c4e. Chỉ được tăng.
+          TOI_THIEU = 151  # 103 ca cũ, 17 kiểm mù 0218cab, 31 ca xác nhận hẹp và kiểm mù e1b9c4e. Chỉ được tăng.
           if len(ca) < TOI_THIEU:
               sys.exit(f"Chỉ còn {len(ca)} ca cố ý sai, cần ít nhất {TOI_THIEU}")

@@ -1254,13 +1254,8 @@ def test_dung_lai_zst_cut(tmp_path, monkeypatch):
     nguon = [("codex", tmp_path / "n", (".jsonl", ".jsonl.zst"))]
     dat(tmp_path / "n" / "r.jsonl.zst", zstd.compress(b'{"type":"session_meta"}\n' * 50)[:8], T0)
     luot = goi.dong_goi(nguon, tmp_path / "drive", tmp_path / "lv")
-    assert luot["loi"] and luot["goi"] is None  # từ chối ngay trước công bố
+    assert luot["loi"] and luot["goi"]  # cụt đã đứng yên: lưu nguyên byte, vẫn báo lỗi
     kq = goi.dung_lai_chi_muc(tmp_path / "drive", tmp_path / "lv", str(tmp_path / "lv" / "moi.db"), nguon)
-    assert not kq["day_du"] and kq["goi"] == 0
-    # Mô phỏng gói do phiên bản cũ tạo để giữ phép kiểm ở lúc dựng.
-    monkeypatch.setattr(goi, "_kiem_zst", lambda *a: None)
-    assert goi.dong_goi(nguon, tmp_path / "drive", tmp_path / "lv")["goi"]
-    kq = goi.dung_lai_chi_muc(tmp_path / "drive", tmp_path / "lv", tmp_path / "lv" / "cu.db", nguon)
     assert not kq["day_du"] and kq["loi_doc"]
 
 
@@ -1703,6 +1698,9 @@ CHO_PHEP = {
     "cong-cu/do_dung_luong.py": {ham: ["open:ab@tep.open", "os.utime@(tep,"] for ham in ("do", "do_nghi")},
     "cong-cu/kiem_tang_them.py": {"main": ["subprocess.run@dong-bo.py"]},
     "cong-cu/kiem_rieng_tu.py": {"quet": ["subprocess.run@ls-files"]},  # chỉ đọc danh sách tệp git
+    # Chỉ ghi bản sao trong thư mục tạm của chính nó (tam / ...), không đụng tệp của kho.
+    "cong-cu/dot_bien.py": {"main": ["shutil.copyfile@tam / p.relative_to(GOC)", "Path.write_text@dich.write_text",
+                                     "subprocess.run@test_sua_kiem_mu.py", "shutil.rmtree@shutil.rmtree(tam"]},
     "chung.py": {},
     "loc.py": {},
     "cau_hinh_claude.py": {},  # không có gì: settings.json chỉ được đọc

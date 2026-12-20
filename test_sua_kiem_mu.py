@@ -246,7 +246,7 @@ def test_cat_sau_luot_chua_bam(k, monkeypatch, cach, sai):
     dat(k.p, b'{"a":1}\n', T0 + 10**9)
     q = k.chay()
     dc = kiem(k)
-    assert (any("nguồn bị cắt" in x for x in q["loi"]) and dc["nguon_lech"] and not dc["day_du"]) != sai
+    assert bool(any("nguồn bị cắt" in x for x in q["loi"]) and dc["nguon_lech"] and not dc["day_du"]) != sai
 
 
 def test_kiem_cat_truoc_khi_bam(k, monkeypatch, sai):
@@ -272,7 +272,7 @@ def test_don_rac_truoc_khi_do_cho(k, monkeypatch, sai):
     monkeypatch.setattr(goi.shutil, "disk_usage", lambda p: u._replace(free=(50 if rac.exists() else 150) * 1024)
                         if Path(p) == k.lv / "lam" else u)
     q = k.chay(du_trong=0)
-    assert (not q["loi"] and q["tep_vao_goi"] == 1 and not rac.exists()) != sai
+    assert bool(not q["loi"] and q["tep_vao_goi"] == 1 and not rac.exists()) != sai
 
 
 def test_don_rac_khi_drive_vang(k, sai):
@@ -283,7 +283,7 @@ def test_don_rac_khi_drive_vang(k, sai):
     dat(mo, b"y")
     q = goi.dong_goi(k.nguon, k.tmp / "vang" / "bo-nho", k.lv)
     assert q.get("drive_vang")
-    assert (not rac.exists() and not mo.exists()) != sai
+    assert bool(not rac.exists() and not mo.exists()) != sai
 
 
 def test_dung_lai_loi_doc_van_ghi_ra(k, monkeypatch, sai):
@@ -297,14 +297,305 @@ def test_dung_lai_loi_doc_van_ghi_ra(k, monkeypatch, sai):
     ra = k.lv / "moi.db"
     kq = goi.dung_lai_chi_muc(k.drive, k.lv, ra, k.nguon)
     assert not kq["day_du"] and kq["loi_doc"]
-    assert (ra.exists() and kq["da_ghi_ra"] and kq["so_tin_anh"] >= 1) != sai
+    assert bool(ra.exists() and kq["so_tin_anh"] >= 1) != sai
 
 
-def test_trang_thai_khong_phai_doi_tuong(tmp_path, monkeypatch, sai):
-    """[NHẸ] trang-thai.json là mảng JSON hợp lệ: --chi-muc không đổ, ghi lại thành đối tượng."""
+@pytest.mark.parametrize("cu", [b"[1, 2]", b"\xff{hong"])
+def test_trang_thai_khong_phai_doi_tuong(tmp_path, monkeypatch, cu, sai):
+    """[NHẸ] trang-thai.json là mảng JSON hay hỏng: --chi-muc không đổ, ghi lại thành đối tượng."""
     m = _dong_bo(tmp_path, monkeypatch)
     assert m.main(["--chep"]) == 0
     tt = tmp_path / "lv/trang-thai.json"
-    tt.write_bytes(b"[1, 2]")
+    tt.write_bytes(cu)
     ma = m.main(["--chi-muc"])
-    assert (ma == 0 and isinstance(json.loads(tt.read_bytes()), dict)) != sai
+    assert bool(ma == 0 and isinstance(json.loads(tt.read_bytes()), dict)) != sai
+
+
+def test_chua_bam_roi_dai_them_khong_lech(k, sai):
+    """Đối chứng của [NẶNG]: chưa băm rồi tệp chỉ dài thêm thì không được báo lệch."""
+    dat(k.p, _tin("câu một giả"), T0)
+    assert k.chay(du_trong=10**18)["loi"]
+    dat(k.p, _tin("câu một giả") + _tin("câu hai giả"), T0 + 10**9)
+    q = k.chay()
+    dc = kiem(k)
+    assert bool(not q["loi"] and not dc["nguon_lech"] and dc["day_du"]) != sai
+
+
+def test_tep_tam_bi_giu_khong_chan_chup(k, monkeypatch, sai):
+    """Phản biện 8d0be80: tệp tạm bị chương trình khác giữ thì chỉ cảnh báo, vẫn chụp nguồn."""
+    k.chay()
+    rac = _rac_lam(k)
+    that = goi._xoa_cuc_bo
+
+    def giu(p, lv):
+        if Path(p).name == rac.name:
+            raise PermissionError(32, "tệp đang bị giữ (giả)")
+        return that(p, lv)
+
+    monkeypatch.setattr(goi, "_xoa_cuc_bo", giu)
+    dat(k.p, _tin(), T0)
+    q = k.chay()
+    assert any("chưa dọn được" in x for x in q["canh_bao"])
+    assert bool(q["tep_vao_goi"] == 1) != sai
+
+
+# ---- Helium (kiểm mù độc lập 0218cab)
+def test_het_cho_tep_lon_van_chup_tep_nho(k, monkeypatch, sai):
+    """[1] Hết chỗ cho tệp lớn: tệp nhỏ phía sau vẫn được chụp và đưa lên (continue, không break)."""
+    dat(k.p, b"x" * (100 * 1024 - 1) + b"\n", T0)
+    dat(k.q, b"y\n", T0)
+    k.lv.mkdir(parents=True, exist_ok=True)
+    u = goi.shutil.disk_usage(k.lv)
+    monkeypatch.setattr(goi.shutil, "disk_usage",
+                        lambda p: u._replace(free=10 * 1024) if Path(p) == k.lv / "lam" else u)
+    q = k.chay(du_trong=0)
+    assert any("không đủ chỗ" in x for x in q["loi"])
+    assert bool(q["tep_vao_goi"] == 1) != sai
+
+
+def _goi_la(k, chu):
+    """Gói thật của một kho khác, đặt vào kho này dưới tên mang tiền tố băm sai."""
+    khac = k.tmp / "khac"
+    dat(khac / "a" / "s.jsonl", _tin(chu).replace(b'"u1"', b'"u9"'), T0)  # khác uuid: không gộp với tin thật
+    q = goi.dong_goi([("claude", khac, (".jsonl",))], k.tmp / "drive-khac", k.tmp / "lv-khac")
+    g = k.tmp / "drive-khac" / "goi" / q["goi"]
+    ten = q["goi"][:16] + "000000000000" + goi.DUOI_GOI
+    dat(k.thu_muc_goi / ten, g.read_bytes())
+    return ten
+
+
+def test_goi_lech_bam_ten_khong_dung(k, sai):
+    """[5] Gói có băm lệch tiền tố trong tên: báo hỏng và KHÔNG được dựng lại chỉ mục từ nó."""
+    dat(k.p, _tin("câu thật giả"), T0)
+    k.chay()
+    _goi_la(k, "câu gài vào")
+    kq = goi.dung_lai_chi_muc(k.drive, k.lv, k.lv / "moi.db", k.nguon)
+    assert any("băm lệch tên gói" in x for x in kq["goi_loi"])
+    assert bool(kq["so_tin_anh"] == 1) != sai
+
+
+def test_ghi_de_cung_co_khi_doc(k, monkeypatch, sai):
+    """[6] Nguồn bị ghi đè cùng cỡ trong lúc đọc: không lưu bản chụp lượt này."""
+    dat(k.p, b"OLD1\nOLD2\n", T0)
+    fstat = os.fstat
+
+    def de(fd):
+        st = fstat(fd)
+        if st.st_size == 10 and os.path.samestat(st, k.p.stat()) and k.p.read_bytes().startswith(b"OLD"):
+            k.p.write_bytes(b"NEW1\nNEW2\n")
+            os.utime(k.p, ns=(T0 + 10**9, T0 + 10**9))
+        return st
+
+    with monkeypatch.context() as ch:
+        ch.setattr(goi.os, "fstat", de)
+        q = goi.dong_goi(k.nguon, k.drive, k.lv)
+    assert bool(any("ghi đè" in x for x in q["loi"]) and not cac_goi(k)) != sai
+
+
+def test_ban_sao_xung_dot_drive(k, sai):
+    """[7] Bản sao xung đột «… (1).tar.zst» trong goi/: báo tep_la, không báo đủ."""
+    dat(k.p, _tin(), T0)
+    g = k.chay()["goi"]
+    dat(k.thu_muc_goi / g.replace(goi.DUOI_GOI, " (1)" + goi.DUOI_GOI), (k.thu_muc_goi / g).read_bytes())
+    dat(k.thu_muc_goi / "desktop.ini", b"[x]")
+    dc = kiem(k)
+    assert len(dc["tep_la"]) == 1
+    assert bool(not dc["day_du"]) != sai
+
+
+def test_chi_muc_ban_cut_ra_ma_1(tmp_path, monkeypatch, sai):
+    """[8] --chi-muc gặp bản lưu cũ vắng, hỏng hay cụt: mã khác 0."""
+    m = _dong_bo(tmp_path, monkeypatch)
+    dat(tmp_path / ".claude/projects/p/x.jsonl", _tin())
+    assert m.main(["--chi-muc"]) == 0
+    that = m.chi_muc.cap_nhat
+
+    def cut(*a, **kw):
+        r = that(*a, **kw)
+        r["ban_cut"] = ["claude/p/x.jsonl.v-1: cụt (giả)"]
+        return r
+
+    monkeypatch.setattr(m.chi_muc, "cap_nhat", cut)
+    assert bool(m.main(["--chi-muc"]) == 1) != sai
+
+
+@pytest.mark.parametrize("truong", ["size", "size_nguon", "mtime_ns", "luc_ns"])
+def test_manifest_bool_khong_la_so(k, truong, sai):
+    """[10] bool không được nhận là số nguyên trong manifest trong."""
+    dat(k.p, _tin(), T0)
+    m = goi.manifest_trong(k.thu_muc_goi / k.chay()["goi"])
+    (m if truong == "luc_ns" else m["tep"][0])[truong] = True
+    try:
+        goi._hop_le(m)
+        nhan = True
+    except ValueError:
+        nhan = False
+    assert bool(not nhan) != sai
+
+
+def test_hai_manifest_trong(k, tmp_path, sai):
+    """[12] Gói có hai MANIFEST.json: báo lỗi gói, không lấy bản sau."""
+    import io
+    import tarfile
+    dat(k.p, _tin(), T0)
+    g = k.thu_muc_goi / k.chay()["goi"]
+    m = goi.manifest_trong(g)
+    with tarfile.open(g, "r:*") as t:
+        muc = [(x, t.extractfile(x).read()) for x in t.getmembers() if x.name != goi.TEN_MANIFEST_TRONG]
+    p = tmp_path / "hai.tar"
+    with tarfile.open(p, "w") as t:
+        for luc in (1, 999):
+            du = json.dumps(dict(m, luc_ns=luc)).encode()
+            ti = tarfile.TarInfo(goi.TEN_MANIFEST_TRONG)
+            ti.size = len(du)
+            t.addfile(ti, io.BytesIO(du))
+        for x, du in muc:
+            t.addfile(x, io.BytesIO(du))
+    assert bool(goi.doc_goi(p).loi is not None) != sai
+
+
+def test_lich_orca_loi_co_canh_bao(tmp_path, monkeypatch, sai):
+    """[16] Lịch Orca có prompt không phải chuỗi hay lệnh orca lỗi: vẫn giữ prompt tốt, có cảnh báo."""
+    from types import SimpleNamespace
+    m = _dong_bo(tmp_path, monkeypatch)
+    monkeypatch.setattr(m.shutil, "which", lambda _: "orca")
+    ra = json.dumps({"result": [{"prompt": "lịch tốt"}, {"prompt": 5}, "rác"]})
+    monkeypatch.setattr(m.subprocess, "run", lambda *a, **kw: SimpleNamespace(stdout=ra))
+    db = sqlite3.connect(":memory:")
+    canh = []
+    assert m.lich_orca(db, canh) == ["lịch tốt"]
+    assert bool(len(canh) == 1) != sai
+
+
+# ---- Duet kiểm mù PR #1 (e1b9c4e)
+def test_mo_coi_khi_chua_co_goi_khong_xoa(k, sai):
+    """[1] Lượt đầu đưa lên lỗi, mất danh mục, nguồn bị dọn: bản chờ duy nhất phải còn và bị báo."""
+    dat(k.p, _tin("câu chỉ còn ở bản chờ"), T0)
+    assert k.chay(du_trong_drive=10**18)["loi"] and not cac_goi(k)
+    (k.lv / goi.TEN_DANH_MUC).unlink()
+    k.p.unlink()
+    k.chay()
+    k.chay()
+    ban = list((k.lv / "lam").glob("cho-*"))
+    dc = kiem(k)
+    assert ban and dc["cho_mo_coi"] and not dc["day_du"]
+    assert bool(ban) != sai
+
+
+def test_zst_cut_dung_yen_van_luu(tmp_path, sai):
+    """[2] .jsonl.zst cụt đã đứng yên: vẫn lưu byte (nguồn bị dọn không mất), giữ báo động nen_cut."""
+    nguon = [("codex", tmp_path / "n", (".jsonl", ".jsonl.zst"))]
+    p = tmp_path / "n" / "r.jsonl.zst"
+    dat(p, zstd.compress(b'{"type":"session_meta"}\n' * 50)[:8], T0)
+    luot = goi.dong_goi(nguon, tmp_path / "drive", tmp_path / "lv")
+    assert any("cụt" in x for x in luot["loi"])
+    dc = goi.kiem(nguon, tmp_path / "drive", tmp_path / "lv")
+    assert dc["nen_cut"] and not dc["day_du"]
+    assert bool(luot["goi"]) != sai
+
+
+def test_zst_cut_dang_ghi_cho(tmp_path, sai):
+    """[2] .jsonl.zst cụt mà vừa đổi (đang ghi): chờ bản trọn, không lưu."""
+    nguon = [("codex", tmp_path / "n", (".jsonl", ".jsonl.zst"))]
+    dat(tmp_path / "n" / "r.jsonl.zst", zstd.compress(b'{"type":"session_meta"}\n' * 50)[:8])
+    luot = goi.dong_goi(nguon, tmp_path / "drive", tmp_path / "lv")
+    assert bool(luot["loi"] and luot["goi"] is None and not list((tmp_path / "lv/lam").glob("cho-*"))) != sai
+
+
+def test_zst_them_khung_khi_doc(k, monkeypatch, sai):
+    """[3] zst đủ khung nhưng có khung mới nối vào trong lúc đọc: không lưu bản lượt này."""
+    p = k.p.with_suffix(".jsonl.zst")
+    k1, k2 = zstd.compress(b'{"a":1}\n'), zstd.compress(b'{"a":2}\n')
+    dat(p, k1, T0)
+    nguon = [("codex", p.parent, (".jsonl.zst",))]
+    fstat = os.fstat
+
+    def noi(fd):
+        st = fstat(fd)
+        if st.st_size == len(k1) and os.path.samestat(st, p.stat()):
+            with p.open("ab") as f:
+                f.write(k2)
+        return st
+
+    with monkeypatch.context() as ch:
+        ch.setattr(goi.os, "fstat", noi)
+        q = goi.dong_goi(nguon, k.drive, k.lv)
+    assert bool(any("đang đổi" in x for x in q["loi"]) and not q["goi"]) != sai
+
+
+def test_ban_cho_hong_thi_chup_lai(k, sai):
+    """[3] Bản chờ trên ổ bị đổi nội dung (cùng cỡ): lượt sau chụp lại, không kẹt «sai băm»."""
+    dat(k.p, b"A\n")
+    k.chay()
+    dat(k.p, b"A\nB\n")
+    k.chay()
+    ban, = (k.lv / "lam").glob("cho-*")
+    ban.write_bytes(b"A\nX\n")
+    q = k.chay()
+    assert bool(not any("sai băm" in x for x in q["loi"])) != sai
+
+
+def test_da_doc_doi_dau_tep_thi_doc_lai(k, sai):
+    """[3] Gói bị đổi sau khi lượt chép đã đọc: --kiem cùng lượt không được dùng lại kết quả cũ."""
+    dat(k.p, _tin(), T0)
+    g = k.thu_muc_goi / k.chay()["goi"]
+    da_doc = {}
+    goi.dong_goi(k.nguon, k.drive, k.lv, da_doc=da_doc)  # lượt chép đọc gói đã có, ghi nhớ cho --kiem
+    assert g.name in da_doc
+    du = bytearray(g.read_bytes())
+    du[len(du) // 2] ^= 0xFF
+    g.write_bytes(bytes(du))
+    os.utime(g, ns=(T0 + 5 * 10**9, T0 + 5 * 10**9))
+    assert bool(kiem(k, da_doc=da_doc)["goi_hong"]) != sai
+
+
+def test_ban_cho_zst_cu_dang_ghi_khong_dua_len(k, monkeypatch, sai):
+    """[3] Bản chờ .zst cụt do phiên bản cũ tạo, nguồn còn đang ghi: không đưa lên."""
+    p = k.p.with_suffix(".jsonl.zst")
+    dat(p, zstd.compress(b'{"a":1}\n' * 50)[:8])
+    nguon = [("codex", p.parent, (".jsonl.zst",))]
+    with monkeypatch.context() as ch:  # phiên bản cũ: chưa kiểm khung, lượt đưa lên lỗi
+        ch.setattr(goi, "_kiem_zst", lambda *a: None)
+        ch.setattr(goi, "_dua_len", lambda *a: None)
+        goi.dong_goi(nguon, k.drive, k.lv)
+    assert list((k.lv / "lam").glob("cho-*"))
+    q = goi.dong_goi(nguon, k.drive, k.lv)
+    assert bool(q["goi"] is None and any("khung" in x for x in q["loi"])) != sai
+
+
+def test_nghi_noi_hon_mot_phan_tram_thi_chep(k, sai):
+    """[3] Phiên đã nghỉ, phần nối 5% (> 1%): chép ngay, không hoãn."""
+    moc = time.time() - 3000
+    du = b"x" * (100 * 1024 - 1) + b"\n"
+    dat(k.p, du, int((moc - 1000) * 10**9))
+    assert k.chay(bay_gio=moc)["goi"]
+    dat(k.p, du + b"y" * (5 * 1024 - 1) + b"\n", int((moc + 100) * 10**9))
+    q = k.chay(bay_gio=moc + 100 + goi.DANG_GHI_GIAY + 1)
+    assert bool(q["hoan_nguong"] == 0 and q["goi"]) != sai
+
+
+def test_dung_lai_khac_o_tu_choi_som(k, monkeypatch, sai):
+    """[NHẸ] Đích dựng lại ở ổ khác thư mục làm việc: từ chối ngay, rõ lý do."""
+    from types import SimpleNamespace
+    dat(k.p, _tin(), T0)
+    k.chay()
+    that = goi.os.stat
+    monkeypatch.setattr(goi.os, "stat", lambda p, *a, **kw: SimpleNamespace(st_dev=-1)
+                        if str(p).endswith("khac-o") else that(p, *a, **kw))
+    try:
+        goi.dung_lai_chi_muc(k.drive, k.lv, k.tmp / "khac-o" / "moi.db", k.nguon)
+        tu_choi = False
+    except ValueError:
+        tu_choi = True
+    assert tu_choi != sai
+
+
+def test_dot_bien_bao_khi_song(monkeypatch, sai):
+    """Phép thử đột biến phải báo mã 1 khi một đột biến không làm ca nào trượt."""
+    spec = importlib.util.spec_from_file_location("dot_bien", Path(__file__).parent / "cong-cu/dot_bien.py")
+    dot = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(dot)
+    # Đổi một chú thích: không ca nào trượt, đột biến sống.
+    monkeypatch.setattr(dot, "DOT_BIEN", [("goi.py", "# thieu=0 cả khi Drive chưa có gói nào",
+                                           "# chu thich doi", "chua_bam_roi_dai_them")])
+    assert (dot.main() == 1) != sai

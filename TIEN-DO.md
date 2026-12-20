@@ -1,6 +1,6 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 23:30 ngày 20/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 23:59 ngày 20/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
@@ -12,7 +12,7 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 
 | Việc (docs/KE-HOACH.md) | Trạng thái |
 |---|---|
-| 1. Giữ + chỉ mục hội thoại | Nhánh `sua-kiem-mu-antigravity` (PR nháp #1): đã sửa 11 điểm kiểm mù, rồi 4 điểm xác nhận hẹp trên `e1b9c4e` (1 nặng, 1 vừa, 2 nhẹ). Chờ CI xanh và xác nhận hẹp mới trước khi gộp. |
+| 1. Giữ + chỉ mục hội thoại | Nhánh `sua-kiem-mu-antigravity` (PR nháp #1): đã sửa 11 điểm kiểm mù, rồi điểm của Antigravity, Helium, Duet sau `e1b9c4e` (mục dưới). Chờ CI xanh và xác nhận hẹp mới trước khi gộp. |
 | 2. Hồ sơ theo việc | Chưa làm |
 | 3. Gọt tệp nhớ chính < 25 KB | Chưa làm |
 | 4. Hook UserPromptSubmit | Chưa làm |
@@ -35,16 +35,24 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
   KHÔNG BAO GIỜ đẩy lên. Lần sửa kiểm mù chỉ đẩy nhánh PR được giao từ `main` công khai. Kiểm tra các nhánh từ xa sau khi đẩy.
 - Commit trên repo này dùng email ẩn của GitHub (đặt trong cấu hình git cục bộ của kho), không thêm dòng mã phiên.
 
-## Xác nhận hẹp `e1b9c4e` (Antigravity: CHƯA DUYỆT, 20/12/2026) — đã sửa trên nhánh
+## Lượt sửa sau `e1b9c4e` (20/12/2026): Antigravity xác nhận hẹp, Helium, Duet, phản biện
 
-- NẶNG: tệp bị cắt sau lượt chưa kịp băm (hết chỗ, khóa tệp) vẫn báo đủ. Nay so cỡ đã thấy trong danh mục cả
-  khi chưa có băm (`_giu_nguon` và `Kho.doi_chieu`); danh mục giữ cỡ cũ, `nguon_lech`, mã khác 0.
-- VỪA: `_don_lam` chạy đầu `_dong_goi`, trước khi đo chỗ trống và trước nhánh Drive vắng.
-- NHẸ: `dung_lai_chi_muc` vẫn ghi phần đọc được khi có `loi_doc` (cờ `da_ghi_ra`, `day_du=False`);
-  `trang-thai.json` đọc qua `duong_dai` và bỏ qua nội dung không phải đối tượng.
-- Không đổi: lượt đầu ngay sau nâng cấp danh mục đời 1 vẫn chụp tạm tệp cũ một lần. Muốn tránh phải đọc gói
-  trên Drive trước khi chụp nguồn, trái nguyên tắc «chụp trước khi đụng Drive»; chỉ tốn chỗ một lượt.
-- 7 ca hồi quy mới trong `test_sua_kiem_mu.py`, mỗi ca có đối chứng cố ý sai; mốc CI lên 127.
+- Antigravity (CHƯA DUYỆT, 1 nặng 1 vừa 2 nhẹ): so cỡ đã thấy cả khi chưa băm (`_giu_nguon`,
+  `Kho.doi_chieu`); `_don_lam` chạy đầu lượt, lỗi xóa từng tệp chỉ thành cảnh báo; dựng lại vẫn ghi phần đọc
+  được; `trang-thai.json` đọc qua `duong_dai`, hỏng hay không phải đối tượng thì ghi lại.
+- Helium (0218cab): đã có từ trước: 1 (hết chỗ đi tiếp), 4 (băm kho một lần), 16b (khóa dùng with).
+  Sửa: 5 gói lệch băm tên không vào dựng lại hay khôi phục; 6 ghi đè cùng cỡ lúc đọc thì không lưu;
+  7 tên lạ trong `goi/` báo `tep_la`; 8 `--chi-muc` mã 1 khi bản lưu cũ vắng/hỏng/cụt; 10 bool không là số;
+  12 hai MANIFEST.json là gói lỗi; 16c lịch Orca lỗi có cảnh báo.
+- Duet (PR #1): bản chờ mồ côi chỉ thu hồi khi danh mục có gói, không thì giữ và báo `cho_mo_coi`;
+  `.jsonl.zst` cụt đã đứng yên 10 phút được lưu nguyên byte, `--kiem` báo `nen_cut`; đích dựng lại khác ổ bị
+  từ chối sớm; README ghi khoảng chờ 1%.
+- Chặn lỗi lặp «phép thử xanh khi gỡ mã bảo vệ»: `cong-cu/dot_bien.py` (bước CI) gỡ 26 phần mã bảo vệ trên
+  bản sao, ca thường tương ứng phải trượt. Mốc ca cố ý sai lên 151.
+- Không đổi: lượt đầu sau nâng cấp danh mục đời 1 vẫn chụp tạm tệp cũ một lần (tránh phải đọc gói trước khi
+  chụp nguồn). Helium 3, 9, 11, 13–15, 17–20 không nằm trong danh sách ưu tiên; 3, 11, 19 đã sửa ở lượt Neon.
+- Sau khi mất danh mục, bản chờ cũ thành mồ côi và `--kiem` báo `cho_mo_coi` tới khi người dùng đối chiếu
+  với gói trên Drive rồi xóa tay (cố ý: không tự xóa thứ chưa chứng minh đã lưu).
 
 ## Đang chờ / việc kế
 
