@@ -81,7 +81,7 @@ Thiếu bản ngoài thì lượt chép tạo bù từ gói tốt. Bản ngoài 
   chụp JSONL tới cuối dòng hoàn chỉnh. Mọi phần đuôi chưa bảo vệ đều phải kiểm lại.
 - Giữ bản chờ `D:/bo-nho-chi-muc/lam/cho-*` và danh mục cùng nhau. Không dọn tay. Bản chờ không còn
   hàng nào trong danh mục chỉ được tự thu hồi khi chính nội dung của nó đã có trong gói tốt trên Drive hoặc
-  là tiền tố byte của một nguồn còn trên máy; không thì giữ và `--kiem` báo `cho_mo_coi` (đối chiếu với gói
+  là tiền tố byte phần đã ghi nhận của một bản chờ còn trong danh mục; không thì giữ và `--kiem` báo `cho_mo_coi` (đối chiếu với gói
   trên Drive trước khi xóa tay). `tep_la`, `nen_cut`, `cho_mo_coi` cần xử lý tay: thử lại không gỡ được.
   Tên lạ trong `goi/` (bản sao xung đột của Drive kiểu «… (1).tar.zst») báo `tep_la`. Chỉ thay bản chờ
   bằng bản đã ghi xuống đĩa, đọc lại, khớp tiền tố và ghi nhận trong giao dịch SQLite. Khi nguồn mất,

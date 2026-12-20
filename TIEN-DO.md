@@ -45,11 +45,12 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
   7 tên lạ trong `goi/` báo `tep_la`; 8 `--chi-muc` mã 1 khi bản lưu cũ vắng/hỏng/cụt; 10 bool không là số;
   12 hai MANIFEST.json là gói lỗi; 16c lịch Orca lỗi có cảnh báo.
 - Duet (PR #1) và phản biện 9ed1bc8: bản chờ mồ côi chỉ thu hồi khi chính nội dung đã có trong gói tốt trên
-  Drive hoặc là tiền tố byte của nguồn còn trên máy, không thì giữ và báo `cho_mo_coi`;
+  Drive (so tới hết dòng cuối chỉ khi có ít nhất một dòng và không phải dữ liệu zstd) hoặc là tiền tố byte phần
+  đã ghi nhận của một bản chờ còn trong danh mục (không so với nguồn sống), không thì giữ và báo `cho_mo_coi`;
   `.jsonl.zst` cụt đã đứng yên 10 phút được lưu nguyên byte, `--kiem` báo `nen_cut`; đích dựng lại khác ổ bị
   từ chối sớm; README ghi khoảng chờ 1%.
 - Chặn lỗi lặp «phép thử xanh khi gỡ mã bảo vệ»: `cong-cu/dot_bien.py` (bước CI) gỡ 26 phần mã bảo vệ trên
-  bản sao, ca thường tương ứng phải trượt (32 đột biến). Mốc ca cố ý sai lên 155.
+  bản sao, ca thường tương ứng phải trượt (33 đột biến). Mốc ca cố ý sai lên 158.
 - `nen_cut` đọc từ bảng `nen_cut` của danh mục (ghi lúc chép), không giải nén mọi .zst mỗi lượt. Ghi đè cùng cỡ
   được so lại nội dung trước khi báo (NTFS cập nhật mtime lúc đóng tệp). `tep_la`, `nen_cut`, `cho_mo_coi`
   vào nhóm «cần xử lý tay» (`can_xu_ly_tay`, `--kiem` in cách gỡ).

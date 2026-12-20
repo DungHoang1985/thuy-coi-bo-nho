@@ -280,7 +280,8 @@ def test_don_rac_khi_drive_vang(k, sai):
     dat(k.p, b"A\n", T0)
     k.chay()
     rac, mo = _rac_lam(k), k.lv / "lam" / ("cho-" + "d" * 32)
-    dat(mo, b"A")  # tiền tố của nguồn còn trên máy
+    dat(mo, b"A\nB")  # tiền tố của bản chờ lượt này sẽ chụp
+    dat(k.p, b"A\nB\n", T0)
     q = goi.dong_goi(k.nguon, k.tmp / "vang" / "bo-nho", k.lv)
     assert q.get("drive_vang")
     assert bool(not rac.exists() and not mo.exists()) != sai
@@ -647,3 +648,26 @@ def test_zst_cut_mat_danh_muc_van_bao(tmp_path, sai):
     (tmp_path / "lv" / goi.TEN_DANH_MUC).unlink()
     goi.dong_goi(nguon, tmp_path / "drive", tmp_path / "lv")
     assert bool(goi.kiem(nguon, tmp_path / "drive", tmp_path / "lv")["nen_cut"]) != sai
+
+
+@pytest.mark.parametrize("du", [b"khong xuong dong", zstd.compress(b'{"a":1}')])
+def test_mo_coi_khong_dong_khong_khop_tep_rong(k, du, sai):
+    """Phản biện 1a3ec36: bản chờ không có «\\n» (zstd) không được coi là «đã lưu» nhờ một tệp rỗng trong gói."""
+    dat(k.p, b"", T0)
+    dat(k.q, b"x\n", T0)
+    k.chay()
+    mo = k.lv / "lam" / ("cho-" + "f" * 32)
+    assert b"\n" not in du
+    dat(mo, du)
+    k.chay()
+    assert bool(mo.exists() and kiem(k)["cho_mo_coi"]) != sai
+
+
+def test_mo_coi_tien_to_nguon_chua_chup_duoc(k, monkeypatch, sai):
+    """Phản biện 1a3ec36: bản chờ là tiền tố của nguồn sống nhưng lượt này chụp nguồn lỗi: phải giữ."""
+    dat(k.p, b"A\nB\n", T0)
+    mo = k.lv / "lam" / ("cho-" + "9" * 32)
+    dat(mo, b"A\n")
+    monkeypatch.setattr(goi, "chup", lambda *a, **kw: (_ for _ in ()).throw(PermissionError(13, "khóa giả")))
+    k.chay()
+    assert mo.exists() != sai

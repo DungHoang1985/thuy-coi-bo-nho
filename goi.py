@@ -191,19 +191,24 @@ def _bam_dau(p, n):
     return h.hexdigest()
 
 
-def _mo_coi_da_co(p, ds, da_luu):
-    """Nội dung bản chờ mồ côi đã được bảo vệ ở nơi khác: (cỡ, sha256) cả tệp hay tới hết dòng cuối có trong gói
-    tốt trên Drive (`da_luu`), hoặc là tiền tố byte của một nguồn còn trên máy (lượt chép tiếp tục giữ nguồn đó)."""
+_MA_ZSTD = b"\x28\xb5\x2f\xfd"
+
+
+def _mo_coi_da_co(p, ban_cho, da_luu):
+    """Nội dung bản chờ mồ côi đã được bảo vệ ở nơi khác: (cỡ, sha256) cả tệp hay tới hết dòng cuối (JSONL, có ít
+    nhất một dòng) có trong gói tốt trên Drive (`da_luu`), hoặc là tiền tố byte của phần đã ghi nhận của một bản
+    chờ có hàng trong danh mục (`ban_cho`: [(đường, n)]). Nguồn sống KHÔNG tính: lượt này có thể chưa chụp được."""
     sha, n, _ = bam_on_dinh(p)
     if (n, sha) in da_luu:
         return True
-    n2 = _het_dong_cuoi(p, n)
-    if da_luu and n2 != n and (n2, _bam_dau(p, n2)) in da_luu:
-        return True
     with open(duong_dai(p), "rb") as f:
         dau = f.read(4096)
-    for _, q, st in ds:
-        if st.st_size < n:
+    if da_luu and not dau.startswith(_MA_ZSTD):
+        n2 = _het_dong_cuoi(p, n)
+        if 0 < n2 < n and (n2, _bam_dau(p, n2)) in da_luu:
+            return True
+    for q, m in ban_cho:
+        if m < n:
             continue
         try:
             with open(duong_dai(q), "rb") as f:
@@ -216,18 +221,20 @@ def _mo_coi_da_co(p, ds, da_luu):
     return False
 
 
-def _thu_hoi_mo_coi(lam_viec, dm, ds, da_luu, kq):
+def _thu_hoi_mo_coi(lam_viec, dm, da_luu, kq):
     """Bản chờ không còn hàng nào trỏ tới (mất danh mục, lỗi xóa sau giao dịch). Danh mục đáng tin không chứng minh
     được nội dung đã lưu: chỉ thu hồi khi chính nội dung đã có ở nơi khác (_mo_coi_da_co). Không thì giữ, --kiem
     báo cho_mo_coi."""
     lam = _thu_muc_lam(lam_viec)
-    giu = {ten for ten, in dm.db.execute("SELECT ten FROM cho")}  # mọi gốc Drive dùng chung ổ làm việc
+    hang = dm.db.execute("SELECT ten, n FROM cho").fetchall()  # mọi gốc Drive dùng chung ổ làm việc
+    giu = {ten for ten, _ in hang}
+    ban_cho = [(os.path.join(lam, ten), n) for ten, n in hang]
     for t in sorted(os.listdir(duong_dai(lam))):
         p = os.path.join(lam, t)
         if not re.fullmatch(r"cho-[0-9a-f]{32}", t) or t in giu or not os.path.isfile(duong_dai(p)):
             continue
         try:
-            if _mo_coi_da_co(p, ds, da_luu):
+            if _mo_coi_da_co(p, ban_cho, da_luu):
                 _xoa_cuc_bo(p, lam_viec)
         except OSError as e:
             kq["canh_bao"].append(f"chưa thu hồi được {t}: {e}")
@@ -674,10 +681,10 @@ def _dong_goi(nguon, drive, lam_viec, lich, du_trong, du_trong_drive, luc, muc_n
     kq["canh_bao"] += _don_lam(lam_viec, dm)
     ds = chi_muc.liet_ke(nguon, loi=kq["loi"])
     kq["tep_nguon"] = len(ds)
-    _thu_hoi_mo_coi(lam_viec, dm, ds, set(), kq)  # trước khi đo chỗ trống; không cần Drive
     with dm.db:
         dm.db.executemany("INSERT OR IGNORE INTO lich VALUES(?,?)", [(dm.goc, x) for x in lich])
     _giu_nguon(dm, ds, lam, luc, du_trong, kq)
+    _thu_hoi_mo_coi(lam_viec, dm, set(), kq)  # sau khi chụp: so với bản chờ đã ghi nhận; không cần Drive
     if not Path(drive).parent.exists():
         kq["drive_vang"] = True
         kq["loi"].append("dừng: Drive chưa chạy, bản chờ ở ổ làm việc")
@@ -693,7 +700,7 @@ def _dong_goi(nguon, drive, lam_viec, lich, du_trong, du_trong_drive, luc, muc_n
         kq["loi"].append(f"dừng: {e}")
         return
     kho = Kho(dm, drive, kq, nhat_ky, lam, da_doc)
-    _thu_hoi_mo_coi(lam_viec, dm, ds, {x for m in kho.muc.values() for x in m}, kq)
+    _thu_hoi_mo_coi(lam_viec, dm, {x for m in kho.muc.values() for x in m}, kq)
     mat = {x[0] for x in dm.cac_goi()} - kho.tot
     kq["goi_mat"] = sorted(mat)
     if mat:
