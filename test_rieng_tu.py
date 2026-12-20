@@ -30,6 +30,20 @@ def _repo(tmp_path, ten, noi_dung):
     ("a.txt", "gh" "p_" + "A" * 30 + "\n"),
     ("du-lieu/x.jsonl", "{}\n"),
     ("lam/cho-1", "x\n"),
+    # việc 2–5: tệp nhớ thật và dữ liệu làm việc
+    ("ho-so/du-an--viec.md", "x\n"),
+    ("memory/ho-so/luu-tru/a--b.md", "x\n"),
+    ("memory/bai-hoc/loi.md", "x\n"),
+    ("so-dong/a.json", "{}\n"),
+    ("khoa/a.khoa", "\n"),
+    ("MEMORY.md", "x\n"),
+    ("bot/MEMORY-cu.md", "x\n"),
+    ("phan-xa.json", "{}\n"),
+    ("nguon-da-xac-minh.json", "{}\n"),
+    ("anh-xa-kho.json", "{}\n"),
+    ("chep-nho.json", "{}\n"),
+    ("a.md", "phiên 1b2c3d4e" "-5f60-4a7b-8c9d-0e1f2a3b4c5d\n"),  # UUID dạng mã phiên thật
+    ("docs/mau-ho-so.md", "liên hệ aido@" "gmail.com\n"),  # mẫu tự đặt vẫn bị quét nội dung
 ])
 @pytest.mark.parametrize("sai", [False, pytest.param(True, marks=sai_co_y, id="sai-co-y")])
 def test_bat_duoc(tmp_path, ten, noi_dung, sai):
@@ -39,3 +53,13 @@ def test_bat_duoc(tmp_path, ten, noi_dung, sai):
 
 def test_mau_gia_khong_bao(tmp_path):
     assert _repo(tmp_path, "a.py", "p = 'C:/Users/u/AppData/x'\n") == []
+
+
+@pytest.mark.parametrize("ten,noi_dung", [
+    ("a.py", "U = '" + "0" * 8 + "-0000-4000-8000-000000000001'\n"),  # UUID giả của phép thử: tiền tố cố định
+    ("docs/mau-ho-so.md", "# Hồ sơ mẫu tự đặt\n"),
+    ("docs/mau-bai-hoc.json", "{}\n"),
+])
+@pytest.mark.parametrize("sai", [False, pytest.param(True, marks=sai_co_y, id="sai-co-y")])
+def test_mau_tu_dat_khong_bao(tmp_path, ten, noi_dung, sai):
+    assert (_repo(tmp_path, ten, noi_dung) == []) != sai
