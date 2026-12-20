@@ -192,7 +192,11 @@ Hồ sơ ở `<bot>/memory/ho-so/<du-an>--<viec>.md`, ghi CHỈ qua `cong-cu/ho_
 - Đã chốt và Đã bác chỉ thêm, không chuyển. Đổi ý: `them-chot --thay-cho C-<n>` (`xem` chỉ hiện dòng còn hiệu
   lực); mở lại: `them-bac --mo-lai B-<n>`. Chỉ Đang chờ đã xong (`xong-cho`) chuyển nguyên văn sang `luu-tru/`.
 - Bản kê băm từng dòng ở `<lam_viec>/so-dong/`: `kiem` bắt dòng mất, sửa tại chỗ, chuyển sai, dòng thêm tay.
-  Bản kê thiếu hay hỏng là lỗi; dựng lại bằng `khoi-tao-lai --xac-nhan` chỉ sau khi khôi phục từ bản sao Drive.
+  Bản kê thiếu hay hỏng là lỗi; chỉ khi đó mới dựng lại được, bằng `khoi-tao-lai --xac-nhan --tu-goi <nho-*.tar.zst>`:
+  mọi dòng trong bản kê của gói sao lưu phải còn nguyên, dòng mới hơn bản sao được nhận và `kiem` báo mãi.
+- Lúc ghi, phiên nguồn phải thấy được (chỉ mục hay tệp phiên gốc); ân hạn 2 ngày chỉ áp khi `kiem`. Cờ thử
+  `--chi-muc`, `--nguon-phien`, `--hom-nay` ở lệnh ghi cần `BO_NHO_THU=1`. Đoạn văn PR/commit mang dấu tác tử
+  (`Co-Authored-By`, «Generated with», `[DUET`…) không tính làm nguồn.
 - Khóa ở `<lam_viec>/khoa/`; lượt ghi ghi ý định vào bản kê trước, tắt máy giữa chừng thì lệnh ghi kế hoàn tất.
 - `cong-cu/chep_nho.py` đóng `MEMORY.md`, `memory/`, `so-dong/`, `phan-xa.json`, `nguon-da-xac-minh.json` thành
   `<drive>/nho/<bot>/nho-<giờ>-<băm12>.tar.zst`, chỉ tạo mới khi nội dung đổi. Chạy cùng lịch với `dong-bo.py`.

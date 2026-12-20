@@ -92,7 +92,8 @@ class Moi:
 
 
 @pytest.fixture
-def m(tmp_path, capsys):
+def m(tmp_path, capsys, monkeypatch):
+    monkeypatch.setenv("BO_NHO_THU", "1")  # cho dùng --chi-muc, --nguon-phien, --hom-nay ở lệnh ghi
     return Moi(tmp_path, capsys)
 
 
@@ -162,20 +163,34 @@ def test_trich_lech_dau(m, sai):
     assert (_chot(m, lech) == 1 and "lệch dấu" in m.ra) != sai
 
 
-def test_suy_ra_trong_da_chot(m, sai):
-    m.tao()
-    assert _chot(m) == 0
-    m.viet([d.replace("[NGƯỜI DÙNG]", "[SUY RA]") for d in m.dong()])
-    assert m.chay("khoi-tao-lai", TEN, "--xac-nhan") == 0  # bản kê tin nội dung: còn lại là phép kiểm định dạng
-    assert (m.chay("kiem", TEN) == 1 and "[SUY RA]" in m.ra) != sai
+def _loi_dang(m, doi):
+    """Lỗi định dạng của nội dung hồ sơ sau khi đổi (kiểm ở mức kiem_dang, không đụng bản kê)."""
+    ho = ho_so.HoSo(m.bot, TEN, m.lv).doc()
+    ho.du_chinh = ("\n".join(doi(d) for d in m.dong()) + "\n").encode()
+    return ho_so.kiem_dang(ho, date(2026, 6, 15))[0]
+
+
+@pytest.mark.parametrize("muc", ["chot", "bac"])
+def test_suy_ra_trong_da_chot(m, muc, sai):
+    _co_du(m)
+    tt = {"chot": ("- C-1 [NGƯỜI DÙNG]", "- C-1 [SUY RA]"), "bac": ("- B-1 ", "- B-1 [SUY RA] ")}[muc]
+    loi = _loi_dang(m, lambda d: d.replace(*tt) if d.startswith(tt[0]) else d)
+    assert any("không được ở mục" in x for x in loi) != sai
 
 
 def test_chot_khong_nhan(m, sai):
+    _co_du(m)
+    loi = _loi_dang(m, lambda d: d.replace(" [NGƯỜI DÙNG]", ""))
+    assert any("sai dạng" in x for x in loi) != sai
+
+
+def test_trich_co_suy_ra_khong_lam_ket_ho_so(m, sai):
     m.tao()
-    assert _chot(m) == 0
-    m.viet([d.replace(" [NGƯỜI DÙNG]", "") for d in m.dong()])
-    assert m.chay("khoi-tao-lai", TEN, "--xac-nhan") == 0
-    assert (m.chay("kiem", TEN) == 1 and "sai dạng" in m.ra) != sai
+    m.phien_tep(K1, _tin_cl(CAU_1, "a1") + _tin_cl("ghi chú [SUY RA] nằm trong lời người dùng", "a4"))
+    truoc = m.chinh.read_bytes()
+    ma = _chot(m, "ghi chú [SUY RA] nằm trong lời người dùng")
+    assert (ma == 2 and m.chinh.read_bytes() == truoc) != sai
+    assert m.chay("them-cho", TEN, "--noi-dung", "x", "--ngay", "2026-06-15") == 0
 
 
 def _hoi(m, chon="Phương án A"):
@@ -213,23 +228,70 @@ def test_hoi_tieu_de_cau_hoi(m):
     assert _chot(m, "Phương án A", "2026-06-14", f"hoi:{K2}:{U}0000000000aa", "--cau", "Cách lưu") == 0, m.ra
 
 
-# ---- phiên chưa vào chỉ mục: ân hạn 2 ngày tính theo <ngày> trên dòng, không có nhãn tạm
+# ---- phiên chưa vào chỉ mục: ân hạn 2 ngày tính theo <ngày> trên dòng (chỉ khi kiểm), không có nhãn tạm
+CAU_MOI = "một câu tự đặt đủ dài để kiểm"
+
+
+def _chot_phien_moi(m):
+    m.phien_tep(K_MOI, _tin_cl(CAU_MOI, "m1"))  # lúc ghi phiên đang chạy, có trên máy
+    assert _chot(m, CAU_MOI, "2026-06-14", f"phien:{K_MOI}") == 0, m.ra
+    (m.phien / K_MOI).unlink()  # rồi không còn thấy ở đâu (chưa vào chỉ mục)
+
+
 def test_chua_chi_muc_1_ngay(m):
     m.tao()
-    assert _chot(m, "một câu tự đặt đủ dài để kiểm", "2026-06-14", f"phien:{K_MOI}") == 0, m.ra
+    _chot_phien_moi(m)
     assert m.chay("kiem", TEN) == 0 and "cảnh báo" in m.ra
 
 
 def test_chua_chi_muc_3_ngay(m, sai):
     m.tao()
-    assert _chot(m, "một câu tự đặt đủ dài để kiểm", "2026-06-14", f"phien:{K_MOI}") == 0
+    _chot_phien_moi(m)
     assert (m.chay("kiem", TEN, hom_nay="2026-06-17") == 1) != sai
 
 
 def test_chua_chi_muc_ngay_tuong_lai(m, sai):
     m.tao()
-    assert _chot(m, "một câu tự đặt đủ dài để kiểm", "2026-06-14", f"phien:{K_MOI}") == 0
+    _chot_phien_moi(m)
     assert (m.chay("kiem", TEN, hom_nay="2026-06-10") == 1) != sai
+
+
+@pytest.mark.parametrize("lenh", ["chot", "bac", "loi"])
+def test_ghi_phai_thay_phien(m, lenh, sai):
+    m.tao()
+    if lenh == "chot":
+        ma = _chot(m, CAU_MOI, "2026-06-14", f"phien:{K_MOI}")
+    elif lenh == "bac":
+        ma = m.chay("them-bac", TEN, "--phuong-an", "x", "--boi", "người dùng", "--ngay", "2026-06-14",
+                    "--ly-do", "y", "--nguon", f"phien:{K_MOI}")
+    else:
+        ma = m.chay("them-loi", TEN, "--noi-dung", "x", "--nguon", f"phien:{K_MOI}")
+    assert (ma == 1) != sai
+
+
+def test_ghi_hoi_phai_doc_tep_phien(m, sai):
+    m.tao()
+    nc.luu_xac_minh(m.lv, f"hoi:{K_MOI}:{U}0000000000aa", "Chọn cách lưu nào?\nPhương án A")  # bộ đệm sửa tay
+    ma = _chot(m, "Phương án A", "2026-06-14", f"hoi:{K_MOI}:{U}0000000000aa", "--cau", "Chọn cách lưu nào?")
+    assert (ma == 1) != sai
+
+
+def test_co_thu_can_bien_moi_truong(m, monkeypatch, sai):
+    m.tao()
+    monkeypatch.delenv("BO_NHO_THU")
+    assert (_chot(m) == 2) != sai
+
+
+@pytest.mark.parametrize("khoa", ["claude/..\\..\\x.jsonl", "claude/../x.jsonl", "claude/a/subagents/x.jsonl",
+                                  "claude//x.jsonl"])
+def test_khoa_phien_khong_an_toan(m, khoa, sai):
+    m.tao()
+    assert (_chot(m, CAU_1, "2026-06-14", f"phien:{khoa}") == 2) != sai
+
+
+def test_trich_cat_giua_tu(m, sai):
+    m.tao()
+    assert (_chot(m, "úng ta bỏ phương án dùng máy") == 1) != sai
 
 
 def test_ghi_ngay_tuong_lai_la_loi_doi_so(m, sai):
@@ -283,6 +345,12 @@ def test_nguon_pr_bam_khac_ngoai_tuyen(m, sai):
     assert (m.chay("kiem", TEN) == 1) != sai
 
 
+def test_nguon_pr_dau_tac_tu(m, sai):
+    m.tao()
+    _gh_pr(m, f"{CAU_1}.\n\nCo-Authored-By: một tác tử <x@y>")  # tác tử viết: không tính là lời người dùng
+    assert (_chot(m, CAU_1, "2026-06-14", "chu/kho#7") == 1) != sai
+
+
 def test_nguon_commit(m):
     m.tao()
     m.gh = {"repos/chu/kho/commits/abc1234": {"commit": {"message": f"Sửa: {CAU_2}"}}}
@@ -332,14 +400,22 @@ def test_xong_cho_chuyen_luu_tru(m):
     assert any(d.startswith("- D-2 ") for d in m.dong())  # không tái dùng D-1
 
 
-def test_chuyen_tay_dang_cho_hop_le(m):
+def test_chuyen_tay_dang_cho_thieu_xong(m, sai):
     _co_du(m)
     assert m.chay("xong-cho", TEN, "D-1", "--ngay", "2026-06-15") == 0
     assert m.chay("them-cho", TEN, "--noi-dung", "việc kế", "--ngay", "2026-06-15") == 0
     d2 = [d for d in m.dong() if d.startswith("- D-2 ")][0]
-    m.viet(m.dong(m.luu) + [d2], m.luu)
+    m.viet(m.dong(m.luu) + [d2], m.luu)  # chuyển tay việc CHƯA xong
     m.viet([d for d in m.dong() if d != d2])
-    assert m.chay("kiem", TEN) == 0, m.ra
+    assert (m.chay("kiem", TEN) == 1 and "chưa có dòng «xong D-2»" in m.ra) != sai
+
+
+def test_kiem_tat_ca_bat_xoa_ca_ho_so(m, sai):
+    _co_du(m)
+    assert m.chay("xong-cho", TEN, "D-1", "--ngay", "2026-06-15") == 0
+    m.chinh.unlink()
+    m.luu.unlink()
+    assert (m.chay("kiem") == 1 and TEN in m.ra) != sai
 
 
 def test_dong_la_sua_tay(m, sai):
@@ -363,6 +439,40 @@ def test_ban_ke_thieu_hong(m, hong, sai):
 def test_khoi_tao_lai_can_xac_nhan(m, sai):
     _co_du(m)
     assert (m.chay("khoi-tao-lai", TEN) == 2) != sai
+
+
+def _sao_luu(m):
+    chep_nho.chep(m.bot, m.tmp / "drive", m.lv, du_trong_drive=0, bay_gio=datetime(2026, 6, 15, 1, 0, 0))
+    return str(_goi_nho(m.tmp / "drive")[0])
+
+
+def test_khoi_tao_lai_ban_ke_con_tot(m, sai):
+    _co_du(m)
+    goi = _sao_luu(m)
+    them = "- C-9 [NGƯỜI DÙNG] «một quyết định thêm tay không qua công cụ» — 2026-06-14 — phien:" + K1
+    m.viet(m.dong() + [them])  # thêm tay rồi định «dựng lại» để bản kê nhận dòng đó
+    assert (m.chay("khoi-tao-lai", TEN, "--xac-nhan", "--tu-goi", goi) == 1) != sai
+    assert m.chay("kiem", TEN) == 1
+
+
+def test_khoi_tao_lai_doi_chieu_ban_sao(m, sai):
+    _co_du(m)
+    goi = _sao_luu(m)
+    m.viet([d for d in m.dong() if not d.startswith("- B-1 ")])
+    nc.duong_so(m.lv, f"ho-so--bot-thu--{TEN}").unlink()
+    assert (m.chay("khoi-tao-lai", TEN, "--xac-nhan", "--tu-goi", goi) == 1 and "B-1" in m.ra) != sai
+
+
+def test_khoi_tao_lai_tu_ban_sao(m):
+    _co_du(m)
+    goi = _sao_luu(m)
+    assert m.chay("xong-cho", TEN, "D-1", "--ngay", "2026-06-15") == 0
+    assert m.chay("them-cho", TEN, "--noi-dung", "việc sau bản sao", "--ngay", "2026-06-15") == 0
+    nc.duong_so(m.lv, f"ho-so--bot-thu--{TEN}").write_text("{", "utf-8")  # bản kê hỏng
+    assert m.chay("khoi-tao-lai", TEN, "--xac-nhan", "--tu-goi", goi) == 0, m.ra
+    assert m.chay("kiem", TEN) == 0 and "dựng lại" in m.ra, m.ra
+    m.viet([d for d in m.dong() if not d.startswith("- C-1 ")])
+    assert m.chay("kiem", TEN) == 1  # bản kê dựng lại vẫn giữ các dòng cũ
 
 
 def test_ghi_khi_ho_so_bi_sua_tay_bi_tu_choi(m, sai):
@@ -456,6 +566,45 @@ def test_ghi_do_roi_bi_sua_chen(m, monkeypatch, sai):
     assert (m.chay("kiem", TEN) == 1) != sai
 
 
+def test_dang_ghi_rong(m, sai):
+    _co_du(m)
+    p = nc.duong_so(m.lv, f"ho-so--bot-thu--{TEN}")
+    o = json.loads(p.read_text("utf-8"))
+    o["dang_ghi"] = {"tep": [], "dong_truoc": []}
+    p.write_text(json.dumps(o), "utf-8")
+    m.viet([d for d in m.dong() if not d.startswith("- C-1 ")])
+    assert (m.chay("kiem", TEN) == 1) != sai
+
+
+def test_ghi_do_van_kiem_tep_khac(m, monkeypatch, sai):
+    _co_du(m)
+    assert m.chay("xong-cho", TEN, "D-1", "--ngay", "2026-06-15") == 0
+    goc = nc.ghi_an_toan
+    dem = []
+
+    def ngat(p, *a):
+        dem.append(p)
+        if len(dem) == 2:
+            raise KeyboardInterrupt
+        return goc(p, *a)
+
+    monkeypatch.setattr(nc, "ghi_an_toan", ngat)
+    with pytest.raises(KeyboardInterrupt):
+        m.chay("them-cho", TEN, "--noi-dung", "việc bị ngắt", "--ngay", "2026-06-15")
+    monkeypatch.setattr(nc, "ghi_an_toan", goc)
+    m.viet(m.dong(m.luu)[:1], m.luu)  # xóa tay cả việc đã xong khỏi tệp ngoài lượt ghi
+    assert (m.chay("kiem", TEN) == 1) != sai
+
+
+def test_don_tam_sot(tmp_path, sai):
+    p = tmp_path / "a.md"
+    p.write_bytes(b"goc\n")
+    sot = tmp_path / f".a.md.{'0' * 32}.ghi-tam"
+    sot.write_bytes(b"do dang")  # tắt máy giữa lúc ghi lượt trước
+    nc.ghi_an_toan(p, b"moi\n", nc.doc_tep(p)[1])
+    assert (not sot.exists()) != sai
+
+
 # ================================================================ thay thế, mở lại, xem
 def test_xem_an_dong_bi_thay(m, sai):
     _co_du(m)
@@ -546,6 +695,15 @@ def test_chep_nho_doi_thi_goi_moi(nho):
     assert {"MANIFEST.json", "MEMORY.md", "memory/ho-so/a--b.md", "lam-viec/so-dong/x.json",
             f"lam-viec/{nc.TEN_NGUON_XAC_MINH}"} <= ten
     assert not list((lv / "lam-nho").glob("*.tar.zst"))  # bản cục bộ đã dọn
+
+
+def test_chep_nho_bo_ban_ke_bot_khac(nho, sai):
+    bot, _, lv = nho
+    (lv / "so-dong" / "ho-so--bot-khac--a--b.json").write_text("{}", encoding="utf-8")
+    (lv / "so-dong" / "ho-so--bot-thu--a--b.json").write_text("{}", encoding="utf-8")
+    tep, _ = chep_nho.gom(bot, lv)
+    assert ("lam-viec/so-dong/ho-so--bot-thu--a--b.json" in tep
+            and "lam-viec/so-dong/ho-so--bot-khac--a--b.json" not in tep) != sai
 
 
 def test_chep_nho_bam_tat_dinh(nho):

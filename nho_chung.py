@@ -93,6 +93,17 @@ def _con_nguyen(dich, bam_luc_doc):
         raise LoiNho(f"{dich.name}: tệp đổi từ lúc đọc (ghi chen hay sửa tay): dừng, chưa ghi")
 
 
+_TAM_SOT = re.compile(r"\.(?P<ten>.+)\.[0-9a-f]{32}\.ghi-tam")
+
+
+def _don_tam_sot(dich):
+    """Tệp tạm `.<tên>.<uuid>.ghi-tam` của chính tệp đích mà lượt trước để sót (tắt máy). Người gọi giữ khóa."""
+    for t in os.listdir(duong_dai(dich.parent)):
+        k = _TAM_SOT.fullmatch(t)
+        if k and k["ten"] == dich.name:
+            os.remove(duong_dai(dich.parent / t))
+
+
 def ghi_an_toan(dich, noi_dung, bam_luc_doc):
     """Ghi `noi_dung` (bytes) vào `dich`. `bam_luc_doc` là băm lúc đọc (None: tệp phải CHƯA có). Băm lại ngay
     trước khi ghi, lệch thì LoiNho và không ghi gì. Tệp tạm cùng thư mục đích, os.replace, đọc lại so băm."""
@@ -100,6 +111,7 @@ def ghi_an_toan(dich, noi_dung, bam_luc_doc):
     an_toan.kiem_lien_ket(dich)
     _con_nguyen(dich, bam_luc_doc)
     dich.parent.mkdir(parents=True, exist_ok=True)
+    _don_tam_sot(dich)
     tam = dich.parent / f".{dich.name}.{uuid.uuid4().hex}.ghi-tam"
     try:
         with open(duong_dai(tam), "xb") as f:  # tệp tạm mới, cùng thư mục (cùng ổ) với đích
@@ -108,7 +120,7 @@ def ghi_an_toan(dich, noi_dung, bam_luc_doc):
             os.fsync(f.fileno())
         _con_nguyen(dich, bam_luc_doc)  # lần nữa, sát trước khi thay
         os.replace(duong_dai(tam), duong_dai(dich))
-    except PermissionError as e:  # Windows: tệp đích đang bị chương trình khác giữ
+    except OSError as e:  # Windows: tệp đích đang bị chương trình khác giữ (PermissionError), hết chỗ…
         raise LoiNho(f"{dich.name}: không thay được tệp ({e}); chưa ghi") from e
     finally:
         if os.path.exists(duong_dai(tam)):
@@ -141,18 +153,29 @@ def doc_so(lam_viec, ten, co_tep):
     if du is None:
         if co_tep:
             raise LoiNho(f"thiếu bản kê dòng {ten}.json mà tệp đã có: không coi là rỗng. Khôi phục từ bản sao "
-                         "Drive rồi `khoi-tao-lai --xac-nhan`")
+                         "Drive rồi `khoi-tao-lai --xac-nhan --tu-goi <gói>`")
         return None, None
     try:
         so = json.loads(du.decode("utf-8"))
         if not (isinstance(so, dict) and so.get("phien_ban") == PHIEN_BAN_SO and isinstance(so.get("dong"), list)
                 and all(isinstance(e, dict) and isinstance(e.get("bam"), str) and isinstance(e.get("tep"), str)
-                        and isinstance(e.get("muc"), str) for e in so["dong"])):
+                        and isinstance(e.get("muc"), str) for e in so["dong"])
+                and _dang_ghi_hop_le(so.get("dang_ghi"))):
             raise ValueError("cấu trúc sai")
     except (ValueError, UnicodeDecodeError) as e:
         raise LoiNho(f"bản kê dòng {ten}.json hỏng ({e}): không coi là rỗng. Khôi phục từ bản sao Drive rồi "
-                     "`khoi-tao-lai --xac-nhan`") from e
+                     "`khoi-tao-lai --xac-nhan --tu-goi <gói>`") from e
     return so, h
+
+
+def _dang_ghi_hop_le(dg):
+    if dg is None:
+        return True
+    return (isinstance(dg, dict) and isinstance(dg.get("tep"), list) and dg["tep"]
+            and isinstance(dg.get("dong_truoc"), list)
+            and all(isinstance(t, dict) and isinstance(t.get("duong"), str) and isinstance(t.get("nhan"), str)
+                    and isinstance(t.get("sau"), str) and isinstance(t.get("noi_dung"), str)
+                    and (t.get("truoc") is None or isinstance(t["truoc"], str)) for t in dg["tep"]))
 
 
 def kiem_so(so, tep_hien, cho_phep_chuyen):
@@ -192,16 +215,17 @@ def kiem_so(so, tep_hien, cho_phep_chuyen):
 
 
 def ghi_co_ban_ke(lam_viec, ten, so_cu, bam_so_cu, so_moi, cac_tep):
-    """Ghi các tệp và bản kê như một lượt. `cac_tep`: [(đường, nội dung mới bytes, băm lúc đọc)]. Bước 1 ghi bản
+    """Ghi các tệp và bản kê như một lượt. `cac_tep`: [(đường, nội dung mới bytes, băm lúc đọc, nhãn tệp trong bản kê)]. Bước 1 ghi bản
     kê mới kèm ý định (`dang_ghi`: băm trước, băm sau, nội dung mới từng tệp); bước 2 ghi từng tệp; bước 3 bỏ ý
     định. Tắt máy giữa chừng thì `hoan_tat_ghi_do` của lượt sau ghi nốt."""
     p = duong_so(lam_viec, ten)
     y_dinh = dict(so_moi, dang_ghi={
-        "tep": [{"duong": str(d), "truoc": h, "sau": bam(nd), "noi_dung": nd.decode("utf-8")} for d, nd, h in cac_tep],
+        "tep": [{"duong": str(d), "nhan": nhan, "truoc": h, "sau": bam(nd), "noi_dung": nd.decode("utf-8")}
+                for d, nd, h, nhan in cac_tep],
         "dong_truoc": (so_cu or {}).get("dong", [])})
     du = _json_bytes(y_dinh)
     ghi_an_toan(p, du, bam_so_cu)
-    for d, nd, h in cac_tep:
+    for d, nd, h, _ in cac_tep:
         ghi_an_toan(d, nd, h)
     xong = _json_bytes({k: v for k, v in so_moi.items() if k != "dang_ghi"})
     ghi_an_toan(p, xong, bam(du))
@@ -227,13 +251,23 @@ def hoan_tat_ghi_do(lam_viec, ten, so, bam_so):
     return moi, bam(du), True
 
 
-def trang_thai_ghi_do(so):
-    """None nếu không có ý định dở; True nếu mọi tệp đang ở băm trước hay băm sau (trạng thái do công cụ tạo);
-    False nếu có tệp ở trạng thái khác."""
+def ban_ke_hieu_luc(so):
+    """Bản kê để so khi có lượt ghi dở: tệp đã ở băm sau so với bản kê mới, tệp còn ở băm trước so với bản kê cũ
+    (`dong_truoc`), tệp không nằm trong lượt ghi so với bản kê mới (không đổi). Trả (bản kê, có ghi dở hay không).
+    Tệp ở trạng thái khác cả hai (sửa chen): LoiNho."""
     dg = so.get("dang_ghi")
     if not dg:
-        return None
-    return all(doc_tep(t["duong"])[1] in (t["truoc"], t["sau"]) for t in dg["tep"])
+        return so, False
+    cu = set()
+    for t in dg["tep"]:
+        h = doc_tep(t["duong"])[1]
+        if h == t["sau"]:
+            continue
+        if h != t["truoc"]:
+            raise LoiNho(f"lượt ghi trước bị ngắt và {Path(t['duong']).name} đã bị sửa chen: xử lý tay")
+        cu.add(t["nhan"])
+    dong = [e for e in so["dong"] if e["tep"] not in cu] + [e for e in dg["dong_truoc"] if e["tep"] in cu]
+    return dict(so, dong=dong), True
 
 
 def _json_bytes(o):
@@ -251,7 +285,7 @@ def du_dai(trich):
     return len(tach_tu(t).split()) >= TU_TOI_THIEU and len(t) >= KY_TU_TOI_THIEU
 
 
-_KHOA = r"(?:claude|codex|codex-luu-tru)/[^\s:]+?\.jsonl(?:\.zst)?"
+_KHOA = r"(?:claude|codex|codex-luu-tru)(?:/[A-Za-z0-9._-]+)+?\.jsonl(?:\.zst)?"
 _KHO = r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+"
 MAU_NGUON = [
     ("phien", re.compile(rf"phien:(?P<khoa>{_KHOA})")),
@@ -267,7 +301,7 @@ def phan_tich_nguon(s):
         k = m.fullmatch(s or "")
         if k:
             d = k.groupdict()
-            if "khoa" in d and (".." in d["khoa"].split("/") or "//" in d["khoa"]):
+            if "khoa" in d and ({".", "..", "subagents"} & set(d["khoa"].split("/"))):
                 break
             return loai, d
     raise LoiDoiSo(f"nguồn không đúng dạng phien:<khóa>, hoi:<khóa>:<uuid>, <owner>/<repo>#<số>, "
@@ -290,13 +324,18 @@ def doc_ngay(s, hom_nay=None):
 
 def tep_phien(khoa, nguon_phien=None):
     """Đường tệp phiên gốc của khóa: dưới `nguon_phien/<khóa>` (phép thử), không thì theo nguồn của CauHinh."""
+    phan_tich_nguon(f"phien:{khoa}")  # chỉ ký tự an toàn, không «..», không subagents
     if nguon_phien:
-        return Path(nguon_phien) / khoa
-    nhan, _, rel = khoa.partition("/")
-    for n, goc, _ in CauHinh().nguon:
-        if n == nhan:
-            return Path(goc) / rel
-    return None
+        goc, rel = Path(nguon_phien), khoa
+    else:
+        nhan, _, rel = khoa.partition("/")
+        goc = next((Path(g) for n, g, _ in CauHinh().nguon if n == nhan), None)
+        if goc is None:
+            return None
+    p = goc / rel
+    if not str(p.resolve()).startswith(str(goc.resolve()) + os.sep):
+        raise LoiDoiSo(f"khóa phiên ra ngoài thư mục nguồn: {khoa}")
+    return p
 
 
 def _mo_chi_muc(db):
@@ -309,12 +348,17 @@ def _co_cum(trong, can):
     return f" {can} " in f" {trong} "
 
 
+def co_trich(g, t):
+    """Trích đoạn `t` có trong `g` (đã chuẩn hóa), khớp nguyên văn và không cắt giữa từ."""
+    return re.search(r"(?<!\w)" + re.escape(t) + r"(?!\w)", g) is not None
+
+
 def _xet_tin(cac_chu, t, ra):
     """Cập nhật ra['khop'] / ra['lech_dau'] với các lời người dùng `cac_chu`."""
     kd = tach_tu(t)
     for goc in cac_chu:
         g = chuan(goc)
-        if t in g:
+        if co_trich(g, t):
             ra["khop"] = True
             return
         if kd and _co_cum(tach_tu(g), kd):
@@ -334,12 +378,12 @@ def _loi_tu_phien(khoa, nguon_phien):
         raise LoiNho(f"không đọc được tệp phiên {khoa}: {e}") from e
 
 
-def kiem_trich_phien(khoa, trich, ngay, chi_muc_db=None, nguon_phien=None, hom_nay=None):
+def kiem_trich_phien(khoa, trich, ngay, chi_muc_db=None, nguon_phien=None, hom_nay=None, an_han=True):
     """Kiểm trích đoạn nằm trong lời người dùng của ĐÚNG phiên `khoa`. Trả (lỗi | None, cảnh báo | None).
 
     Tra chỉ mục (mode=ro) theo đúng khóa; chưa khớp thì đọc tệp phiên gốc (phiên đang chạy, chỉ mục chưa bắt kịp).
     Bỏ dấu chỉ để tìm ứng viên: khớp khi bỏ dấu mà lệch dấu thì báo, không nhận. Phiên không có ở chỉ mục lẫn trên
-    máy: cảnh báo trong 2 ngày kể từ <ngày>, quá hạn thì lỗi."""
+    máy: cảnh báo trong 2 ngày kể từ <ngày>, quá hạn thì lỗi. Lúc ghi (`an_han=False`) phiên phải thấy được."""
     t = chuan(trich)
     if not du_dai(t):
         return f"trích đoạn quá ngắn (cần ít nhất {TU_TOI_THIEU} từ và {KY_TU_TOI_THIEU} ký tự): «{t}»", None
@@ -368,13 +412,15 @@ def kiem_trich_phien(khoa, trich, ngay, chi_muc_db=None, nguon_phien=None, hom_n
         return f"trích đoạn lệch dấu so với lời trong phiên {khoa}: không nhận", None
     if co_phien:
         return f"trích đoạn không có trong lời người dùng của phiên {khoa}", None
+    if not an_han:
+        return f"không thấy phiên {khoa} ở chỉ mục lẫn trên máy: lúc ghi phải thấy được phiên", None
     tre = ((hom_nay or datetime.now(VN).date()) - ngay).days
     if tre <= AN_HAN_NGAY:
         return None, f"phiên {khoa} chưa có trong chỉ mục lẫn trên máy: ân hạn tới {AN_HAN_NGAY} ngày sau {ngay}"
     return f"phiên {khoa} không có trong chỉ mục sau {tre} ngày (quá ân hạn {AN_HAN_NGAY} ngày)", None
 
 
-def phien_co_that(khoa, ngay, chi_muc_db=None, nguon_phien=None, hom_nay=None):
+def phien_co_that(khoa, ngay, chi_muc_db=None, nguon_phien=None, hom_nay=None, an_han=True):
     """Nguồn `phien:` không kèm trích đoạn (Đã bác, Lỗi đã mắc): phiên phải có ở chỉ mục hay trên máy, hoặc còn
     trong ân hạn. Trả (lỗi | None, cảnh báo | None)."""
     db = _mo_chi_muc(chi_muc_db)
@@ -389,7 +435,7 @@ def phien_co_that(khoa, ngay, chi_muc_db=None, nguon_phien=None, hom_nay=None):
     p = tep_phien(khoa, nguon_phien)
     if p is not None and os.path.isfile(duong_dai(p)):
         return None, None
-    tre = ((hom_nay or datetime.now(VN).date()) - ngay).days if ngay else AN_HAN_NGAY + 1
+    tre = ((hom_nay or datetime.now(VN).date()) - ngay).days if ngay and an_han else AN_HAN_NGAY + 1
     if tre <= AN_HAN_NGAY:
         return None, f"phiên {khoa} chưa có trong chỉ mục lẫn trên máy: ân hạn tới {AN_HAN_NGAY} ngày sau {ngay}"
     return f"phiên {khoa} không có trong chỉ mục lẫn trên máy", None
@@ -445,6 +491,9 @@ def _gh_json(duong, chay, trang=False):
 
 def _chay_gh(doi_so):
     return subprocess.run(["gh", *doi_so], capture_output=True, text=True, encoding="utf-8", timeout=60)
+
+
+DAU_TAC_TU = re.compile(r"Co-Authored-By:|Generated with|\[DUET|🤖|Claude-Session:|orca orchestration", re.I)
 
 
 def van_ban_mang(loai, d, chay=_chay_gh):
@@ -503,6 +552,7 @@ def kiem_mang(loai, d, trich, chay=_chay_gh):
     t = chuan(trich)
     if not du_dai(t):
         return f"trích đoạn quá ngắn (cần ít nhất {TU_TOI_THIEU} từ và {KY_TU_TOI_THIEU} ký tự): «{t}»"
-    if any(t in chuan(x) for x in van_ban_mang(loai, d, chay)):
+    van = [x for x in van_ban_mang(loai, d, chay) if not DAU_TAC_TU.search(x)]  # đoạn tác tử viết thì không tính
+    if any(co_trich(chuan(x), t) for x in van):
         return None
     return "trích đoạn không có trong nguồn trên GitHub"

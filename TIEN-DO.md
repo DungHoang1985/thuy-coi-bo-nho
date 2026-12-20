@@ -13,7 +13,7 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 | Việc (docs/KE-HOACH.md) | Trạng thái |
 |---|---|
 | 1. Giữ + chỉ mục hội thoại | SẴN SÀNG GỘP về mã: PR nháp #1, nhánh `sua-kiem-mu-antigravity`. Neon DUYỆT `9cfa319`, Helium DUYỆT `8173ad7` (xác nhận hẹp lần 2), CI xanh. Chạy thật 21/12 đạt: đổi 0, mất 0, lạ 0, mã 0, `day_du=True`. Gộp do chủ máy hoặc Thủy Còi quyết. |
-| 2. Hồ sơ theo việc | Thiết kế bản 3 DUYỆT (Neon, Helium tại `7d67c9d`). Mã: PR nháp mới, nhánh `viec-2-ho-so` (base `thiet-ke-viec-2-5`), chờ CI và kiểm mù Neon + Helium. Chưa thử dùng 10 câu, chưa chạy thật `chep_nho.py`. |
+| 2. Hồ sơ theo việc | Thiết kế bản 3 DUYỆT (Neon, Helium tại `7d67c9d`; PR #1, #2 đã gộp vào `main`). Mã: PR nháp #3, nhánh `viec-2-ho-so` (base `main`), chờ kiểm mù Neon + Helium. Chưa thử dùng 10 câu, chưa chạy thật `chep_nho.py`. |
 | 3. Gọt tệp nhớ chính < 25 KB | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-3.md` + `docs/THIET-KE-CHUNG-2-5.md` |
 | 4. Hook UserPromptSubmit | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-4.md` + `docs/THIET-KE-CHUNG-2-5.md` |
 | 5. Sổ bài học | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-5.md` + `docs/THIET-KE-CHUNG-2-5.md` |
@@ -131,9 +131,28 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
   `docs/mau-ho-so.md` (có phép thử giữ mẫu khớp mã).
 - Chặn lỗi lặp: ca thường có chữ «sai» trong tên bị `-k "not sai"` loại khỏi lượt đột biến, đột biến báo SỐNG
   giả (gặp 2 lần trong lượt này). `dot_bien.py` giờ dừng mã 2 nếu tệp phép thử có tên như vậy; có ca thử.
-- Ca thử: `test_ho_so.py` (49 ca cố ý sai), `test_rieng_tu.py` thêm 16; bước đột biến thêm 20 (tổng 57);
-  mốc ca cố ý sai 233.
-- Còn lại của việc 2: thử dùng 10 câu trên 3 dự án nhiều bàn giao nhất (cần dựng hồ sơ thật trong
+- Ca thử: `test_ho_so.py` (70 ca cố ý sai), `test_rieng_tu.py` thêm 17; bước đột biến thêm 37 (tổng 74);
+  mốc ca cố ý sai 255.
+- Phản biện chỉ đọc (Opus, trên `0d14bee`, CHƯA DUYỆT: 2 NẶNG, 6 VỪA, 11 NHẸ). Đã sửa:
+  - NẶNG `khoi-tao-lai` rửa được dòng bị xóa: nay chỉ chạy khi bản kê thiếu hay hỏng, bắt buộc `--tu-goi`
+    (gói `chep_nho`), mọi dòng của bản kê trong gói phải còn; số dòng mới ghi vào bản kê, `kiem` báo mãi.
+  - NẶNG `kiem` không tên bỏ sót hồ sơ bị xóa cả tệp: liệt kê hợp tệp chính, lưu trữ và bản kê.
+  - VỪA khóa phiên có `\`/`..` đọc tệp ngoài thư mục nguồn: chỉ `[A-Za-z0-9._-]`, cấm `..`, `subagents`,
+    đường thật phải nằm dưới gốc nguồn. VỪA ghi dở trả sớm bỏ qua mọi phép kiểm: nay so tệp ở băm sau với
+    bản kê mới, tệp ở băm trước với `dong_truoc`, kiểm hình dạng `dang_ghi`. VỪA trích có `[SUY RA]` làm kẹt
+    hồ sơ: nội dung mới phải qua `kiem_dang` trước khi ghi. VỪA ân hạn lúc ghi và cờ thử ở lệnh ghi: lúc ghi
+    phải thấy phiên (cả `hoi:` phải đọc tệp gốc), cờ thử cần `BO_NHO_THU=1`. VỪA UUID sau dấu «-» (mã Codex)
+    lọt: bỏ «-» khỏi lookbehind, có ca thử. VỪA (thiết kế) nguồn PR/commit do tác tử viết: bỏ đoạn mang dấu
+    tác tử.
+  - NHẸ đã sửa: D chuyển tay thiếu dòng `X`; tệp tạm sót dọn dưới khóa, OSError thành mã 1; tách khỏi Drive;
+    phép thử `[SUY RA]` bám thông điệp của chính phép kiểm; bỏ `MAU_TU_DAT` (mã chết); thêm đột biến còn thiếu;
+    ngày sai trong Đã bác không làm rơi báo cáo; khóa `subagents`; `chep_nho` không gói bản kê của bot khác;
+    khớp trích theo ranh giới từ.
+  - Giữ nguyên, có lý do: trích bỏ chữ «không» ở đầu vẫn khớp nếu phần còn lại đúng nguyên văn và trọn từ
+    (không phát hiện tổng quát được; bên soát cân nhắc ngưỡng); PR/commit tác tử viết mà không có dấu vẫn lọt
+    (giới hạn của nguồn mạng, ghi để kiểm mù xét); `THAY CHO` không miễn kiểm nguồn dòng cũ (lúc ghi đã bắt
+    phải thấy phiên nên dòng cũ sẽ vào chỉ mục); `nguon-da-xac-minh.json` dùng chung vẫn vào gói mỗi bot (nhỏ).
+- Còn lại của việc 2: đặt lịch `chep_nho.py` cùng `dong-bo.py` (lịch Orca, ngoài repo); thử dùng 10 câu trên 3 dự án nhiều bàn giao nhất (cần dựng hồ sơ thật trong
   `<bot>/memory/ho-so/`: chủ máy hay Thủy Còi cho phép ghi vào thư mục nhớ bot thật trước); chạy thật
   `chep_nho.py` (tạo tệp mới trên Drive) qua hàng đợi máy; lịch chạy cùng `dong-bo.py`.
 

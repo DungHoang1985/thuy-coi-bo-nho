@@ -1703,8 +1703,9 @@ CHO_PHEP = {
                                      "subprocess.run@test_sua_kiem_mu.py'", "shutil.rmtree@shutil.rmtree(tam"]},
     # việc 2: ghi tệp nhớ qua tệp tạm cùng thư mục rồi os.replace (chỉ ổ máy, không Drive); chỉ mục mở chỉ đọc
     "nho_chung.py": {"ghi_an_toan": ["os.replace@duong_dai(tam), duong_dai(dich)", "os.remove@duong_dai(tam)"],
+                     "_don_tam_sot": ["os.remove@dich.parent / t"],  # chỉ tệp tạm .<tên đích>.<uuid>.ghi-tam
                      "_mo_chi_muc": ["sqlite3.connect@mode=ro"], "_chay_gh": ["subprocess.run@['gh'"]},
-    "cong-cu/ho_so.py": {},  # mọi ghi đi qua nho_chung.ghi_an_toan
+    "cong-cu/ho_so.py": {"_ban_ke_trong_goi": ["open:r:zst@tarfile.open(goi"]},  # chỉ đọc gói; ghi qua nho_chung
     # Drive chỉ qua an_toan.tao_moi; tar mới mở 'xb' trên ổ làm việc, xóa bản cục bộ sau khi đưa lên
     "cong-cu/chep_nho.py": {"_dong_goi": ["open:w:zst@fileobj=ra", "open:r:zst@duong_dai(duong_tar)"],
                             "chep": ["os.remove@duong_dai(tar_tam)"]},

@@ -42,7 +42,7 @@ def _la_lien_ket(p):
                                             & stat.FILE_ATTRIBUTE_REPARSE_POINT)
 
 
-def _gom_cay(goc, tien_to, ra, canh):
+def _gom_cay(goc, tien_to, ra, canh, bo=lambda ten: False):
     """Thêm mọi tệp thường dưới `goc` vào `ra` (đường trong gói -> bytes). Bỏ qua liên kết và điểm nối."""
     if not os.path.isdir(goc) or _la_lien_ket(goc):
         return
@@ -55,6 +55,8 @@ def _gom_cay(goc, tien_to, ra, canh):
             p = os.path.join(thu_muc, t)
             if _la_lien_ket(p):
                 canh.append(f"bỏ qua liên kết: {p}")
+                continue
+            if t.endswith(".ghi-tam") or bo(t):  # tệp tạm sót của nho_chung.ghi_an_toan; tệp của bot khác
                 continue
             rel = os.path.relpath(p, goc).replace("\\", "/")
             _gom_tep(p, f"{tien_to}/{rel}", ra)
@@ -72,8 +74,10 @@ def gom(bot, lam_viec):
     if (bot / "MEMORY.md").is_file() and not _la_lien_ket(bot / "MEMORY.md"):
         _gom_tep(bot / "MEMORY.md", "MEMORY.md", ra)
     _gom_cay(bot / "memory", "memory", ra, canh)
-    for t in THU_MUC_LAM_VIEC:
-        _gom_cay(lam_viec / t, f"lam-viec/{t}", ra, canh)
+    rieng = f"ho-so--{bot.name}--"
+    for t in THU_MUC_LAM_VIEC:  # bản kê hồ sơ của bot khác không vào gói của bot này
+        _gom_cay(lam_viec / t, f"lam-viec/{t}", ra, canh, lambda ten: ten.startswith("ho-so--")
+                 and not ten.startswith(rieng))
     for t in TEP_LAM_VIEC:
         if (lam_viec / t).is_file() and not _la_lien_ket(lam_viec / t):
             _gom_tep(lam_viec / t, f"lam-viec/{t}", ra)

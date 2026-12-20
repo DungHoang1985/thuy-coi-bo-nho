@@ -43,6 +43,7 @@ def _repo(tmp_path, ten, noi_dung):
     ("anh-xa-kho.json", "{}\n"),
     ("chep-nho.json", "{}\n"),
     ("a.md", "phiên 1b2c3d4e" "-5f60-4a7b-8c9d-0e1f2a3b4c5d\n"),  # UUID dạng mã phiên thật
+    ("a.md", "codex/rollout-2026-06-14T01-02-03-1b2c3d4e" "-5f60-4a7b-8c9d-0e1f2a3b4c5d.jsonl\n"),  # mã Codex
     ("docs/mau-ho-so.md", "liên hệ aido@" "gmail.com\n"),  # mẫu tự đặt vẫn bị quét nội dung
 ])
 @pytest.mark.parametrize("sai", [False, pytest.param(True, marks=sai_co_y, id="sai-co-y")])

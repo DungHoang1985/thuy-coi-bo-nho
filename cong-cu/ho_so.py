@@ -13,20 +13,24 @@ mắc · Đang chờ · Nguồn. «Đang chờ» đã xong chuyển NGUYÊN VĂN
     … them-loi <tên> --bot … --noi-dung "…" --nguon phien:<khóa>
     … xem <tên> --bot … [--luu-tru]
     … kiem [<tên>] --bot … [--kiem-mang]          (không tên: mọi hồ sơ)
-    … khoi-tao-lai <tên> --bot … --xac-nhan       (chỉ sau khi khôi phục từ bản sao Drive)
+    … khoi-tao-lai <tên> --bot … --xac-nhan --tu-goi <nho-*.tar.zst>   (chỉ khi bản kê thiếu hay hỏng)
 
 Mã thoát: 0 đạt, 1 vi phạm hay lỗi đọc, 2 sai đối số. Chung cho mọi lệnh: --lam-viec, --chi-muc <tệp>,
---nguon-phien <thư mục> (phép thử dùng chỉ mục và tệp phiên giả), --hom-nay YYYY-MM-DD (phép thử).
+--nguon-phien <thư mục> (chỉ mục và tệp phiên giả), --hom-nay YYYY-MM-DD. Ba cờ sau chỉ dùng được ở lệnh ghi khi
+đặt BO_NHO_THU=1 (phép thử); `kiem`, `xem` dùng tự do. Lúc ghi, phiên nguồn phải thấy được (không có ân hạn).
 """
 import argparse
+import collections
+import json
 import os
 import re
 import sys
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 GOC = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(GOC))
+import an_toan  # noqa: E402
 import nho_chung as nc  # noqa: E402
 from chung import VN, CauHinh  # noqa: E402
 
@@ -153,9 +157,19 @@ def kiem_dang(ho, hom_nay):
         dl = nc.cac_dong(ho.du_luu)
         if not dl or dl[0] != tieu_de_luu(ho.ten):
             loi.append("tệp lưu trữ thiếu tiêu đề")
+        d_luu, x_luu = [], set()
         for d in dl[1:]:
-            if not (MAU_DONG["cho"].fullmatch(d) or MAU_XONG.fullmatch(d)):
+            k = MAU_DONG["cho"].fullmatch(d)
+            x = MAU_XONG.fullmatch(d)
+            if k:
+                d_luu.append(k["so"])
+            elif x:
+                x_luu.add(x["d"])
+            else:
                 loi.append(f"lưu trữ: chỉ nhận dòng Đang chờ đã xong và dòng «xong»: {d[:80]}")
+        for so in d_luu:
+            if so not in x_luu:
+                loi.append(f"lưu trữ: D-{so} chưa có dòng «xong D-{so}» (chỉ Đang chờ đã xong mới được chuyển)")
     if len(nc.cac_dong(ho.du_chinh)) > TOI_DA_DONG:
         canh.append(f"hồ sơ quá {TOI_DA_DONG} dòng: nên tách việc (công cụ không tự cắt)")
     return loi, canh, theo_muc
@@ -171,11 +185,14 @@ def kiem_nguon_chot(m, ch, hom_nay):
     if loai != "hoi" and m["cau"]:
         return "«câu» chỉ dùng với nguồn hoi:", None
     if loai == "phien":
-        return nc.kiem_trich_phien(d["khoa"], m["trich"], ngay, ch.chi_muc, ch.nguon_phien, hom_nay)
+        return nc.kiem_trich_phien(d["khoa"], m["trich"], ngay, ch.chi_muc, ch.nguon_phien, hom_nay,
+                                   an_han=not ch.dang_ghi)
     if loai == "hoi":
         if not m["cau"]:
             return "nguồn hoi: cần kèm «câu» (câu hỏi hay tiêu đề câu hỏi)", None
         kq = nc.kiem_hoi(d["khoa"], d["uuid"], m["cau"], m["trich"], ch.nguon_phien)
+        if kq == "vang" and ch.dang_ghi:
+            return f"lúc ghi phải đọc được tệp phiên {d['khoa']}", None
         if kq == "vang":  # tệp phiên gốc đã bị dọn: dựa vào lần xác minh lúc ghi
             if nc.da_xac_minh(ch.lam_viec, m["nguon"], _trich_hoi(m["cau"], m["trich"])):
                 return None, None
@@ -204,8 +221,11 @@ def kiem_nguon_khac(muc, m, ch, hom_nay):
     except nc.LoiDoiSo as e:
         return str(e), None
     if loai in ("phien", "hoi"):
-        ngay = nc.doc_ngay(m["ngay"], hom_nay) if m.re.groupindex.get("ngay") else None
-        return nc.phien_co_that(d["khoa"], ngay, ch.chi_muc, ch.nguon_phien, hom_nay)
+        try:
+            ngay = nc.doc_ngay(m["ngay"], hom_nay) if m.re.groupindex.get("ngay") else None
+        except nc.LoiDoiSo as e:
+            return str(e), None
+        return nc.phien_co_that(d["khoa"], ngay, ch.chi_muc, ch.nguon_phien, hom_nay, an_han=not ch.dang_ghi)
     return None, None
 
 
@@ -214,13 +234,15 @@ def kiem_day_du(ho, ch, hom_nay, nguon=True):
     loi, canh = [], []
     if ho.so is None:
         return ["chưa có hồ sơ"], []
-    td = nc.trang_thai_ghi_do(ho.so)
-    if td is False:
-        return ["lượt ghi trước bị ngắt và tệp bị sửa chen: xử lý tay"], []
-    if td:
+    try:
+        so, do = nc.ban_ke_hieu_luc(ho.so)
+    except nc.LoiNho as e:
+        return [str(e)], []
+    if do:
         canh.append("lượt ghi trước bị ngắt (tệp ở trạng thái do công cụ tạo): lệnh ghi kế tiếp sẽ hoàn tất")
-        return loi, canh
-    loi += nc.kiem_so(ho.so, ho.dong(), CHO_PHEP_CHUYEN)
+    for k in ho.so.get("khoi_tao_lai", []):
+        canh.append(f"bản kê dựng lại lúc {k.get('luc')} từ {k.get('goi')}: {k.get('dong_moi')} dòng mới tin theo nội dung")
+    loi += nc.kiem_so(so, ho.dong(), CHO_PHEP_CHUYEN)
     l2, c2, theo_muc = kiem_dang(ho, hom_nay)
     loi += l2
     canh += c2
@@ -266,12 +288,16 @@ def _ghi(ho, cac_dong_chinh, cac_dong_luu, so_moi_dong):
     """Ghi tệp chính (và lưu trữ nếu đổi) cùng bản kê mới qua nhật ký ý định."""
     tep = []
     moi = ("\n".join(cac_dong_chinh) + "\n").encode("utf-8")
+    luu = ("\n".join(cac_dong_luu) + "\n").encode("utf-8") if cac_dong_luu is not None else ho.du_luu
+    thu = object.__new__(HoSo)
+    thu.__dict__ = dict(ho.__dict__, du_chinh=moi, du_luu=luu)
+    loi, _, _ = kiem_dang(thu, date.max)  # dòng mới phải đọc lại được, không thì hồ sơ kẹt mãi
+    if loi:
+        raise nc.LoiDoiSo("nội dung mới không qua kiểm định dạng, chưa ghi: " + "; ".join(loi))
     if moi != ho.du_chinh:
-        tep.append((ho.chinh, moi, ho.bam_chinh))
-    if cac_dong_luu is not None:
-        luu = ("\n".join(cac_dong_luu) + "\n").encode("utf-8")
-        if luu != ho.du_luu:
-            tep.insert(0, (ho.luu, luu, ho.bam_luu))  # lưu trữ trước: ngắt giữa chừng thì dòng có ở cả hai, không mất
+        tep.append((ho.chinh, moi, ho.bam_chinh, "chinh"))
+    if luu != ho.du_luu:
+        tep.insert(0, (ho.luu, luu, ho.bam_luu, "luu-tru"))  # lưu trữ trước: ngắt giữa chừng thì dòng có ở cả hai
     so_moi = {"phien_ban": nc.PHIEN_BAN_SO, "ten": ho.ten, "goc": str(ho.thu_muc.resolve()), "dong": so_moi_dong}
     nc.ghi_co_ban_ke(ho.lam_viec, ho.ten_so, ho.so, ho.bam_so, so_moi, tep)
 
@@ -380,7 +406,7 @@ def lenh_them_bac(ch, a):
         m = MAU_DONG["bac"].fullmatch(dong)
         if not m:
             raise nc.LoiDoiSo("dòng Đã bác sai dạng")
-        loi, canh = kiem_nguon_khac("bac", m, ch, ch.hom_nay)
+        loi, canh = kiem_nguon_khac("bac", m, ch.ban_ghi(), ch.hom_nay)
         if loi:
             raise nc.LoiNho(f"không nhận Đã bác: {loi}")
         dong_chinh, so_dong = _them_dong(ho, "bac", dong, a.nguon)
@@ -409,7 +435,7 @@ def lenh_them_loi(ch, a):
         ho = _mo_de_ghi(ch, a.ten)
         so = _ma_ke(ho.so, "loi")
         dong = f"- L-{so} [SUY RA] {noi} — {a.nguon}"
-        loi, canh = kiem_nguon_khac("loi", MAU_DONG["loi"].fullmatch(dong), ch, ch.hom_nay)
+        loi, canh = kiem_nguon_khac("loi", MAU_DONG["loi"].fullmatch(dong), ch.ban_ghi(), ch.hom_nay)
         if loi:
             raise nc.LoiNho(f"không nhận Lỗi đã mắc: {loi}")
         dong_chinh, so_dong = _them_dong(ho, "loi", dong, a.nguon)
@@ -445,8 +471,17 @@ def lenh_xong_cho(ch, a):
     print(f"đã chuyển {a.ma} sang lưu trữ")
 
 
+def liet_ke_ho_so(ch):
+    """Mọi tên hồ sơ của bot: tệp chính, tệp lưu trữ VÀ bản kê (xóa hay đổi tên cả hồ sơ vẫn bị kiểm)."""
+    goc = Path(ch.bot) / "memory" / "ho-so"
+    ten = {p.stem for p in goc.glob("*.md")} | {p.stem for p in (goc / "luu-tru").glob("*.md")}
+    tien_to = f"ho-so--{Path(ch.bot).name}--"
+    ten |= {p.stem[len(tien_to):] for p in (ch.lam_viec / "so-dong").glob(f"{tien_to}*.json")}
+    return sorted(ten)
+
+
 def lenh_kiem(ch, a):
-    ten = [a.ten] if a.ten else sorted(p.stem for p in (Path(ch.bot) / "memory" / "ho-so").glob("*.md"))
+    ten = [a.ten] if a.ten else liet_ke_ho_so(ch)
     ma = 0
     for t in ten:
         try:
@@ -493,36 +528,95 @@ def lenh_xem(ch, a):
     return 1 if loi else 0
 
 
+def _ban_ke_trong_goi(goi, ten_so):
+    """Bản kê `lam-viec/so-dong/<ten_so>.json` trong gói sao lưu `nho-*.tar.zst` (chep_nho), hoặc None."""
+    import tarfile
+    try:
+        with tarfile.open(goi, "r:zst") as t:
+            try:
+                m = t.getmember(f"lam-viec/so-dong/{ten_so}.json")
+            except KeyError:
+                return None
+            o = json.loads(t.extractfile(m).read().decode("utf-8"))
+    except (OSError, tarfile.TarError, ValueError, UnicodeDecodeError) as e:
+        raise nc.LoiNho(f"không đọc được gói sao lưu {goi}: {e}") from e
+    if not (isinstance(o, dict) and isinstance(o.get("dong"), list)):
+        raise nc.LoiNho(f"bản kê trong gói {goi} hỏng")
+    return o
+
+
 def lenh_khoi_tao_lai(ch, a):
-    if not a.xac_nhan:
-        raise nc.LoiDoiSo("khoi-tao-lai cần --xac-nhan (chỉ chạy sau khi khôi phục hồ sơ từ bản sao Drive)")
+    """Dựng lại bản kê CHỈ khi bản kê thiếu hay hỏng, và chỉ từ bản kê trong gói sao lưu Drive: mọi dòng của bản
+    sao phải còn nguyên (dòng Đang chờ thì có thể đã sang lưu trữ); dòng mới hơn bản sao được nhận theo nội dung và
+    ghi lại số lượng để `kiem` báo mãi."""
+    if not a.xac_nhan or not a.tu_goi:
+        raise nc.LoiDoiSo("khoi-tao-lai cần --xac-nhan và --tu-goi <nho-*.tar.zst> (gói sao lưu trên Drive)")
     ho = HoSo(ch.bot, a.ten, ch.lam_viec)
     with nc.giu_khoa(ch.lam_viec, ho.ten_so):
         ho.du_chinh, ho.bam_chinh = nc.doc_tep(ho.chinh)
         ho.du_luu, ho.bam_luu = nc.doc_tep(ho.luu)
+        try:
+            nc.doc_so(ch.lam_viec, ho.ten_so, True)
+            con_doc_duoc = True
+        except nc.LoiNho:
+            con_doc_duoc = False  # thiếu hay hỏng: mới được dựng lại
+        if con_doc_duoc:
+            raise nc.LoiNho("bản kê hiện tại còn đọc được: không dựng lại (dùng `kiem` để xem lỗi)")
         if ho.du_chinh is None:
             raise nc.LoiNho("không có tệp hồ sơ để dựng bản kê")
         cac, loi = phan_muc(nc.cac_dong(ho.du_chinh))
         if loi:
             raise nc.LoiNho("hồ sơ sai cấu trúc, không dựng bản kê: " + "; ".join(loi))
-        so = [{"tep": "chinh", "bam": nc.bam_dong(d), "muc": m, "ma": d.split(" ")[1] if m != "dau" else "dau"}
-              for m, d in cac]
-        for d in nc.cac_dong(ho.du_luu):
-            muc = "cho" if MAU_DONG["cho"].fullmatch(d) else "xong" if MAU_XONG.fullmatch(d) else "dau"
-            so.append({"tep": "luu-tru", "bam": nc.bam_dong(d), "muc": muc,
-                       "ma": d.split(" ")[1] if muc != "dau" else "dau-luu"})
+        sao = _ban_ke_trong_goi(a.tu_goi, ho.ten_so)
+        if sao is None:
+            raise nc.LoiNho(f"gói {a.tu_goi} không có bản kê {ho.ten_so}: không dựng lại, xử lý tay")
+        hien = ho.dong()
+        loi = [x for x in nc.kiem_so(sao, hien, CHO_PHEP_CHUYEN) if "không có trong bản kê" not in x]
+        if loi:
+            raise nc.LoiNho("hồ sơ hiện tại thiếu hay sửa dòng so với bản sao, không dựng lại:\n  " + "\n  ".join(loi))
+        so = [dict(e) for e in sao["dong"]]
+        con = {n: collections.Counter(nc.bam_dong(d) for d in ds) for n, ds in hien.items()}
+        for e in so:  # dòng Đang chờ đã sang lưu trữ sau bản sao
+            if con[e["tep"]][e["bam"]] > 0:
+                con[e["tep"]][e["bam"]] -= 1
+            elif con["luu-tru"][e["bam"]] > 0:
+                con["luu-tru"][e["bam"]] -= 1
+                e["tep"] = "luu-tru"
+        moi = 0
+        theo_dong = {nc.bam_dong(d): (m, d) for m, d in cac}
+        for nhan in ("chinh", "luu-tru"):
+            for d in hien[nhan]:
+                h = nc.bam_dong(d)
+                if con[nhan][h] > 0:
+                    con[nhan][h] -= 1
+                    muc = theo_dong.get(h, ("dau", d))[0] if nhan == "chinh" else (
+                        "cho" if MAU_DONG["cho"].fullmatch(d) else "xong" if MAU_XONG.fullmatch(d) else "dau")
+                    so.append({"tep": nhan, "bam": h, "muc": muc, "ma": d.split(" ")[1] if muc != "dau" else "dau"})
+                    moi += 1
         _, bam_so = nc.doc_tep(nc.duong_so(ch.lam_viec, ho.ten_so))
-        moi = {"phien_ban": nc.PHIEN_BAN_SO, "ten": ho.ten, "goc": str(ho.thu_muc.resolve()), "dong": so}
-        nc.ghi_an_toan(nc.duong_so(ch.lam_viec, ho.ten_so), nc._json_bytes(moi), bam_so)
-    print(f"đã dựng lại bản kê {ho.ten_so} từ nội dung hiện tại ({len(so)} dòng)")
+        ghi_lai = (sao.get("khoi_tao_lai") or []) + [{"luc": datetime.now(VN).isoformat(timespec="seconds"),
+                                                       "goi": Path(a.tu_goi).name, "dong_moi": moi}]
+        ban = {"phien_ban": nc.PHIEN_BAN_SO, "ten": ho.ten, "goc": str(ho.thu_muc.resolve()), "dong": so,
+               "khoi_tao_lai": ghi_lai}
+        nc.ghi_an_toan(nc.duong_so(ch.lam_viec, ho.ten_so), nc._json_bytes(ban), bam_so)
+    print(f"đã dựng lại bản kê {ho.ten_so} từ {Path(a.tu_goi).name}: {len(so)} dòng, {moi} dòng mới hơn bản sao")
 
 
 class Chung:
     """Tham số chung của một lần chạy."""
 
     def __init__(self, a, chay_gh=None):
+        ghi = a.lenh not in ("kiem", "xem")
+        if ghi and (a.chi_muc or a.nguon_phien or a.hom_nay) and os.environ.get("BO_NHO_THU") != "1":
+            raise nc.LoiDoiSo("--chi-muc, --nguon-phien, --hom-nay chỉ dùng cho phép thử (BO_NHO_THU=1) ở lệnh ghi")
+        self.dang_ghi = False
         self.bot = a.bot
         self.lam_viec = Path(a.lam_viec or CauHinh().lam_viec)
+        if ghi:
+            for p in (self.lam_viec, self.bot):
+                loi = an_toan.kiem_tach_roi(CauHinh().drive, p)
+                if loi:
+                    raise nc.LoiNho(loi)
         self.chi_muc = a.chi_muc or str(self.lam_viec / "chi-muc.db")
         self.nguon_phien = a.nguon_phien
         self.kiem_mang = getattr(a, "kiem_mang", False)
@@ -532,7 +626,7 @@ class Chung:
     def ban_ghi(self):
         """Bản dùng lúc ghi: nguồn mạng luôn kiểm trực tuyến."""
         b = object.__new__(Chung)
-        b.__dict__ = dict(self.__dict__, kiem_mang=True)
+        b.__dict__ = dict(self.__dict__, kiem_mang=True, dang_ghi=True)
         return b
 
 
@@ -581,6 +675,7 @@ def tao_parser():
     q.add_argument("--kiem-mang", action="store_true")
     q = lenh("khoi-tao-lai")
     q.add_argument("--xac-nhan", action="store_true")
+    q.add_argument("--tu-goi", help="gói sao lưu nho-*.tar.zst trên Drive")
     return p
 
 
@@ -597,6 +692,9 @@ def main(argv=None, chay_gh=None):
     except nc.LoiNho as e:
         print(f"{'SAI ĐỐI SỐ' if e.ma == 2 else 'LỖI'}: {e}", file=sys.stderr)
         return e.ma
+    except OSError as e:
+        print(f"LỖI: {e}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":
