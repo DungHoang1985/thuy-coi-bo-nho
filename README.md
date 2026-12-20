@@ -200,6 +200,8 @@ Hồ sơ ở `<bot>/memory/ho-so/<du-an>--<viec>.md`, ghi CHỈ qua `cong-cu/ho_
 - Khóa ở `<lam_viec>/khoa/`; lượt ghi ghi ý định vào bản kê trước, tắt máy giữa chừng thì lệnh ghi kế hoàn tất.
 - `cong-cu/chep_nho.py` đóng `MEMORY.md`, `memory/`, `so-dong/`, `phan-xa.json`, `nguon-da-xac-minh.json` thành
   `<drive>/nho/<bot>/nho-<giờ>-<băm12>.tar.zst`, chỉ tạo mới khi nội dung đổi. Chạy cùng lịch với `dong-bo.py`.
+  Giữ khóa mọi hồ sơ của bot trong lúc chụp (một hồ sơ đang ghi thì mã 1, lượt sau chép); băm và đóng gói theo
+  luồng; Drive vắng thì mã 1, không tự tạo thư mục gốc.
 
 ## Luật lọc
 

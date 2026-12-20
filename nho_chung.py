@@ -78,6 +78,7 @@ def doc_tep(p):
 def giu_khoa(lam_viec, ten):
     """Giữ khóa `<lam_viec>/khoa/<tên>.khoa` (an_toan.khoa_mot_ban). Bản khác đang giữ thì LoiNho."""
     kiem_ten(ten)
+    ngoai_drive(lam_viec)
     f = an_toan.khoa_mot_ban(os.path.join(str(lam_viec), "khoa", f"{ten}.khoa"))
     if f is None:
         raise LoiNho(f"phiên khác đang ghi ({ten}): thử lại sau")
@@ -85,6 +86,14 @@ def giu_khoa(lam_viec, ten):
         yield
     finally:
         f.close()
+
+
+def ngoai_drive(thu_muc):
+    """Mọi ghi của việc 2–5 (tệp nhớ, bản kê, khóa, bộ đệm) là sửa tại chỗ nên KHÔNG được nằm trong Drive (Drive
+    chỉ thêm). Chặn tại cửa ghi chung thay vì ở từng lệnh gọi. Lồng nhau thì LoiNho."""
+    loi = an_toan.kiem_tach_roi(CauHinh().drive, thu_muc)
+    if loi:
+        raise LoiNho(f"từ chối ghi: {loi}")
 
 
 def _con_nguyen(dich, bam_luc_doc):
@@ -108,6 +117,7 @@ def ghi_an_toan(dich, noi_dung, bam_luc_doc):
     """Ghi `noi_dung` (bytes) vào `dich`. `bam_luc_doc` là băm lúc đọc (None: tệp phải CHƯA có). Băm lại ngay
     trước khi ghi, lệch thì LoiNho và không ghi gì. Tệp tạm cùng thư mục đích, os.replace, đọc lại so băm."""
     dich = Path(dich)
+    ngoai_drive(dich.parent)
     an_toan.kiem_lien_ket(dich)
     _con_nguyen(dich, bam_luc_doc)
     dich.parent.mkdir(parents=True, exist_ok=True)
@@ -156,16 +166,24 @@ def doc_so(lam_viec, ten, co_tep):
                          "Drive rồi `khoi-tao-lai --xac-nhan --tu-goi <gói>`")
         return None, None
     try:
-        so = json.loads(du.decode("utf-8"))
-        if not (isinstance(so, dict) and so.get("phien_ban") == PHIEN_BAN_SO and isinstance(so.get("dong"), list)
-                and all(isinstance(e, dict) and isinstance(e.get("bam"), str) and isinstance(e.get("tep"), str)
-                        and isinstance(e.get("muc"), str) for e in so["dong"])
-                and _dang_ghi_hop_le(so.get("dang_ghi"))):
-            raise ValueError("cấu trúc sai")
+        so = doc_ban_ke(du)
     except (ValueError, UnicodeDecodeError) as e:
         raise LoiNho(f"bản kê dòng {ten}.json hỏng ({e}): không coi là rỗng. Khôi phục từ bản sao Drive rồi "
                      "`khoi-tao-lai --xac-nhan --tu-goi <gói>`") from e
     return so, h
+
+
+def doc_ban_ke(du):
+    """Phân tích bytes của một bản kê và kiểm cấu trúc (dùng chung cho bản kê đang dùng và bản trong gói sao lưu).
+    Sai thì ValueError."""
+    so = json.loads(du.decode("utf-8"))
+    if not (isinstance(so, dict) and so.get("phien_ban") == PHIEN_BAN_SO and isinstance(so.get("dong"), list)
+            and all(isinstance(e, dict) and isinstance(e.get("bam"), str) and isinstance(e.get("tep"), str)
+                    and isinstance(e.get("muc"), str) and isinstance(e.get("ma", ""), str) for e in so["dong"])
+            and _dang_ghi_hop_le(so.get("dang_ghi"))
+            and isinstance(so.get("khoi_tao_lai", []), list)):
+        raise ValueError("cấu trúc sai")
+    return so
 
 
 def _dang_ghi_hop_le(dg):
@@ -365,6 +383,11 @@ def _xet_tin(cac_chu, t, ra):
             ra["lech_dau"] = True
 
 
+def _loi_doc_phien():
+    import chi_muc
+    return (*chi_muc._LOI_DOC, ValueError, UnicodeDecodeError)
+
+
 def _loi_tu_phien(khoa, nguon_phien):
     """Lời người dùng đọc thẳng từ tệp phiên gốc (cùng bộ lọc với chỉ mục), hoặc None nếu không có tệp."""
     import chi_muc
@@ -374,7 +397,7 @@ def _loi_tu_phien(khoa, nguon_phien):
     doc = chi_muc.doc_claude if khoa.startswith("claude/") else chi_muc.doc_codex
     try:
         return [x[2] for x in doc(p, khoa.endswith(".zst"))[4]]
-    except (OSError, EOFError, ValueError) as e:
+    except _loi_doc_phien() as e:
         raise LoiNho(f"không đọc được tệp phiên {khoa}: {e}") from e
 
 
@@ -448,8 +471,16 @@ def kiem_hoi(khoa, uid, cau, phuong_an, nguon_phien=None):
     p = tep_phien(khoa, nguon_phien)
     if p is None or not os.path.isfile(duong_dai(p)):
         return "vang"
+    import chi_muc
+    try:
+        return _tim_hoi(chi_muc._mo_dong(p, khoa.endswith(".zst")), khoa, uid, cau, phuong_an)
+    except _loi_doc_phien() as e:  # cùng bộ đọc (giải nén .zst) và cùng bộ lỗi với _loi_tu_phien
+        raise LoiNho(f"không đọc được tệp phiên {khoa}: {e}") from e
+
+
+def _tim_hoi(f, khoa, uid, cau, phuong_an):
     can = uid.encode()
-    with open(duong_dai(p), "rb") as f:
+    with f:
         for dong in f:
             if can not in dong:
                 continue
@@ -493,7 +524,8 @@ def _chay_gh(doi_so):
     return subprocess.run(["gh", *doi_so], capture_output=True, text=True, encoding="utf-8", timeout=60)
 
 
-DAU_TAC_TU = re.compile(r"Co-Authored-By:|Generated with|\[DUET|🤖|Claude-Session:|orca orchestration", re.I)
+DAU_TAC_TU = re.compile(r"^\s*(?:Co-Authored-By:|Claude-Session:|\[DUET)|Generated with \[?Claude Code|🤖",
+                        re.I | re.M)
 
 
 def van_ban_mang(loai, d, chay=_chay_gh):
@@ -509,6 +541,20 @@ def van_ban_mang(loai, d, chay=_chay_gh):
         for duoi in ("reviews", "comments"):
             ra += [c.get("body") or "" for c in _gh_json(f"repos/{d['kho']}/pulls/{d['so']}/{duoi}", chay, True)]
     return ra
+
+
+def ton_tai_mang(loai, d, chay=_chay_gh):
+    """PR/issue hay commit có thật trên GitHub (nguồn không kèm trích đoạn). Trả lỗi | None."""
+    try:
+        if loai == "commit":
+            o = _gh_json(f"repos/{d['kho']}/commits/{d['sha']}", chay)
+            ok = isinstance(o, dict) and str(o.get("sha", "")).startswith(d["sha"])
+        else:
+            o = _gh_json(f"repos/{d['kho']}/issues/{d['so']}", chay)
+            ok = isinstance(o, dict) and str(o.get("number")) == d["so"]
+    except LoiNho as e:
+        return f"không thấy nguồn trên GitHub: {e}"
+    return None if ok else "không thấy nguồn trên GitHub"
 
 
 def duong_nguon_xac_minh(lam_viec):
@@ -537,14 +583,25 @@ def da_xac_minh(lam_viec, nguon, trich):
 
 
 def luu_xac_minh(lam_viec, nguon, trich):
-    """Thêm (nguồn, trích đoạn, sha256) vào bộ đệm, trong khóa riêng. Chỉ thêm."""
-    t = chuan(trich)
+    luu_xac_minh_nhieu(lam_viec, [(nguon, trich)])
+
+
+def luu_xac_minh_nhieu(lam_viec, cap):
+    """Thêm các (nguồn, trích đoạn, sha256) vào bộ đệm, trong khóa riêng. Chỉ thêm. Người gọi chỉ lưu SAU khi dòng
+    dựa vào nguồn đó đã ghi xong (không để mục mồ côi)."""
+    if not cap:
+        return
     with giu_khoa(lam_viec, "nguon-da-xac-minh"):
         muc, h = doc_nguon_xac_minh(lam_viec)
-        if any(isinstance(m, dict) and m.get("nguon") == nguon and m.get("sha256") == bam(t) for m in muc):
-            return
-        moi = muc + [{"nguon": nguon, "trich": t, "sha256": bam(t)}]
-        ghi_an_toan(duong_nguon_xac_minh(lam_viec), _json_bytes({"phien_ban": 1, "muc": moi}), h)
+        co = {(m.get("nguon"), m.get("sha256")) for m in muc if isinstance(m, dict)}
+        moi = list(muc)
+        for nguon, trich in cap:
+            t = chuan(trich)
+            if (nguon, bam(t)) not in co:
+                co.add((nguon, bam(t)))
+                moi.append({"nguon": nguon, "trich": t, "sha256": bam(t)})
+        if len(moi) != len(muc):
+            ghi_an_toan(duong_nguon_xac_minh(lam_viec), _json_bytes({"phien_ban": 1, "muc": moi}), h)
 
 
 def kiem_mang(loai, d, trich, chay=_chay_gh):

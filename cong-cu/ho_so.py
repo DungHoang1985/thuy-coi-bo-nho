@@ -30,9 +30,8 @@ from pathlib import Path
 
 GOC = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(GOC))
-import an_toan  # noqa: E402
 import nho_chung as nc  # noqa: E402
-from chung import VN, CauHinh  # noqa: E402
+from chung import VN, CauHinh, duong_dai  # noqa: E402
 
 TOI_DA_DONG = 400
 MUC = [("tu-khoa", "Từ khóa"), ("muc-tieu", "Mục tiêu"), ("chot", "Đã chốt"), ("bac", "Đã bác và vì sao"),
@@ -53,6 +52,12 @@ MAU_DONG = {
     "nguon": re.compile(r"- N-(?P<so>\d+) (?P<nguon>\S+)"),
 }
 MAU_XONG = re.compile(rf"- X-(?P<so>\d+) xong D-(?P<d>\d+) — {_NGAY}(?: — (?P<ghi>{_TU_DO}))?")
+
+
+def ma_dong(d):
+    """Mã dòng (`C-3`, `D-1`…) là từ thứ hai; dòng không có thì "" (dòng sửa tay một từ không làm sập lệnh)."""
+    phan = d.split(" ")
+    return phan[1] if len(phan) > 1 else ""
 
 
 def tieu_de(ten):
@@ -201,7 +206,7 @@ def kiem_nguon_chot(m, ch, hom_nay):
     if ch.kiem_mang:
         loi = nc.kiem_mang(loai, d, m["trich"], ch.chay_gh)
         if loi is None:
-            nc.luu_xac_minh(ch.lam_viec, m["nguon"], m["trich"])
+            ch.cho_luu.append((m["nguon"], m["trich"]))  # lưu sau khi ghi xong (hay cuối lệnh kiem)
         return loi, None
     if not nc.du_dai(m["trich"]):
         return "trích đoạn quá ngắn", None
@@ -226,7 +231,14 @@ def kiem_nguon_khac(muc, m, ch, hom_nay):
         except nc.LoiDoiSo as e:
             return str(e), None
         return nc.phien_co_that(d["khoa"], ngay, ch.chi_muc, ch.nguon_phien, hom_nay, an_han=not ch.dang_ghi)
-    return None, None
+    if ch.kiem_mang:  # PR, commit: có thật trên GitHub
+        loi = nc.ton_tai_mang(loai, d, ch.chay_gh)
+        if loi is None:
+            ch.cho_luu.append((m["nguon"], ""))
+        return loi, None
+    if nc.da_xac_minh(ch.lam_viec, m["nguon"], ""):
+        return None, None
+    return f"nguồn {m['nguon']} chưa xác minh tồn tại (chạy lại với --kiem-mang)", None
 
 
 def kiem_day_du(ho, ch, hom_nay, nguon=True):
@@ -284,8 +296,9 @@ def _nguyen_van(ten, s):
     return s
 
 
-def _ghi(ho, cac_dong_chinh, cac_dong_luu, so_moi_dong):
-    """Ghi tệp chính (và lưu trữ nếu đổi) cùng bản kê mới qua nhật ký ý định."""
+def _ghi(ho, cac_dong_chinh, cac_dong_luu, so_moi_dong, cho_luu=()):
+    """Ghi tệp chính (và lưu trữ nếu đổi) cùng bản kê mới qua nhật ký ý định. `cho_luu`: nguồn đã xác minh của
+    lượt này, chỉ vào bộ đệm SAU khi ghi xong (ghi hỏng thì không để mục mồ côi)."""
     tep = []
     moi = ("\n".join(cac_dong_chinh) + "\n").encode("utf-8")
     luu = ("\n".join(cac_dong_luu) + "\n").encode("utf-8") if cac_dong_luu is not None else ho.du_luu
@@ -298,8 +311,10 @@ def _ghi(ho, cac_dong_chinh, cac_dong_luu, so_moi_dong):
         tep.append((ho.chinh, moi, ho.bam_chinh, "chinh"))
     if luu != ho.du_luu:
         tep.insert(0, (ho.luu, luu, ho.bam_luu, "luu-tru"))  # lưu trữ trước: ngắt giữa chừng thì dòng có ở cả hai
-    so_moi = {"phien_ban": nc.PHIEN_BAN_SO, "ten": ho.ten, "goc": str(ho.thu_muc.resolve()), "dong": so_moi_dong}
+    so_moi = {k: v for k, v in (ho.so or {}).items() if k != "dang_ghi"}  # giữ mọi trường (khoi_tao_lai…)
+    so_moi.update({"phien_ban": nc.PHIEN_BAN_SO, "ten": ho.ten, "goc": str(ho.thu_muc.resolve()), "dong": so_moi_dong})
     nc.ghi_co_ban_ke(ho.lam_viec, ho.ten_so, ho.so, ho.bam_so, so_moi, tep)
+    nc.luu_xac_minh_nhieu(ho.lam_viec, list(cho_luu))
 
 
 def _them_dong(ho, muc, dong, nguon=None):
@@ -307,13 +322,13 @@ def _them_dong(ho, muc, dong, nguon=None):
     cac, _ = phan_muc(nc.cac_dong(ho.du_chinh))
     so_dong = list(ho.so["dong"])
     them = [(muc, dong)]
-    if nguon and not any(m == "nguon" and d.split(" ", 2)[2] == nguon for m, d in cac):
+    if nguon and not any(m == "nguon" and d.split(" ", 2)[2:] == [nguon] for m, d in cac):
         so_n = _ma_ke({"dong": so_dong}, "nguon")
         them.append(("nguon", f"- N-{so_n} {nguon}"))
     for m, d in them:
         cuoi = max(i for i, (mm, dd) in enumerate(cac) if mm == m or dd == f"## {dict(MUC)[m]}")
         cac.insert(cuoi + 1, (m, d))
-        so_dong.append({"tep": "chinh", "bam": nc.bam_dong(d), "muc": m, "ma": d.split(" ")[1]})
+        so_dong.append({"tep": "chinh", "bam": nc.bam_dong(d), "muc": m, "ma": ma_dong(d)})
     return [d for _, d in cac], so_dong
 
 
@@ -347,7 +362,7 @@ def lenh_tao(ch, a):
         x = {"tu-khoa": f"- K-1 {tu_khoa}", "muc-tieu": f"- M-1 [SUY RA] {muc_tieu}"}.get(muc)
         if x:
             dong.append(x)
-            so.append({"tep": "chinh", "bam": nc.bam_dong(x), "muc": muc, "ma": x.split(" ")[1]})
+            so.append({"tep": "chinh", "bam": nc.bam_dong(x), "muc": muc, "ma": ma_dong(x)})
     so.insert(0, {"tep": "chinh", "bam": nc.bam_dong(dong[0]), "muc": "dau", "ma": "dau"})
     with nc.giu_khoa(ch.lam_viec, ho.ten_so):
         ho.doc()
@@ -382,9 +397,9 @@ def lenh_them_chot(ch, a):
         if loi:
             raise nc.LoiNho(f"không nhận Đã chốt: {loi}")
         if loai == "hoi":
-            nc.luu_xac_minh(ch.lam_viec, a.nguon, _trich_hoi(cau, trich))
+            ch.cho_luu.append((a.nguon, _trich_hoi(cau, trich)))
         dong_chinh, so_dong = _them_dong(ho, "chot", dong, a.nguon)
-        _ghi(ho, dong_chinh, None, so_dong)
+        _ghi(ho, dong_chinh, None, so_dong, ch.cho_luu)
     print(f"đã thêm C-{so}" + (f" (cảnh báo: {canh})" if canh else ""))
 
 
@@ -410,7 +425,7 @@ def lenh_them_bac(ch, a):
         if loi:
             raise nc.LoiNho(f"không nhận Đã bác: {loi}")
         dong_chinh, so_dong = _them_dong(ho, "bac", dong, a.nguon)
-        _ghi(ho, dong_chinh, None, so_dong)
+        _ghi(ho, dong_chinh, None, so_dong, ch.cho_luu)
     print(f"đã thêm B-{so}" + (f" (cảnh báo: {canh})" if canh else ""))
 
 
@@ -451,7 +466,7 @@ def lenh_xong_cho(ch, a):
     with nc.giu_khoa(ch.lam_viec, HoSo(ch.bot, a.ten, ch.lam_viec).ten_so):
         ho = _mo_de_ghi(ch, a.ten)
         cac, _ = phan_muc(nc.cac_dong(ho.du_chinh))
-        vt = [i for i, (m, d) in enumerate(cac) if m == "cho" and d.split(" ")[1] == a.ma]
+        vt = [i for i, (m, d) in enumerate(cac) if m == "cho" and ma_dong(d) == a.ma]
         if not vt:
             raise nc.LoiNho(f"không có {a.ma} trong Đang chờ")
         _, dong = cac.pop(vt[0])
@@ -495,6 +510,7 @@ def lenh_kiem(ch, a):
             print(f"{t}: LỖI: {e}")
         print(f"{t}: {'đạt' if not loi else 'KHÔNG ĐẠT'}")
         ma = max(ma, 1 if loi else 0)
+    nc.luu_xac_minh_nhieu(ch.lam_viec, ch.cho_luu)  # --kiem-mang: nguồn vừa kiểm lại trực tuyến
     return ma
 
 
@@ -516,7 +532,7 @@ def lenh_xem(ch, a):
     thay, mo = hieu_luc(theo_muc)
     cac, _ = phan_muc(nc.cac_dong(ho.du_chinh))
     for muc, d in cac:
-        ma = d.split(" ")[1] if muc != "dau" else ""
+        ma = ma_dong(d) if muc != "dau" else ""
         if muc == "chot" and ma in thay:
             continue  # chỉ hiện dòng còn hiệu lực
         print(d + (f"   (đã mở lại bởi {mo[ma]})" if muc == "bac" and ma in mo else ""))
@@ -532,16 +548,20 @@ def _ban_ke_trong_goi(goi, ten_so):
     """Bản kê `lam-viec/so-dong/<ten_so>.json` trong gói sao lưu `nho-*.tar.zst` (chep_nho), hoặc None."""
     import tarfile
     try:
-        with tarfile.open(goi, "r:zst") as t:
+        with tarfile.open(duong_dai(goi), "r:zst") as t:
             try:
                 m = t.getmember(f"lam-viec/so-dong/{ten_so}.json")
             except KeyError:
                 return None
-            o = json.loads(t.extractfile(m).read().decode("utf-8"))
-    except (OSError, tarfile.TarError, ValueError, UnicodeDecodeError) as e:
+            du = t.extractfile(m).read()
+    except (OSError, EOFError, tarfile.TarError) as e:
         raise nc.LoiNho(f"không đọc được gói sao lưu {goi}: {e}") from e
-    if not (isinstance(o, dict) and isinstance(o.get("dong"), list)):
-        raise nc.LoiNho(f"bản kê trong gói {goi} hỏng")
+    try:
+        o = nc.doc_ban_ke(du)  # cùng phép kiểm cấu trúc với bản kê đang dùng
+    except (ValueError, UnicodeDecodeError) as e:
+        raise nc.LoiNho(f"bản kê trong gói {goi} hỏng ({e})") from e
+    if o.get("dang_ghi"):
+        raise nc.LoiNho(f"gói {goi} chụp giữa một lượt ghi hồ sơ: dùng gói khác")
     return o
 
 
@@ -591,13 +611,17 @@ def lenh_khoi_tao_lai(ch, a):
                     con[nhan][h] -= 1
                     muc = theo_dong.get(h, ("dau", d))[0] if nhan == "chinh" else (
                         "cho" if MAU_DONG["cho"].fullmatch(d) else "xong" if MAU_XONG.fullmatch(d) else "dau")
-                    so.append({"tep": nhan, "bam": h, "muc": muc, "ma": d.split(" ")[1] if muc != "dau" else "dau"})
+                    so.append({"tep": nhan, "bam": h, "muc": muc, "ma": ma_dong(d) if muc != "dau" else "dau"})
                     moi += 1
         _, bam_so = nc.doc_tep(nc.duong_so(ch.lam_viec, ho.ten_so))
         ghi_lai = (sao.get("khoi_tao_lai") or []) + [{"luc": datetime.now(VN).isoformat(timespec="seconds"),
                                                        "goi": Path(a.tu_goi).name, "dong_moi": moi}]
         ban = {"phien_ban": nc.PHIEN_BAN_SO, "ten": ho.ten, "goc": str(ho.thu_muc.resolve()), "dong": so,
                "khoi_tao_lai": ghi_lai}
+        ho.so = ban  # bản kê dựng lại phải qua ĐỦ phép kiểm như `kiem` (định dạng, lưu trữ, nguồn) rồi mới ghi
+        loi, _ = kiem_day_du(ho, ch, ch.hom_nay)
+        if loi:
+            raise nc.LoiNho("hồ sơ hiện tại không qua kiểm, không dựng bản kê:\n  " + "\n  ".join(loi))
         nc.ghi_an_toan(nc.duong_so(ch.lam_viec, ho.ten_so), nc._json_bytes(ban), bam_so)
     print(f"đã dựng lại bản kê {ho.ten_so} từ {Path(a.tu_goi).name}: {len(so)} dòng, {moi} dòng mới hơn bản sao")
 
@@ -612,11 +636,9 @@ class Chung:
         self.dang_ghi = False
         self.bot = a.bot
         self.lam_viec = Path(a.lam_viec or CauHinh().lam_viec)
-        if ghi:
-            for p in (self.lam_viec, self.bot):
-                loi = an_toan.kiem_tach_roi(CauHinh().drive, p)
-                if loi:
-                    raise nc.LoiNho(loi)
+        for p in (self.lam_viec, self.bot):  # mọi lệnh (kiem --kiem-mang cũng ghi bộ đệm)
+            nc.ngoai_drive(p)
+        self.cho_luu = []
         self.chi_muc = a.chi_muc or str(self.lam_viec / "chi-muc.db")
         self.nguon_phien = a.nguon_phien
         self.kiem_mang = getattr(a, "kiem_mang", False)

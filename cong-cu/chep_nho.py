@@ -13,6 +13,7 @@ Băm nội dung tất định: SHA-256 của danh sách `(đường trong gói, 
 Mã thoát: 0 đạt (đã chép hoặc không đổi), 1 lỗi, 2 sai đối số.
 """
 import argparse
+import contextlib
 import hashlib
 import io
 import json
@@ -21,6 +22,7 @@ import shutil
 import stat
 import sys
 import tarfile
+import uuid
 from datetime import datetime
 from pathlib import Path
 
@@ -34,6 +36,7 @@ TEP_LAM_VIEC = ("phan-xa.json", nc.TEN_NGUON_XAC_MINH)
 THU_MUC_LAM_VIEC = ("so-dong",)
 TEN_TRANG_THAI = "chep-nho.json"
 DU_TRONG_DRIVE = 10**9
+KHOI = 1 << 20
 
 
 def _la_lien_ket(p):
@@ -42,74 +45,137 @@ def _la_lien_ket(p):
                                             & stat.FILE_ATTRIBUTE_REPARSE_POINT)
 
 
+def _bam_tep(p):
+    """(sha256, cỡ) đọc theo khối, không nạp cả tệp vào RAM."""
+    h, n = hashlib.sha256(), 0
+    with open(duong_dai(p), "rb") as f:
+        while k := f.read(KHOI):
+            h.update(k)
+            n += len(k)
+    return h.hexdigest(), n
+
+
+def _gom_tep(p, ten, ra, canh):
+    try:
+        if _la_lien_ket(p):
+            canh.append(f"bỏ qua liên kết: {p}")
+            return
+        ra[ten] = (str(p), *_bam_tep(p))
+    except FileNotFoundError:  # vừa bị xóa (tệp tạm của lượt ghi khác): không có gì để chép
+        pass
+
+
 def _gom_cay(goc, tien_to, ra, canh, bo=lambda ten: False):
-    """Thêm mọi tệp thường dưới `goc` vào `ra` (đường trong gói -> bytes). Bỏ qua liên kết và điểm nối."""
+    """Thêm mọi tệp thường dưới `goc` vào `ra` (đường trong gói -> (đường đĩa, sha256, cỡ)). Bỏ qua liên kết, điểm
+    nối, tệp tạm `.ghi-tam`; lọc tên TRƯỚC khi lstat (tệp tạm có thể biến mất giữa lúc liệt kê và lúc xem)."""
     if not os.path.isdir(goc) or _la_lien_ket(goc):
         return
     for thu_muc, cac_thu_muc, cac_tep in os.walk(goc):  # followlinks=False
         for t in list(cac_thu_muc):
-            if _la_lien_ket(os.path.join(thu_muc, t)):
+            try:
+                lk = _la_lien_ket(os.path.join(thu_muc, t))
+            except FileNotFoundError:
+                lk = True
+            if lk:
                 cac_thu_muc.remove(t)
                 canh.append(f"bỏ qua điểm nối/liên kết: {os.path.join(thu_muc, t)}")
         for t in cac_tep:
-            p = os.path.join(thu_muc, t)
-            if _la_lien_ket(p):
-                canh.append(f"bỏ qua liên kết: {p}")
+            if t.endswith(".ghi-tam") or bo(t):  # tệp tạm của nho_chung.ghi_an_toan; tệp của bot khác
                 continue
-            if t.endswith(".ghi-tam") or bo(t):  # tệp tạm sót của nho_chung.ghi_an_toan; tệp của bot khác
-                continue
-            rel = os.path.relpath(p, goc).replace("\\", "/")
-            _gom_tep(p, f"{tien_to}/{rel}", ra)
-
-
-def _gom_tep(p, ten, ra):
-    with open(duong_dai(p), "rb") as f:
-        ra[ten] = f.read()
+            rel = os.path.relpath(os.path.join(thu_muc, t), goc).replace("\\", "/")
+            _gom_tep(os.path.join(thu_muc, t), f"{tien_to}/{rel}", ra, canh)
 
 
 def gom(bot, lam_viec):
-    """({đường trong gói: bytes}, [cảnh báo])."""
+    """({đường trong gói: (đường đĩa, sha256, cỡ)}, [cảnh báo]). Chỉ băm theo khối, không giữ nội dung."""
     ra, canh = {}, []
     bot, lam_viec = Path(bot), Path(lam_viec)
-    if (bot / "MEMORY.md").is_file() and not _la_lien_ket(bot / "MEMORY.md"):
-        _gom_tep(bot / "MEMORY.md", "MEMORY.md", ra)
+    if (bot / "MEMORY.md").is_file():
+        _gom_tep(bot / "MEMORY.md", "MEMORY.md", ra, canh)
     _gom_cay(bot / "memory", "memory", ra, canh)
     rieng = f"ho-so--{bot.name}--"
     for t in THU_MUC_LAM_VIEC:  # bản kê hồ sơ của bot khác không vào gói của bot này
         _gom_cay(lam_viec / t, f"lam-viec/{t}", ra, canh, lambda ten: ten.startswith("ho-so--")
                  and not ten.startswith(rieng))
     for t in TEP_LAM_VIEC:
-        if (lam_viec / t).is_file() and not _la_lien_ket(lam_viec / t):
-            _gom_tep(lam_viec / t, f"lam-viec/{t}", ra)
+        if (lam_viec / t).is_file():
+            _gom_tep(lam_viec / t, f"lam-viec/{t}", ra, canh)
     return ra, canh
 
 
 def bam_noi_dung(tep):
-    """SHA-256 tất định của danh sách (đường, sha256) đã sắp xếp."""
+    """SHA-256 tất định của danh sách (đường trong gói, sha256) đã sắp xếp."""
     h = hashlib.sha256()
     for ten in sorted(tep):
-        h.update(f"{ten}\t{hashlib.sha256(tep[ten]).hexdigest()}\n".encode("utf-8"))
+        h.update(f"{ten}\t{tep[ten][1]}\n".encode("utf-8"))
     return h.hexdigest()
 
 
+class _DocBam(io.RawIOBase):
+    """Đọc đúng `n` byte từ tệp và băm trên đường đi (tệp đổi trong lúc đóng gói thì băm lệch, bị bắt)."""
+
+    def __init__(self, f, n):
+        self.f, self.con, self.h = f, n, hashlib.sha256()
+
+    def readable(self):
+        return True
+
+    def readinto(self, b):
+        k = self.f.read(min(len(b), self.con))
+        b[:len(k)] = k
+        self.con -= len(k)
+        self.h.update(k)
+        return len(k)
+
+
 def _dong_goi(tep, duong_tar, bam):
-    """Ghi tar.zst mới (mở độc quyền) có MANIFEST.json đầu gói, rồi đọc lại kiểm từng mục."""
+    """Ghi tar.zst mới (mở độc quyền) có MANIFEST.json đầu gói, thêm từng tệp theo luồng từ đĩa, rồi đọc lại theo
+    luồng so sha256 từng mục với manifest. Tệp đổi trong lúc đóng gói: LoiNho (lượt sau chép lại)."""
     manifest = {"phien_ban": 1, "bam_noi_dung": bam,
-                "tep": [{"duong": t, "sha256": hashlib.sha256(tep[t]).hexdigest(), "size": len(tep[t])}
-                        for t in sorted(tep)]}
+                "tep": [{"duong": t, "sha256": tep[t][1], "size": tep[t][2]} for t in sorted(tep)]}
     with open(duong_dai(duong_tar), "xb") as ra:
         with tarfile.open(fileobj=ra, mode="w:zst") as tar:
-            for ten, du in [("MANIFEST.json", json.dumps(manifest, ensure_ascii=False, indent=1).encode())] + \
-                           [(t, tep[t]) for t in sorted(tep)]:
-                ti = tarfile.TarInfo(ten)
-                ti.size, ti.mode = len(du), 0o644
-                tar.addfile(ti, io.BytesIO(du))
+            du = json.dumps(manifest, ensure_ascii=False, indent=1).encode()
+            ti = tarfile.TarInfo("MANIFEST.json")
+            ti.size, ti.mode = len(du), 0o644
+            tar.addfile(ti, io.BytesIO(du))
+            for m in manifest["tep"]:
+                ti = tarfile.TarInfo(m["duong"])
+                ti.size, ti.mode = m["size"], 0o644
+                try:
+                    with open(duong_dai(tep[m["duong"]][0]), "rb") as f:
+                        doc = _DocBam(f, m["size"])
+                        tar.addfile(ti, io.BufferedReader(doc))
+                except OSError as e:  # tệp ngắn đi hay biến mất sau khi băm
+                    raise nc.LoiNho(f"{m['duong']} đổi trong lúc đóng gói ({e}): lượt sau chép lại") from e
+                if doc.con or doc.h.hexdigest() != m["sha256"]:
+                    raise nc.LoiNho(f"{m['duong']} đổi trong lúc đóng gói: bỏ gói này, lượt sau chép lại")
         ra.flush()
         os.fsync(ra.fileno())
+    can = {m["duong"]: (m["sha256"], m["size"]) for m in manifest["tep"]}
+    thay = {}
     with tarfile.open(duong_dai(duong_tar), "r:zst") as tar:
-        doc = {m.name: tar.extractfile(m).read() for m in tar.getmembers() if m.isfile()}
-    if json.loads(doc.pop("MANIFEST.json")) != manifest or doc != tep:
-        raise nc.LoiNho("gói cục bộ đọc lại không khớp")
+        for m in tar:
+            if not m.isfile():
+                continue
+            f, h, n = tar.extractfile(m), hashlib.sha256(), 0
+            while k := f.read(KHOI):
+                h.update(k)
+                n += len(k)
+            if m.name == "MANIFEST.json":
+                continue
+            thay[m.name] = (h.hexdigest(), n)
+    if thay != can:
+        raise nc.LoiNho("gói cục bộ đọc lại không khớp manifest")
+
+
+def _ten_ho_so(bot, lam_viec):
+    """Tên các hồ sơ của bot (tệp chính, lưu trữ, bản kê) để giữ khóa từng hồ sơ khi chụp."""
+    goc = Path(bot) / "memory" / "ho-so"
+    ten = {p.stem for p in goc.glob("*.md")} | {p.stem for p in (goc / "luu-tru").glob("*.md")}
+    tien_to = f"ho-so--{Path(bot).name}--"
+    ten |= {p.stem[len(tien_to):] for p in (Path(lam_viec) / "so-dong").glob(f"{tien_to}*.json")}
+    return sorted(f"{tien_to}{t}" for t in ten)
 
 
 def chep(bot, drive, lam_viec, du_trong_drive=DU_TRONG_DRIVE, bay_gio=None):
@@ -119,9 +185,13 @@ def chep(bot, drive, lam_viec, du_trong_drive=DU_TRONG_DRIVE, bay_gio=None):
     loi = an_toan.kiem_tach_roi(drive, lam_viec)
     if loi:
         raise nc.LoiNho(loi)
+    if not drive.is_dir():  # Drive chưa gắn hay sai đường: không tự tạo gốc giả
+        raise nc.LoiNho(f"Drive vắng: {drive}")
     if not (bot / "memory").is_dir() and not (bot / "MEMORY.md").is_file():
         raise nc.LoiNho(f"không thấy MEMORY.md hay memory/ trong {bot}")
-    with nc.giu_khoa(lam_viec, "chep-nho"):
+    with nc.giu_khoa(lam_viec, "chep-nho"), contextlib.ExitStack() as khoa:
+        for t in _ten_ho_so(bot, lam_viec):  # chụp cặp hồ sơ + bản kê nhất quán: không chen giữa một lượt ghi
+            khoa.enter_context(nc.giu_khoa(lam_viec, t))
         tep, canh = gom(bot, lam_viec)
         bam = bam_noi_dung(tep)
         thu_muc = drive / "nho" / ten_bot
@@ -139,17 +209,21 @@ def chep(bot, drive, lam_viec, du_trong_drive=DU_TRONG_DRIVE, bay_gio=None):
             return {"ma": 0, "goi": None, "bam": bam, "canh_bao": canh}
         lam = lam_viec / "lam-nho"
         lam.mkdir(parents=True, exist_ok=True)
-        tar_tam = lam / f"nho-{os.getpid()}-{bam[:12]}.tar.zst"
+        for t in lam.glob("nho-*.tar.zst"):  # gói cục bộ sót của lượt trước (tắt máy); đang giữ khóa chep-nho
+            an_toan.trong_lam_viec(t, lam_viec, drive)
+            os.remove(duong_dai(t))
+        tar_tam = lam / f"nho-{uuid.uuid4().hex}.tar.zst"
         try:
             _dong_goi(tep, tar_tam, bam)
-            bam_tar, n = an_toan._bam_tep(tar_tam)
+            bam_tar, n = _bam_tep(tar_tam)
             thu_muc.mkdir(parents=True, exist_ok=True)
             if shutil.disk_usage(thu_muc).free < n + du_trong_drive:
                 raise nc.LoiNho(f"Drive còn dưới {(n + du_trong_drive) / 1e9:.1f} GB: chưa đưa gói lên")
             luc = bay_gio or datetime.now(VN)
             ten = f"nho-{luc:%Y%m%d-%H%M%S}-{bam[:12]}.tar.zst"
             nhat_ky = an_toan.NhatKyTam(lam)  # nhật ký riêng, không chung với lượt chép hội thoại
-            nhat_ky.don()
+            _, loi_don, canh_don = nhat_ky.don()
+            canh += [f"dọn tệp tạm Drive: {x}" for x in loi_don + canh_don]
             an_toan.tao_moi(tar_tam, bam_tar, n, thu_muc / ten, nhat_ky)
         finally:
             if os.path.exists(duong_dai(tar_tam)):

@@ -315,7 +315,7 @@ def test_phien_dang_chay_khong_co_trong_tep_goc(m, sai):
 
 # ---- nguồn PR/commit: kiểm mạng lúc ghi, ngoại tuyến so băm đã lưu
 def _gh_pr(m, than):
-    m.gh = {"repos/chu/kho/issues/7": {"title": "t", "body": than, "pull_request": {}},
+    m.gh = {"repos/chu/kho/issues/7": {"number": 7, "title": "t", "body": than, "pull_request": {}},
             "repos/chu/kho/issues/7/comments": [[{"body": "bình luận"}]],
             "repos/chu/kho/pulls/7/reviews": [[]], "repos/chu/kho/pulls/7/comments": [[]]}
 
@@ -442,6 +442,7 @@ def test_khoi_tao_lai_can_xac_nhan(m, sai):
 
 
 def _sao_luu(m):
+    (m.tmp / "drive").mkdir(exist_ok=True)
     chep_nho.chep(m.bot, m.tmp / "drive", m.lv, du_trong_drive=0, bay_gio=datetime(2026, 6, 15, 1, 0, 0))
     return str(_goi_nho(m.tmp / "drive")[0])
 
@@ -449,8 +450,8 @@ def _sao_luu(m):
 def test_khoi_tao_lai_ban_ke_con_tot(m, sai):
     _co_du(m)
     goi = _sao_luu(m)
-    them = "- C-9 [NGƯỜI DÙNG] «một quyết định thêm tay không qua công cụ» — 2026-06-14 — phien:" + K1
-    m.viet(m.dong() + [them])  # thêm tay rồi định «dựng lại» để bản kê nhận dòng đó
+    i = m.dong().index("## Đã bác và vì sao")  # dòng thêm tay đúng dạng, nguồn đúng: chỉ phép «bản kê còn tốt» chặn
+    m.viet(m.dong()[:i] + [f"- C-9 [NGƯỜI DÙNG] «{CAU_2}» — 2026-06-14 — phien:{K2}"] + m.dong()[i:])
     assert (m.chay("khoi-tao-lai", TEN, "--xac-nhan", "--tu-goi", goi) == 1) != sai
     assert m.chay("kiem", TEN) == 1
 
@@ -669,6 +670,7 @@ def nho(tmp_path):
     (lv / "so-dong").mkdir(parents=True)
     (lv / "so-dong" / "x.json").write_text("{}", encoding="utf-8")
     (lv / nc.TEN_NGUON_XAC_MINH).write_text('{"muc": []}', encoding="utf-8")
+    (tmp_path / "drive").mkdir()
     return bot, tmp_path / "drive", lv
 
 
@@ -782,3 +784,220 @@ def test_tep_mau_dung_dang(tmp_path):
     ho.du_luu = None
     loi, _, theo_muc = ho_so.kiem_dang(ho, date(2026, 6, 15))
     assert loi == [] and ho_so.hieu_luc(theo_muc) == ({"C-1": "C-3"}, {"B-1": "B-2"})
+
+
+
+# ================================================================ kiểm mù 716ad05 (Neon, Helium)
+# ---- lỗi lặp «đường dựng lại bản kê nhận nội dung chưa kiểm» (Opus NẶNG → Neon NẶNG 1, 2, Helium VỪA 1):
+#      gốc chung: bản kê ghi ra không qua đủ phép kiểm. Chặn: khoi-tao-lai chạy kiem_day_du trước khi ghi, _ghi giữ
+#      mọi trường của bản kê; phép thử dưới đây bắt bất biến «dựng lại thành công thì kiem đạt và còn báo».
+def test_khoi_tao_lai_con_bao_sau_lan_ghi_ke(m, sai):
+    _co_du(m)
+    goi = _sao_luu(m)
+    nc.duong_so(m.lv, f"ho-so--bot-thu--{TEN}").unlink()
+    assert m.chay("khoi-tao-lai", TEN, "--xac-nhan", "--tu-goi", goi) == 0, m.ra
+    assert m.chay("them-cho", TEN, "--noi-dung", "việc sau dựng lại", "--ngay", "2026-06-15") == 0, m.ra
+    assert (m.chay("kiem", TEN) == 0 and "dựng lại" in m.ra) != sai
+
+
+def _them_sau_sao_luu(m, kieu):
+    if kieu == "suy-ra-trong-chot":
+        m.viet(m.dong()[:m.dong().index("## Đã bác và vì sao")] + [
+            f"- C-9 [SUY RA] «{CAU_1}» — 2026-06-14 — phien:{K1}"] + m.dong()[m.dong().index("## Đã bác và vì sao"):])
+    elif kieu == "mot-tu":
+        m.viet(m.dong() + ["rác"])
+    elif kieu == "d-thieu-xong":
+        m.luu.parent.mkdir(parents=True, exist_ok=True)
+        m.viet([ho_so.tieu_de_luu(TEN), "- D-8 việc chưa xong — 2026-06-14"], m.luu)
+    elif kieu == "chot-nguon-gia":
+        i = m.dong().index("## Đã bác và vì sao")
+        m.viet(m.dong()[:i] + [f"- C-9 [NGƯỜI DÙNG] «câu không ai nói trong phiên này cả» — 2026-06-14 — phien:{K1}"]
+               + m.dong()[i:])
+
+
+@pytest.mark.parametrize("kieu", ["suy-ra-trong-chot", "mot-tu", "d-thieu-xong", "chot-nguon-gia"])
+def test_khoi_tao_lai_kiem_du(m, kieu, sai):
+    _co_du(m)
+    goi = _sao_luu(m)
+    _them_sau_sao_luu(m, kieu)
+    nc.duong_so(m.lv, f"ho-so--bot-thu--{TEN}").unlink()
+    assert (m.chay("khoi-tao-lai", TEN, "--xac-nhan", "--tu-goi", goi) == 1
+            and not nc.duong_so(m.lv, f"ho-so--bot-thu--{TEN}").exists()) != sai
+
+
+def _goi_gia(m, ban_ke):
+    import io
+    p = m.tmp / "gia.tar.zst"
+    du = json.dumps(ban_ke).encode()
+    with tarfile.open(p, "w:zst") as t:
+        ti = tarfile.TarInfo(f"lam-viec/so-dong/ho-so--bot-thu--{TEN}.json")
+        ti.size = len(du)
+        t.addfile(ti, io.BytesIO(du))
+    return str(p)
+
+
+@pytest.mark.parametrize("hong", ["thieu-bam", "dang-ghi"])
+def test_khoi_tao_lai_ban_sao_hong(m, hong, sai):
+    _co_du(m)
+    o = json.loads(nc.duong_so(m.lv, f"ho-so--bot-thu--{TEN}").read_text("utf-8"))
+    if hong == "thieu-bam":
+        del o["dong"][0]["bam"]
+    else:
+        o["dang_ghi"] = {"tep": [{"duong": "x", "nhan": "chinh", "truoc": None, "sau": "y", "noi_dung": ""}],
+                         "dong_truoc": []}
+    goi = _goi_gia(m, o)
+    nc.duong_so(m.lv, f"ho-so--bot-thu--{TEN}").unlink()
+    assert (m.chay("khoi-tao-lai", TEN, "--xac-nhan", "--tu-goi", goi) == 1 and "Traceback" not in m.ra) != sai
+
+
+# ---- lỗi lặp «tách mã dòng bằng split rời rạc văng IndexError» (Neon NẶNG 2b, NHẸ 1): một hàm ma_dong, quét mã
+def test_xem_dong_mot_tu(m, sai):
+    _co_du(m)
+    m.viet(m.dong() + ["rác"])
+    assert (m.chay("xem", TEN) == 1) != sai
+
+
+def tim_tach_ma_roi(ma):
+    """Chỗ lấy mã dòng bằng `.split(" ")[1]` ngoài ho_so.ma_dong (đã văng IndexError hai lần)."""
+    return [i for i, d in enumerate(ma.splitlines(), 1) if '.split(" ")[1]' in d]
+
+
+def test_quet_tach_ma_roi(sai):
+    ma = (Path(__file__).parent / "cong-cu" / "ho_so.py").read_text("utf-8")
+    assert (tim_tach_ma_roi(ma) == [] and tim_tach_ma_roi('x = d.split(" ")[1]\n') == [1]) != sai
+
+
+# ---- Neon VỪA 1, Helium NHẸ 5c: Đã bác nguồn PR/commit phải có thật
+def test_bac_nguon_pr_co_that(m):
+    _co_du(m)
+    _gh_pr(m, "thân PR")
+    assert m.chay("them-bac", TEN, "--phuong-an", "x", "--boi", "người dùng", "--ngay", "2026-06-14",
+                  "--ly-do", "y", "--nguon", "chu/kho#7") == 0, m.ra
+    m.gh = {}
+    assert m.chay("kiem", TEN) == 0, m.ra
+
+
+@pytest.mark.parametrize("nguon", ["chu/kho#8", "chu/kho@abcdef1"])
+def test_bac_nguon_mang_khong_co(m, nguon, sai):
+    _co_du(m)
+    m.gh = {}
+    assert (m.chay("them-bac", TEN, "--phuong-an", "x", "--boi", "người dùng", "--ngay", "2026-06-14",
+                   "--ly-do", "y", "--nguon", nguon) == 1) != sai
+
+
+# ---- lỗi lặp «một đường ghi quên kiểm tách Drive» (Opus NHẸ → Neon VỪA 2): chặn tại ghi_an_toan và giu_khoa
+def test_ghi_an_toan_tu_choi_drive(tmp_path, monkeypatch, sai):
+    monkeypatch.setenv("BO_NHO_DRIVE", str(tmp_path / "drive"))
+    (tmp_path / "drive" / "x").mkdir(parents=True)
+    try:
+        nc.ghi_an_toan(tmp_path / "drive" / "x" / "a.json", b"{}", None)
+        ghi = True
+    except nc.LoiNho:
+        ghi = False
+    assert (not ghi and not (tmp_path / "drive" / "x" / "a.json").exists()) != sai
+
+
+def test_kiem_mang_lam_viec_trong_drive(m, monkeypatch, sai):
+    _co_du(m)
+    monkeypatch.setenv("BO_NHO_DRIVE", str(m.lv))
+    assert (m.chay("kiem", TEN, "--kiem-mang") == 1) != sai
+
+
+# ---- Neon VỪA 3, Helium VỪA 4: tệp phiên .zst đọc bằng một bộ đọc chung, lỗi giải nén thành mã 1
+K_ZST = f"codex/2026/06/14/rollout-x-{U}000000000003.jsonl.zst"
+
+
+def test_phien_zst_hong_ma_1(m, sai):
+    m.tao()
+    (m.phien / K_ZST).parent.mkdir(parents=True, exist_ok=True)
+    (m.phien / K_ZST).write_bytes(b"\x28\xb5\x2f\xfd" + b"\xff" * 40)  # khung zstd hỏng: ZstdError, không phải EOFError
+    assert (_chot(m, CAU_MOI, "2026-06-14", f"phien:{K_ZST}") == 1 and "không đọc được tệp phiên" in m.ra) != sai
+
+
+def test_hoi_phien_zst(m, sai):
+    from compression import zstd
+    m.tao()
+    k = f"claude/du-an-gia/{U}000000000004.jsonl.zst"
+    (m.phien / k).parent.mkdir(parents=True, exist_ok=True)
+    _hoi(m)
+    (m.phien / k).write_bytes(zstd.compress((m.phien / K2).read_bytes()))
+    assert (_chot(m, "Phương án A", "2026-06-14", f"hoi:{k}:{U}0000000000aa", "--cau", "Chọn cách lưu nào?")
+            == 0) != sai
+
+
+# ---- Helium NHẸ 3: dấu tác tử neo theo dòng chữ ký, nhắc tên lệnh trong thân PR không bị loại
+def test_nguon_pr_nhac_ten_lenh(m, sai):
+    m.tao()
+    _gh_pr(m, f"{CAU_1}. Đã thử bằng orca orchestration check.")
+    assert (_chot(m, CAU_1, "2026-06-14", "chu/kho#7") == 0) != sai
+
+
+# ---- Helium NHẸ 4: bộ đệm xác minh chỉ lưu sau khi ghi xong
+def test_bo_dem_khong_mo_coi(m, monkeypatch, sai):
+    m.tao()
+    _hoi(m)
+    monkeypatch.setattr(nc, "ghi_co_ban_ke", lambda *a, **k: (_ for _ in ()).throw(nc.LoiNho("ghi hỏng (giả)")))
+    assert _chot(m, "Phương án A", "2026-06-14", f"hoi:{K2}:{U}0000000000aa", "--cau", "Chọn cách lưu nào?") == 1
+    assert (nc.doc_nguon_xac_minh(m.lv)[0] == []) != sai
+
+
+# ---- Neon VỪA 4, NHẸ 2, Helium VỪA 2, VỪA 3, NHẸ 1: chep_nho
+def test_chep_nho_drive_vang(nho, sai):
+    bot, drive, lv = nho
+    drive.rmdir()
+    try:
+        chep_nho.chep(bot, drive, lv, du_trong_drive=0)
+        dung = False
+    except nc.LoiNho:
+        dung = True
+    assert (dung and not drive.exists()) != sai
+
+
+def test_chep_nho_don_goi_cuc_bo_sot(nho, sai):
+    bot, drive, lv = nho
+    (lv / "lam-nho").mkdir()
+    sot = lv / "lam-nho" / "nho-123-abc.tar.zst"
+    sot.write_bytes(b"do dang")
+    chep_nho.chep(bot, drive, lv, du_trong_drive=0)
+    assert (not sot.exists()) != sai
+
+
+def test_chep_nho_cho_khoa_ho_so(nho, sai):
+    bot, drive, lv = nho
+    with nc.giu_khoa(lv, "ho-so--bot-thu--a--b"):  # ho_so.py đang ghi hồ sơ a--b
+        try:
+            chep_nho.chep(bot, drive, lv, du_trong_drive=0)
+            chep = True
+        except nc.LoiNho:
+            chep = False
+    assert (not chep and _goi_nho(drive) == []) != sai
+
+
+def test_chep_nho_tep_doi_luc_dong_goi(nho, monkeypatch, sai):
+    bot, drive, lv = nho
+    goc = chep_nho.gom
+
+    def gom_roi_sua(b, l):
+        tep, canh = goc(b, l)
+        (bot / "MEMORY.md").write_text("mục lục tự đặt, sửa chen\n", encoding="utf-8")
+        return tep, canh
+
+    monkeypatch.setattr(chep_nho, "gom", gom_roi_sua)
+    try:
+        chep_nho.chep(bot, drive, lv, du_trong_drive=0)
+        dung = False
+    except nc.LoiNho:
+        dung = True
+    assert (dung and _goi_nho(drive) == []) != sai
+
+
+def test_chep_nho_tep_tam_bien_mat(tmp_path):
+    ra, canh = {}, []
+    chep_nho._gom_tep(tmp_path / "khong-co.ghi-tam", "x", ra, canh)  # bị xóa giữa lúc liệt kê và lúc xem
+    assert ra == {} and canh == []
+
+
+def test_chep_nho_khong_giu_noi_dung(nho):
+    bot, _, lv = nho
+    tep, _ = chep_nho.gom(bot, lv)
+    assert all(isinstance(v, tuple) and len(v) == 3 and isinstance(v[0], str) for v in tep.values())
