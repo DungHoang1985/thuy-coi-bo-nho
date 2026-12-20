@@ -1,6 +1,6 @@
 # Thiết kế việc 2 · Hồ sơ theo dự án/việc thay bàn giao theo ngày
 
-Bản 2 (21/12/2026), sau kiểm mù. Chưa viết mã. Phần chung (ghi an toàn, sổ dòng chỉ thêm, nguồn, riêng tư, sao
+Bản 3 (21/12/2026), sau xác nhận hẹp bản 2. Chưa viết mã. Phần chung (ghi an toàn, sổ dòng chỉ thêm, nguồn, riêng tư, sao
 lưu Drive) ở `docs/THIET-KE-CHUNG-2-5.md`. Số đo 21/12: 35 tệp nhớ, 22 tệp đặt tên theo ngày.
 
 ## Mục tiêu
@@ -28,9 +28,10 @@ Phiên sau tìm được «đã chốt gì, đã bác gì và vì sao» theo VI�
 - Lỗi đã mắc: trước việc 5 dùng dạng tạm (phần chung, mục phụ thuộc), sau đó là `BH-<số>`.
 
 ## Bất biến
-1. Đã chốt chỉ nhận `[NGƯỜI DÙNG]` có nguồn kiểm được. Trích đoạn nằm trong ĐÚNG phiên ghi trên dòng, đủ 4 từ và
-   16 ký tự, khớp nguyên văn NFC.
-2. Đã chốt và Đã bác chỉ thêm. Không xóa, không sửa, không chuyển lưu trữ. Đã bác luôn nằm trọn trong tệp chính.
+1. Đã chốt chỉ nhận `[NGƯỜI DÙNG]` có nguồn kiểm được theo phần chung 3. Nguồn `phien:` có trích đoạn nằm trong
+   ĐÚNG phiên ghi trên dòng, đủ 4 từ và 16 ký tự, khớp nguyên văn NFC.
+2. Đã chốt và Đã bác chỉ thêm. Không xóa, không sửa, không chuyển lưu trữ (`cho_phep_chuyen=False`). Đã bác luôn
+   nằm trọn trong tệp chính.
 3. Chỉ «Đang chờ» đã xong được chuyển NGUYÊN VĂN sang `ho-so/luu-tru/<tên>.md` (băm dòng phải có ở tệp đích).
    Hồ sơ quá 400 dòng thì báo để tách việc, không tự cắt.
 4. Công cụ không sửa, không xóa tệp bàn giao cũ.
@@ -48,9 +49,13 @@ Phiên sau tìm được «đã chốt gì, đã bác gì và vì sao» theo VI�
 - Nguồn:
   - Ca sai: thiếu nguồn; trích đoạn có ở phiên KHÁC; trích dưới 4 từ; lệch dấu; `[SUY RA]` trong Đã chốt; dòng
     Đã chốt không nhãn.
-  - Ca đúng: `hoi:` với bản ghi hộp hỏi giả; `[CHỜ CHỈ MỤC]` còn hạn đạt, quá hạn trượt.
+  - Ca đúng: `hoi:` với bản ghi hộp hỏi giả, phương án 2 từ.
+  - Phiên chưa vào chỉ mục: dòng ghi 1 ngày trước thì mã 0 kèm cảnh báo; 3 ngày trước thì mã 1; ngày tương lai
+    thì mã 1.
+  - Nguồn PR: trích đoạn khác băm đã lưu thì trượt ngoại tuyến.
   - CI dùng chỉ mục và tệp phiên giả qua `--chi-muc <tệp>` và `--nguon-phien <thư mục>`.
-- Chỉ thêm. Ca sai: xóa, hay sửa tại chỗ, một dòng Đã chốt hoặc Đã bác; chuyển dòng Đã bác sang `luu-tru/`.
+- Chỉ thêm. Ca sai: xóa, hay sửa tại chỗ, một dòng Đã chốt hoặc Đã bác; chuyển NGUYÊN VĂN dòng Đã chốt hay Đã bác
+  sang `luu-tru/`. Đối chứng: chuyển Đang chờ đã xong thì đạt. Bản kê thiếu hay hỏng thì mã 1.
 - Ghi chen. Ca sai: tắt kiểm băm, phiên thứ hai ghi đè.
 - Thay thế. Ca sai: `xem` vẫn hiện dòng đã bị `THAY CHO`.
 - Thử dùng: dựng hồ sơ 3 dự án có nhiều bàn giao nhất, từng hồ sơ có người duyệt. Bên soát đặt 10 câu:

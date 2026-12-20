@@ -38,3 +38,28 @@ Thiết kế dài hơn một trang sau khi sửa: 63–88 dòng mỗi việc. Ph
 | 27 | Lõi không tự nạp; mã BH trùng; chuyển bài báo mất giả; gộp làm đứt liên kết; ghi trùng tăng giả (Neon VỪA; Helium VỪA, NHẸ) | Sửa: dòng chỉ dẫn trong mục lục và ca thử nạp. Cấp `max + 1` trong khóa, không tái dùng. Bản kê toàn sổ. `da-gop-vao`. Khóa chống trùng. | V5 «Nạp lõi», «Ghi và đếm», «Luật» |
 | 28 | «Thêm một bỏ một» đẩy rơi bài an toàn (Helium VỪA) | Sửa: nhóm ưu tiên `an-toan` không bị đẩy; hợp nhất hay xin ngoại lệ có hạn | V5 «Luật» |
 | 29 | Ghi chen chưa thành bất biến và chưa có phép thử; sổ thật chưa bị chặn khỏi repo (Helium VỪA) | Sửa: dùng chung `nho_chung.py`; phép thử hai phiên `tao` cùng lúc; `kiem_rieng_tu.py` chặn `bai-hoc/` | CHUNG mục 1, «Riêng tư»; V5 phép thử |
+
+## Bản 3 · Xác nhận hẹp bản 2 (`e9aa6e7`)
+
+Neon 9 điểm (3 NẶNG, 5 VỪA, 1 NHẸ), Helium 11 điểm (6 VỪA, 5 NHẸ): 20 điểm, gộp trùng còn 12 nhóm. Cả hai bên
+chấp nhận điểm bác đánh số ở bản 2.
+
+Kết quả: sửa cả 20, bác 0. Theo hướng ưu tiên đơn giản, hai nhóm (1, 2) được xử lý bằng THU HẸP:
+- bỏ hẳn nhãn tạm `[CHỜ CHỈ MỤC]`;
+- gộp mọi trường hợp đầu vào không chắc của hook về một luật im lặng.
+Cả hai thay cho việc thêm ràng buộc mới.
+
+| # | Điểm (nguồn, mức) | Xử lý | Chỗ sửa · Dẫn chứng |
+|---|---|---|---|
+| 1 | `[CHỜ CHỈ MỤC]` không gỡ được vì dòng chỉ thêm; ngày tương lai (Neon NẶNG; Helium VỪA) | THU HẸP: bỏ nhãn tạm. Dòng ghi `phien:<khóa>` bình thường; `kiem` cho ân hạn 2 ngày tính theo `<ngày>` trên dòng khi khóa chưa vào chỉ mục (cảnh báo, mã 0), quá hạn mã 1. Ngày sau hôm nay theo `chung.VN` thì mã 1. Không bao giờ phải sửa dòng. | CHUNG mục 3; V2 phép thử |
+| 2 | Hợp đồng hook tự mâu thuẫn (in giờ hay im khi đầu vào hỏng); chuỗi dài làm chậm lọc (Neon NẶNG; Helium VỪA, NHẸ) | THU HẸP: một luật. `stdin` rỗng, hỏng, quá 64 KiB, hay `prompt` quá 50 KiB thì mã 0, không in. Lọc tin máy chỉ chạy trên chuỗi đã chặn cỡ. | V4 «Hợp đồng», «Lọc tin máy», phép thử (`stdout` rỗng) |
+| 3 | Luật 30 ngày đọc `hook-thong-ke` tự mâu thuẫn; `mem` không có bằng chứng chạy (Neon NẶNG; Helium VỪA) | Sửa: `_chay.txt` (nhịp tim mỗi ngày, kể cả 0 khớp) tách khỏi `<mã cụm>.txt` (ngày khớp gần nhất). Điều kiện riêng cho `hook` và `mem`. Nhịp tim cũ thì báo hỏng, không đề xuất. | V4 «Phản xạ»; V5 «Luật», phép thử |
+| 4 | `chep_nho.py` chưa chốt thư mục đích, cách băm, `NhatKyTam`; thiếu `so-dong/`, `phan-xa.json` (Neon VỪA; Helium NHẸ) | Sửa: `<drive>/nho/`; băm tất định từ danh sách `(đường, sha256)` đã sắp xếp; băm gần nhất ở `<lam_viec>/chep-nho.json`; `NhatKyTam`, kiểm chỗ trống, khóa; gói gồm cả `so-dong/`, `phan-xa.json`. | CHUNG «Sao lưu» · `goi.py:550-553` (`tep_la` chỉ quét `goi/`) |
+| 5 | `kiem --goc` một gốc không giải được cả tệp nháp lẫn tệp đã có (Neon VỪA) | Sửa: `--that` và `--nhap`; tên mới không trùng tên trong `--that`; sau `lap` chỉ kiểm `--that`. | V3 Quy trình 3 |
+| 6 | «Đúng một lần» trượt giả với dòng lặp hợp lệ; không kiểm dòng nằm đúng tệp `dich`; dòng cấu trúc mới; ngưỡng thử dùng tương đối có thể lọt (Neon VỪA; Helium VỪA) | Sửa: bảo toàn theo bội số; mã `chuyen` đúng tệp `dich`; danh sách mẫu dòng mới cho phép. Ngưỡng tuyệt đối: 18/20, lõi 100%, sau mốc 3/4, đã chuyển 9/10, cộng điều kiện không tệ hơn bản cũ. | V3 Bất biến 1, phép thử |
+| 7 | Nguồn `hoi:` có phương án ngắn hơn ngưỡng 4 từ; PR không lưu trích đoạn để kiểm ngoại tuyến (Neon VỪA) | Sửa: `hoi:` khớp nguyên văn phương án kèm tiêu đề câu hỏi, không áp ngưỡng. PR/commit lưu `(nguồn, trích đoạn, sha256)` lúc ghi; `kiem` ngoại tuyến so băm. | CHUNG mục 3; V2 phép thử |
+| 8 | Gộp giấu lần lặp; vòng gộp; chưa kiểm đích `mem`/`hook`; 4 KB mơ hồ; ngoại lệ chưa có định dạng; ánh xạ kho đặt đâu; bài `tat` chiếm chỗ lõi (Neon VỪA; Helium NHẸ) | Sửa: đếm lặp cộng các bài `da-gop-vao`; cấm vòng; kiểm tồn tại đích `mem` và `hook`. `<= 4000` byte UTF-8 và 15 bài ĐANG HIỆU LỰC. `ngoai-le-den: YYYY-MM-DD`. `<lam_viec>/anh-xa-kho.json`. Bài `tat`/`da-gop-vao` chuyển khỏi lõi. | V5 «Trường chan», «Ghi và đếm», «Luật», phép thử |
+| 9 | `TEP_CAM` thiếu vài tệp ngoài repo; bản kê thiếu hay hỏng bị coi là rỗng; UUID giả trong phép thử bị bắt nhầm (Neon NHẸ; Helium NHẸ) | Sửa: thêm `hook-thong-ke/`, `sao-luu/`, `khoa/`, `nguon-da-xac-minh.json`, `anh-xa-kho.json`. Bản kê thiếu hay hỏng thì mã 1, dựng lại bằng `khoi-tao-lai --xac-nhan` sau khi khôi phục. UUID giả có tiền tố `00000000-0000-4000-8000-`, được loại trừ. | CHUNG mục 2, «Riêng tư» |
+| 10 | Quy tắc chung cho chuyển dòng làm hở bất biến «không chuyển Đã chốt/Đã bác» (Helium VỪA) | Sửa: chính sách `cho_phep_chuyen` theo mục. Ca sai: chuyển nguyên văn Đã chốt/Đã bác. Đối chứng: Đang chờ đã xong. | CHUNG mục 2; V2 Bất biến 2, phép thử |
+| 11 | Băm cả khối bài học làm `chan`/`tat`/`gop` bị báo sửa tại chỗ (Helium VỪA) | Sửa: bản kê của sổ chỉ băm dòng mã và nguyên tắc cùng các dòng `gap`/`bat`. Đối chứng: chạy `chan`, `tat`, `gop` rồi `kiem` vẫn mã 0. | V5 «Ghi và đếm», phép thử |
+| 12 | `goi_nho.py co` mã 1 có thể chặn bước sao lưu nếu nối bằng điều kiện lỗi (Helium NHẸ) | Sửa: bước độc lập, chạy sau `dong-bo.py` và `chep_nho.py`, không nối bằng điều kiện lỗi | V3 «Chống phình lại» |

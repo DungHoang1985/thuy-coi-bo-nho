@@ -1,6 +1,6 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 05:10 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 06:00 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
@@ -13,10 +13,10 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 | Việc (docs/KE-HOACH.md) | Trạng thái |
 |---|---|
 | 1. Giữ + chỉ mục hội thoại | SẴN SÀNG GỘP về mã: PR nháp #1, nhánh `sua-kiem-mu-antigravity`. Neon DUYỆT `9cfa319`, Helium DUYỆT `8173ad7` (xác nhận hẹp lần 2), CI xanh. Chạy thật 21/12 đạt: đổi 0, mất 0, lạ 0, mã 0, `day_du=True`. Gộp do chủ máy hoặc Thủy Còi quyết. |
-| 2. Hồ sơ theo việc | Thiết kế bản 2 (sửa theo kiểm mù Neon + Helium), chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-2.md` + `docs/THIET-KE-CHUNG-2-5.md` |
-| 3. Gọt tệp nhớ chính < 25 KB | Thiết kế bản 2 (sửa theo kiểm mù Neon + Helium), chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-3.md` + `docs/THIET-KE-CHUNG-2-5.md` |
-| 4. Hook UserPromptSubmit | Thiết kế bản 2 (sửa theo kiểm mù Neon + Helium), chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-4.md` + `docs/THIET-KE-CHUNG-2-5.md` |
-| 5. Sổ bài học | Thiết kế bản 2 (sửa theo kiểm mù Neon + Helium), chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-5.md` + `docs/THIET-KE-CHUNG-2-5.md` |
+| 2. Hồ sơ theo việc | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-2.md` + `docs/THIET-KE-CHUNG-2-5.md` |
+| 3. Gọt tệp nhớ chính < 25 KB | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-3.md` + `docs/THIET-KE-CHUNG-2-5.md` |
+| 4. Hook UserPromptSubmit | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-4.md` + `docs/THIET-KE-CHUNG-2-5.md` |
+| 5. Sổ bài học | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-5.md` + `docs/THIET-KE-CHUNG-2-5.md` |
 
 ## Đã làm khi tách dự án (20/12/2026)
 
@@ -99,7 +99,10 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 ## Thiết kế việc 2–5 (PR nháp #2, nhánh `thiet-ke-viec-2-5`, 21/12/2026)
 
 - Bản 1 (`66d6800`): Neon và Helium cùng CHƯA DUYỆT (20 NẶNG, 25 VỪA, 6 NHẸ cộng lại).
-- Bản 2: gộp 51 điểm thành 29 nhóm, sửa 50, bác 1 (đánh số việc, có dẫn chứng). Bảng xử lý ở
+- Bản 2 (`e9aa6e7`): gộp 51 điểm thành 29 nhóm, sửa 50, bác 1 (đánh số việc, có dẫn chứng). Xác nhận hẹp: cả
+  hai CHƯA DUYỆT (Neon 3 NẶNG 5 VỪA 1 NHẸ; Helium 6 VỪA 5 NHẸ).
+- Bản 3: 20 điểm gộp thành 12 nhóm, sửa cả 20. Thu hẹp phạm vi ở hai chỗ thay vì thêm ràng buộc: bỏ nhãn
+  `[CHỜ CHỈ MỤC]`, và hook im lặng với mọi đầu vào không chắc. Bảng xử lý ở
   `docs/XU-LY-SOAT-THIET-KE-VIEC-2-5.md`. Phần dùng chung: `docs/THIET-KE-CHUNG-2-5.md`.
 - Thứ tự làm mã đã chốt trong thiết kế: 2 → 5 → 3 → 4. Luật đầu vào chống phình tệp nhớ chính bật ngay khi được
   duyệt.
