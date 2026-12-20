@@ -1,6 +1,6 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 03:20 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 04:00 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
@@ -13,10 +13,10 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 | Việc (docs/KE-HOACH.md) | Trạng thái |
 |---|---|
 | 1. Giữ + chỉ mục hội thoại | SẴN SÀNG GỘP về mã: PR nháp #1, nhánh `sua-kiem-mu-antigravity`. Neon DUYỆT `9cfa319`, Helium DUYỆT `8173ad7` (xác nhận hẹp lần 2), CI xanh. Chạy thật 21/12 đạt: đổi 0, mất 0, lạ 0, mã 0, `day_du=True`. Gộp do chủ máy hoặc Thủy Còi quyết. |
-| 2. Hồ sơ theo việc | Chưa làm |
-| 3. Gọt tệp nhớ chính < 25 KB | Chưa làm |
-| 4. Hook UserPromptSubmit | Chưa làm |
-| 5. Sổ bài học | Chưa làm |
+| 2. Hồ sơ theo việc | Thiết kế chờ soát: `docs/THIET-KE-VIEC-2.md` (nhánh `thiet-ke-viec-2-5`, PR nháp riêng) |
+| 3. Gọt tệp nhớ chính < 25 KB | Thiết kế chờ soát: `docs/THIET-KE-VIEC-3.md`. Đo 21/12: 32.029 byte, 76 dòng |
+| 4. Hook UserPromptSubmit | Thiết kế chờ soát: `docs/THIET-KE-VIEC-4.md` (chưa đụng cấu hình) |
+| 5. Sổ bài học | Thiết kế chờ soát: `docs/THIET-KE-VIEC-5.md` |
 
 ## Đã làm khi tách dự án (20/12/2026)
 

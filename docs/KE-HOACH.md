@@ -21,15 +21,16 @@ dai». Chủ máy duyệt làm cả 5 việc. Số đo dưới đây là ảnh c
    → Đã làm theo hướng C: `docs/THIET-KE-HUONG-C.md`, các cách đã bỏ ở `docs/DA-BAC.md`.
 2. **Đổi bàn giao theo ngày sang hồ sơ theo dự án/việc.** Mỗi hồ sơ: Từ khóa · Mục tiêu · Đã chốt (nguyên văn
    người dùng) · Đã bác và vì sao · Lỗi đã mắc · Đang chờ · Nguồn (mã phiên). Tách «người dùng nói» với «tác
-   tử suy ra». Bàn giao của phiên chính vẫn giữ nhưng trỏ vào hồ sơ.
+   tử suy ra». Bàn giao của phiên chính vẫn giữ nhưng trỏ vào hồ sơ. → Thiết kế: `docs/THIET-KE-VIEC-2.md`.
 3. **Gọt tệp nhớ chính thành mục lục dưới 25 KB** theo quy trình bảo trì đợt 2: giữ đủ ý, thử bằng khoảng 20
-   câu hỏi trên phiên mới.
+   câu hỏi trên phiên mới. → Thiết kế: `docs/THIET-KE-VIEC-3.md`.
 4. **Hook `UserPromptSubmit`.** Báo giờ, thứ, buổi và khoảng cách từ lượt trước. Hook phản xạ: cụm từ →
    ĐƯỜNG DẪN tệp (không chèn nội dung; tối đa vài tệp; cụm dài, bỏ dấu, khớp cả từ; lỗi thì tự bỏ qua). Có phép
    thử và ca cố ý sai; chạy thử trên lịch sử lời người dùng để đếm khớp nhầm trước khi bật.
+   → Thiết kế: `docs/THIET-KE-VIEC-4.md`.
 5. **Sổ bài học riêng** (lõi + theo mảng). Mỗi bài: nguyên tắc · dấu hiệu sắp mắc · áp cho loại việc nào. Đếm
    lặp. Luật «thêm một bỏ một» với tệp nạp mọi phiên. Hook hay luật 30 ngày không bắt được lỗi nào thì tắt.
-   Chống làm đẹp chỉ số (tự hỏi: lười mà số đẹp thì ra hành vi gì).
+   Chống làm đẹp chỉ số (tự hỏi: lười mà số đẹp thì ra hành vi gì). → Thiết kế: `docs/THIET-KE-VIEC-5.md`.
 
 ## Không làm (đã nêu, chủ máy không phản đối)
 
