@@ -671,3 +671,15 @@ def test_mo_coi_tien_to_nguon_chua_chup_duoc(k, monkeypatch, sai):
     monkeypatch.setattr(goi, "chup", lambda *a, **kw: (_ for _ in ()).throw(PermissionError(13, "khóa giả")))
     k.chay()
     assert mo.exists() != sai
+
+
+def test_mo_coi_zstd_khong_cat_theo_dong(k, sai):
+    """Phản biện 716cd89: dữ liệu zstd không được so «tới hết dòng cuối» (byte 0x0A trong dữ liệu nén vô nghĩa)."""
+    dau = b"\x28\xb5\x2f\xfd" + b"nen gia\n"
+    dat(k.p, dau, T0)  # gói tốt có đúng phần «tới dòng cuối» của bản mồ côi
+    k.chay()
+    k.p.unlink()
+    mo = k.lv / "lam" / ("cho-" + "8" * 32)
+    dat(mo, dau + b"duoi nen")
+    k.chay()
+    assert mo.exists() != sai

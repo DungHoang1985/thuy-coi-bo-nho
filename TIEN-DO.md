@@ -50,7 +50,7 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
   `.jsonl.zst` cụt đã đứng yên 10 phút được lưu nguyên byte, `--kiem` báo `nen_cut`; đích dựng lại khác ổ bị
   từ chối sớm; README ghi khoảng chờ 1%.
 - Chặn lỗi lặp «phép thử xanh khi gỡ mã bảo vệ»: `cong-cu/dot_bien.py` (bước CI) gỡ 26 phần mã bảo vệ trên
-  bản sao, ca thường tương ứng phải trượt (33 đột biến). Mốc ca cố ý sai lên 158.
+  bản sao, ca thường tương ứng phải trượt (34 đột biến). Mốc ca cố ý sai lên 159.
 - `nen_cut` đọc từ bảng `nen_cut` của danh mục (ghi lúc chép), không giải nén mọi .zst mỗi lượt. Ghi đè cùng cỡ
   được so lại nội dung trước khi báo (NTFS cập nhật mtime lúc đóng tệp). `tep_la`, `nen_cut`, `cho_mo_coi`
   vào nhóm «cần xử lý tay» (`can_xu_ly_tay`, `--kiem` in cách gỡ).

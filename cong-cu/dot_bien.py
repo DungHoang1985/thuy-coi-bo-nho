@@ -28,6 +28,7 @@ DOT_BIEN = [
     ("goi.py", "    if (n, sha) in da_luu:\n        return True\n", "", "mo_coi_da_luu_tren_drive"),
     ("goi.py", "        if 0 < n2 < n and (n2,", "        if (n2,", "mo_coi_khong_dong"),
     ("goi.py", "    if da_luu and not dau.startswith(_MA_ZSTD):", "    if False:", "mo_coi_da_luu_tren_drive"),
+    ("goi.py", "    if da_luu and not dau.startswith(_MA_ZSTD):", "    if da_luu:", "mo_coi_zstd_khong_cat"),
     ("goi.py", "            if _dau_trung(q, n, sha):\n                return True",
      "            if False:\n                return True", "don_rac_khi_drive_vang or don_mo_coi_giu"),
     ("goi.py", "if not _dau_trung(nguon, st.st_size, _bam_dau(p, st.st_size)):", "if True:",
