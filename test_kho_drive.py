@@ -1695,7 +1695,7 @@ CHO_PHEP = {
     "chi_muc.py": {"mo_db": ["os.rename@dinh-danh", "os.rename@cat", "sqlite3.connect@duong_dan"],
                    "_nhan_lich_cu": ["sqlite3.connect@mode=ro"]},
     "tra.py": {"mo_chi_muc": ["sqlite3.connect@mode=ro"]},
-    "cong-cu/do_dung_luong.py": {ham: ["open:ab@tep.open", "os.utime@(tep,"] for ham in ("do", "do_nghi")},
+    "cong-cu/do_dung_luong.py": {ham: ["open:ab@tep.open", "os.utime@(tep,"] for ham in ("_do", "do_nghi")},
     "cong-cu/kiem_tang_them.py": {"main": ["subprocess.run@dong-bo.py"]},
     "cong-cu/kiem_rieng_tu.py": {"quet": ["subprocess.run@ls-files"]},  # chỉ đọc danh sách tệp git
     # Chỉ ghi bản sao trong thư mục tạm của chính nó (tam / ...), không đụng tệp của kho.
