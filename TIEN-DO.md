@@ -1,6 +1,6 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 21:50 ngày 20/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 03:20 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
@@ -12,7 +12,7 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 
 | Việc (docs/KE-HOACH.md) | Trạng thái |
 |---|---|
-| 1. Giữ + chỉ mục hội thoại | Đã làm, hướng C (commit `0218cab` trước khi tách dự án). Kiểm mù Duet trên `0218cab` đang chờ kết quả lúc tách. |
+| 1. Giữ + chỉ mục hội thoại | SẴN SÀNG GỘP về mã: PR nháp #1, nhánh `sua-kiem-mu-antigravity`. Neon DUYỆT `9cfa319`, Helium DUYỆT `8173ad7` (xác nhận hẹp lần 2), CI xanh. Chạy thật 21/12 đạt: đổi 0, mất 0, lạ 0, mã 0, `day_du=True`. Gộp do chủ máy hoặc Thủy Còi quyết. |
 | 2. Hồ sơ theo việc | Chưa làm |
 | 3. Gọt tệp nhớ chính < 25 KB | Chưa làm |
 | 4. Hook UserPromptSubmit | Chưa làm |
@@ -32,12 +32,78 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 
 - https://github.com/DungHoang1985/thuy-coi-bo-nho — công khai từ một commit gốc duy nhất; CI `kiem-thu` xanh.
 - Nhánh `lich-su-rieng` trên máy giữ lịch sử phát triển cũ (có email cá nhân, mã phiên trong lời commit):
-  KHÔNG BAO GIỜ đẩy lên. Chỉ đẩy `main`. Sau mỗi lần đẩy kiểm `git ls-remote origin` chỉ có `main`.
+  KHÔNG BAO GIỜ đẩy lên. Lần sửa kiểm mù chỉ đẩy nhánh PR được giao từ `main` công khai. Kiểm tra các nhánh từ xa sau khi đẩy.
 - Commit trên repo này dùng email ẩn của GitHub (đặt trong cấu hình git cục bộ của kho), không thêm dòng mã phiên.
+
+## Lượt sửa sau `e1b9c4e` (20/12/2026): Antigravity xác nhận hẹp, Helium, Duet, phản biện
+
+- Antigravity (CHƯA DUYỆT, 1 nặng 1 vừa 2 nhẹ): so cỡ đã thấy cả khi chưa băm (`_giu_nguon`,
+  `Kho.doi_chieu`); `_don_lam` chạy đầu lượt, lỗi xóa từng tệp chỉ thành cảnh báo; dựng lại vẫn ghi phần đọc
+  được; `trang-thai.json` đọc qua `duong_dai`, hỏng hay không phải đối tượng thì ghi lại.
+- Helium (0218cab): đã có từ trước: 1 (hết chỗ đi tiếp), 4 (băm kho một lần), 16b (khóa dùng with).
+  Sửa: 5 gói lệch băm tên không vào dựng lại hay khôi phục; 6 ghi đè cùng cỡ lúc đọc thì không lưu;
+  7 tên lạ trong `goi/` báo `tep_la`; 8 `--chi-muc` mã 1 khi bản lưu cũ vắng/hỏng/cụt; 10 bool không là số;
+  12 hai MANIFEST.json là gói lỗi; 16c lịch Orca lỗi có cảnh báo.
+- Duet (PR #1) và phản biện 9ed1bc8: bản chờ mồ côi chỉ thu hồi khi chính nội dung đã có trong gói tốt trên
+  Drive (so tới hết dòng cuối chỉ khi có ít nhất một dòng và không phải dữ liệu zstd) hoặc là tiền tố byte phần
+  đã ghi nhận của một bản chờ còn trong danh mục (không so với nguồn sống), không thì giữ và báo `cho_mo_coi`;
+  `.jsonl.zst` cụt đã đứng yên 10 phút được lưu nguyên byte, `--kiem` báo `nen_cut`; đích dựng lại khác ổ bị
+  từ chối sớm; README ghi khoảng chờ 1%.
+- Chặn lỗi lặp «phép thử xanh khi gỡ mã bảo vệ»: `cong-cu/dot_bien.py` (bước CI) gỡ 26 phần mã bảo vệ trên
+  bản sao, ca thường tương ứng phải trượt (34 đột biến). Mốc ca cố ý sai lên 159.
+- `nen_cut` đọc từ bảng `nen_cut` của danh mục (ghi lúc chép), không giải nén mọi .zst mỗi lượt. Ghi đè cùng cỡ
+  được so lại nội dung trước khi báo (NTFS cập nhật mtime lúc đóng tệp). `tep_la`, `nen_cut`, `cho_mo_coi`
+  vào nhóm «cần xử lý tay» (`can_xu_ly_tay`, `--kiem` in cách gỡ).
+- Không đổi: lượt đầu sau nâng cấp danh mục đời 1 vẫn chụp tạm tệp cũ một lần (tránh phải đọc gói trước khi
+  chụp nguồn). Helium 3, 9, 11, 13–15, 17–20 không nằm trong danh sách ưu tiên; 3, 11, 19 đã sửa ở lượt Neon.
+- Sau khi mất danh mục, bản chờ cũ mà nội dung chưa có trên Drive và nguồn đã mất thành mồ côi: `--kiem` báo
+  `cho_mo_coi` tới khi người dùng đối chiếu rồi xóa tay (cố ý: không tự xóa thứ chưa chứng minh đã lưu).
+
+## Xác nhận hẹp `9cfa319` (Neon DUYỆT 2 nhẹ; Helium CHƯA DUYỆT 2 vừa 11 nhẹ) — đã xử lý trên nhánh
+
+- VỪA 1: bản chờ .zst cụt đã ghi nhận ở bảng `nen_cut` được đưa lên kể cả khi nguồn bị dọn lúc Drive vắng;
+  bản chờ .zst cụt của phiên bản cũ đưa lên khi đã đứng yên và nguồn đã mất (bản duy nhất còn lại).
+- VỪA 2: bỏ hẳn phép so «tới hết dòng cuối» khi thu hồi bản mồ côi (phần đuôi có thể chưa từng được lưu,
+  kể cả dòng JSON trọn thiếu «\n» hay khung zstd skippable). Chỉ còn: cả tệp trong gói tốt, tiền tố phần đã
+  ghi nhận của bản chờ trong danh mục, hoặc tệp rỗng.
+- Neon nhẹ 1 (bản mồ côi rỗng), nhẹ 2 (thu hồi thêm một lần trước khi đo chỗ): đã sửa, có ca thử.
+- Helium nhẹ đã sửa: 3 (nhớ băm bản mồ côi trong lượt; khớp chéo khóa giữ nguyên vì so nội dung byte, khóa nào
+  cũng là bản đã lưu), 4 (thiếu zstd: lỗi riêng `ThieuZstd`, không ghi nhận cụt), 5 (bản đã ghi nhận cụt không
+  kiểm khung lại, hết báo lặp), 6 (hòa `luc_ns` chọn bản dài hơn), 10 (orca trả mã
+  khác 0 thì cảnh báo), 11 (ghi vào trợ giúp `--kiem`: giữ khóa nên tạo thư mục và tệp khóa), 12 (bước đột
+  biến có `timeout=300`, treo tính là SỐNG), 13 (`kiem_tang_them.py` báo tệp mới lạ và trả 1;
+  `do_dung_luong.py` kiểm tham số).
+- Helium nhẹ không đổi, có lý do: 8 nhánh xz giữ preset 6 vì `MUC_NEN` mặc định 9 mà xz 9 cần khoảng 674 MiB
+  RAM khi nén, máy chủ máy thiếu RAM (nhánh này chỉ chạy khi Python thiếu zstd). 7 `tuoi_cho_giay` tính từ gói trước là cố ý, vì đó là khoảng thời gian dữ
+  liệu chỉ nằm trên máy (đúng thứ cần cảnh báo). 9 hạ `dang_ghi=0` ở đường nhanh là đúng nghĩa (gói chứa trọn
+  tệp hiện tại, đã so băm cả tệp) và chỉ ghi một lần, không phải mỗi lượt. 13 phần «đo dữ liệu khó nén» là việc
+  đo tay của công cụ đo, không phải mã bảo vệ: để lượt bảo trì sau.
+- Ca thử: 10 ca mới có đối chứng cố ý sai; bước đột biến 37 đột biến; mốc ca cố ý sai 168. Phản biện chỉ
+  đọc trên 3c4d7f5: DUYỆT (2 nhẹ đã xử lý: giữ preset xz 6, thêm ca nguồn đổi sau khi ghi nhận cụt).
+
+## Xác nhận hẹp lần 2 `8173ad7` (Helium DUYỆT, 2 nhẹ) và chạy thật (21/12/2026)
+
+- Nhẹ 1 (thu hồi bản mồ côi so `da_luu` gộp mọi khóa): giữ nguyên, có lý do. Phép so là nội dung byte trọn tệp;
+  trùng với mục của khóa nào thì byte đó cũng đã nằm trong gói tốt trên Drive.
+- Nhẹ 2: `cong-cu/do_dung_luong.py` có thêm ca dữ liệu khó nén và đếm tổng byte chép vào bản chờ. Đo 5 MiB khó
+  nén, nối 100 lượt: 264,8 MB chép vào `lam/cho-*` (chụp lại cả tệp mỗi lượt), 6 gói, 12,0 MB trên Drive
+  (2,3 lần nguồn). Ghi để cân nhắc khi làm tối ưu; không phải lỗi mất dữ liệu.
+- Chạy thật `kiem_tang_them.py --chay` qua `cho_may.py` (21/12, khoảng 02:00): CHƯA CHẠY ĐƯỢC. Lượt đứng đầu
+  hàng đợi khoảng 30 phút vì RAM trống 0,9–2,4 GB (hàng đợi cần 2,5 GB), rồi Claude Code dừng tiến trình vì máy
+  thiếu bộ nhớ. Lệnh chép chưa khởi động nên Drive không bị đụng.
+- Chạy lại sau khi đóng bớt tác tử (RAM trống khoảng 2,5 GB): Drive trước 3.057 tệp, sau 3.059 (thêm một gói
+  và manifest), đổi 0, mất 0, lạ 0, mã chép 0, `day_du=True`, 18 tệp vào gói, khoảng 4,8 MB, 47 giây.
+- Bài học: đo hay thử trên ổ D thì dùng `tempfile.TemporaryDirectory(dir=<thư mục con của dự án hay
+  D:/orca-migration>)`, không tạo hay xóa thư mục ngay dưới gốc `D:/` (Claude Code chặn `rmdir` ở đó).
 
 ## Đang chờ / việc kế
 
-- Kết quả kiểm mù `0218cab` (nếu có điểm phải sửa: sửa ở repo này, không ở kho cũ).
+- Việc 1: đã đủ tiêu chí xong (thiết kế duyệt, kiểm mù DUYỆT, CI xanh, chạy thật đạt). Chờ chủ máy hoặc Thủy Còi
+  gộp PR #1.
+  Sau khi gộp: xem `day_du` trong `trang-thai.json` mỗi lượt, kể cả khi mã thoát 0.
+- Việc 2–5 theo `docs/KE-HOACH.md`, theo thứ tự: 2 hồ sơ theo dự án/việc thay bàn giao theo ngày; 3 gọt tệp nhớ
+  chính dưới 25 KB; 4 hook `UserPromptSubmit` (giờ, phản xạ cụm từ → tệp; sao lưu `settings.json` trước, dùng
+  skill update-config); 5 sổ bài học riêng, đếm lặp. Mỗi việc: thiết kế ngắn `docs/THIET-KE-*.md` được bên soát
+  duyệt TRƯỚC khi viết mã; bên viết và bên kiểm mù khác mô hình.
 - Đề xuất skill dùng chung «tra hội thoại cũ» đã lập phiếu PĐX, chờ chủ máy duyệt.
 - Kho cũ giữ nguyên tới khi chủ máy cho dọn.
-- Việc 2–5: mỗi việc thiết kế ngắn trong `docs/` được duyệt trước khi viết mã.

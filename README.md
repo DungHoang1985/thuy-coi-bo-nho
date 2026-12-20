@@ -79,12 +79,24 @@ Thiếu bản ngoài thì lượt chép tạo bù từ gói tốt. Bản ngoài 
 
 - Lượt chép giữ khóa, ghi nhận nguồn trước khi cần Drive. Phiên vừa đổi trong 10 phút hoặc đang nối chỉ
   chụp JSONL tới cuối dòng hoàn chỉnh. Mọi phần đuôi chưa bảo vệ đều phải kiểm lại.
-- Giữ bản chờ `D:/bo-nho-chi-muc/lam/cho-*` và danh mục cùng nhau. Không dọn tay. Chỉ thay bản chờ
+- Giữ bản chờ `D:/bo-nho-chi-muc/lam/cho-*` và danh mục cùng nhau. Không dọn tay. Bản chờ không còn
+  hàng nào trong danh mục chỉ được tự thu hồi khi CẢ tệp đã có trong gói tốt trên Drive, là tiền tố byte
+  phần đã ghi nhận của một bản chờ còn trong danh mục, hoặc rỗng; không thì giữ và `--kiem` báo `cho_mo_coi` (đối chiếu với gói
+  trên Drive trước khi xóa tay). `tep_la`, `nen_cut`, `cho_mo_coi` cần xử lý tay: thử lại không gỡ được.
+  Tên lạ trong `goi/` (bản sao xung đột của Drive kiểu «… (1).tar.zst») báo `tep_la`. Chỉ thay bản chờ
   bằng bản đã ghi xuống đĩa, đọc lại, khớp tiền tố và ghi nhận trong giao dịch SQLite. Khi nguồn mất,
   chạy lại `--chep` để đưa bản chờ lên Drive rồi khôi phục. Phiên cụt, đổi tiền tố hoặc vắng vẫn báo
   động dù phiên bản trước đã có trong gói. Nếu nguồn vắng, kiểm tra cả trường hợp ứng dụng tự dọn.
-- Mỗi lượt tạo tối đa một gói tự đứng. Khi có dòng đầu, khi tệp yên 10 phút, khi thêm ít nhất 1 MiB
-  hoặc bản gói đã cũ 2 giờ, lượt chép sẽ đưa bản đầy đủ lên Drive. Chỉ hoãn phiên đang nối đúng tiền tố.
+- Mỗi lượt tạo tối đa một gói tự đứng. Lưu ngay dòng đầu. Phiên nối đúng tiền tố được hoãn khi
+  thêm dưới 1 MiB và gói gần nhất chưa đủ 2 giờ, nếu còn đang ghi hoặc phần nối chỉ bằng tối đa 1%
+  bản trong gói. Khi tệp yên 10 phút và phần nối lớn hơn 1%, chép ngay ở lượt kế. Khoảng mất: phần
+  nối không quá 1% của phiên đã nghỉ có thể chỉ nằm ở bản chờ trên máy tới 2 giờ; trong lúc đó `--kiem`
+  báo chưa đủ (`chua_luu`, `cho`). Tệp zstd thay đổi trong lúc đọc hoặc chưa đủ khung mà còn đang ghi
+  phải chờ lượt sau, có báo lỗi. Tệp zstd cụt đã đứng yên 10 phút được lưu nguyên byte (nguồn bị dọn
+  cũng không mất; nguồn bị dọn khi Drive vắng thì bản chờ vẫn lên ở lượt Drive về) và `--kiem` báo `nen_cut`
+  chừng nào nguồn còn đúng bản cụt đó. Cần Python 3.14 (`compression.zstd`): thiếu thì tệp .zst bị từ chối
+  và báo rõ, không đoán là cụt. Tệp JSONL đổi mà không
+  dài ra trong lúc đọc được so lại nội dung: khác bản chụp là bị ghi đè, không lưu, chờ lượt sau.
   Lịch chưa có trong các gói tốt được đóng bù kể cả khi các tệp hội thoại đứng yên.
 - Tệp tạm trên Drive được tạo độc quyền, kiểm băm rồi đổi tên không đè và đọc lại. Gói chưa kịp ghi
   danh mục được xác minh trước khi nhận lại. Giữ dự phòng 5 GB cộng hai lần cỡ tệp trên ổ làm việc
@@ -104,6 +116,11 @@ mốc chụp bằng gói hoặc bản chờ. Nếu mất cả ổ D thì phần 
 lỗi hoặc trước khi ghi bền, **không có mức tối đa bảo đảm**. Ngưỡng 1 MiB và 2 giờ chỉ được xét khi chạy.
 Một lượt có thể vượt ngưỡng ngay sau khi đọc. Thời gian chờ tính từ lúc tạo gói tốt làm mốc.
 
+Thử thêm 10 dòng ngắn cách nhau 11 phút trên phiên giả 985 KiB, tổng phần nối 290 byte.
+Bản trước tạo 11 gói (5.641.942 byte). Bản sửa tạo 1 gói trong 110 phút và đủ 2 gói sau lượt
+chạy ở giây 7.201 (1.025.789 byte, gồm cả manifest ngoài là 1.026.855 byte). Số byte có thể
+dao động nhẹ theo thời điểm đóng. Với nhiều phiên, ngưỡng tính riêng cho mỗi tệp.
+
 Đo 100 lượt nối JSONL giả (khoảng 1/6 dữ liệu ngẫu nhiên), sau đó thêm một lượt khi yên.
 Các cột dung lượng tính bằng byte trên kho giả, nén zstd mức 9.
 
@@ -121,11 +138,22 @@ Các cột dung lượng tính bằng byte trên kho giả, nén zstd mức 9.
   xanh. Xem trạng thái đồng bộ trong ứng dụng Google Drive; kiểm qua API Drive chưa làm (cần thư viện/khóa).
 - Nhật ký tệp tạm `tam-drive.txt`: mỗi tệp tạm ghi {tên, số byte, sha256} ngay sau khi tạo, «xong» ngay sau khi
   đổi tên hay tự dọn. Lượt sau đọc DẠNG BYTE, dòng hỏng bỏ qua; chỉ xóa tệp chưa «xong» khớp CẢ mẫu tên, số byte
-  và băm. Thư mục `lam/`: lượt sau chỉ dọn tên do công cụ đặt (`chup-`, `goi-`, `manifest-`, `xep-`, `dung-lai-`).
+  và băm. Trong `lam/` chỉ dọn tên tạm của công cụ. Chỉ thu hồi `cho-*` khớp mẫu khi có danh mục
+  tin cậy và không gốc Drive nào còn tham chiếu tới tệp đó.
 - Thư mục làm việc (`BO_NHO_LAM_VIEC`) nằm trong Drive hoặc ngược lại: từ chối chạy, mã ra 2.
 - Chỉ lưu `.jsonl` / `.jsonl.zst`; các tệp phụ của phiên (`tool-results`, ảnh, `.meta.json`) không lưu.
 
+Lệnh kiểm, khôi phục và dựng lại cùng giữ khóa với lượt chép. Trong một lượt chép, khi kiểm cuối
+có thể dùng lại kết quả đọc gói đã xác minh trong chính lượt đó nếu tên, băm danh mục và dấu
+nhận dạng tệp không đổi. Gói mới và gói đổi được đọc lại. Lệnh kiểm độc lập luôn đọc lại toàn kho.
+
 ## Chỉ mục
+
+`--chi-muc` giữ thông tin chép trong `trang-thai.json` và ghi `loi_chi_muc`, `luc_chi_muc` riêng.
+Dựng lại ghi vào cơ sở dữ liệu tạm, đóng rồi mới công bố tại đích mới (cùng ổ với thư mục làm việc).
+Bị ngắt giữa chừng thì không để tệp dở ở đích. Kho thiếu gói, gói hỏng hay tệp đọc lỗi: vẫn xuất phần
+đọc được, mã 1, `can_thu_lai` ghi rõ phần thiếu; thử lại thì dùng tên `--ra` mới. `--chi-muc` trả mã 1
+khi bản lưu cũ trong `hoi-thoai/` vắng, hỏng hay cụt.
 
 - Dựng từ nguồn trên máy như trước (cùng bản cũ trong `hoi-thoai/` nếu còn: bản đầy đủ, `.v-*`, `.cu-*`; không
   đọc `.n-*`). KHÔNG chép chỉ mục lên Drive nữa: `--dung-lai-chi-muc` dựng một chỉ mục MỚI chỉ từ các gói (đọc

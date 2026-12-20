@@ -62,11 +62,11 @@ CREATE TABLE IF NOT EXISTS tep(goc TEXT, khoa TEXT, n INTEGER, sha256 TEXT, size
 CREATE TABLE IF NOT EXISTS thay(goc TEXT, khoa TEXT, size INTEGER, mtime_ns INTEGER, n INTEGER, sha256 TEXT,
     luc TEXT, PRIMARY KEY(goc, khoa));
 CREATE TABLE IF NOT EXISTS lich(goc TEXT, prompt TEXT, PRIMARY KEY(goc, prompt));
-CREATE TABLE IF NOT EXISTS da_thay(goc TEXT,khoa TEXT,n INTEGER,sha TEXT,PRIMARY KEY(goc,khoa,n,sha));
 CREATE TABLE IF NOT EXISTS cho(goc TEXT, khoa TEXT, n INTEGER, sha TEXT, ten TEXT, size INTEGER, mt INTEGER,
     tao INTEGER, luc INTEGER, PRIMARY KEY(goc,khoa,n,sha));
 CREATE TABLE IF NOT EXISTS kho(goc TEXT PRIMARY KEY, thieu INTEGER);
 CREATE TABLE IF NOT EXISTS ton(goc TEXT, khoa TEXT, size INTEGER, mt INTEGER, PRIMARY KEY(goc,khoa));
+CREATE TABLE IF NOT EXISTS nen_cut(goc TEXT, khoa TEXT, n INTEGER, sha TEXT, PRIMARY KEY(goc,khoa,n,sha));
 """
 
 
@@ -87,10 +87,6 @@ class DanhMuc:
         self.db.executescript(_SO_DO)
         if not self._q("SELECT 1 FROM kho WHERE goc=?"):
             self._nhap_cu(Path(duong_dan).with_name("danh-muc.db"))
-            with self.db:
-                for bang in ("tep", "thay"):
-                    self.db.execute(f"""INSERT OR IGNORE INTO da_thay SELECT goc,khoa,n,sha256 FROM {bang}
-                                     WHERE goc=? AND sha256 IS NOT NULL""", (self.goc,))
 
     def _q(self, sql):
         return self.db.execute(sql, (self.goc,)).fetchall() if self.db else []
@@ -152,7 +148,7 @@ class DanhMuc:
 # ---------------------------------------------------------------- tệp cục bộ ở ổ làm việc
 def _thu_muc_lam(lam_viec):
     p = os.path.join(str(lam_viec), "lam")
-    os.makedirs(p, exist_ok=True)
+    os.makedirs(duong_dai(p), exist_ok=True)
     return p
 
 
@@ -162,18 +158,85 @@ def _xoa_cuc_bo(p, lam_viec):
     t = _thuc(p)
     if not t.startswith(goc + os.sep):
         raise ValueError(f"từ chối xóa {p}: không nằm trong thư mục làm tạm")
+    t = duong_dai(t)
     if os.path.isdir(t) and not os.path.islink(t):
         shutil.rmtree(t)
     elif os.path.lexists(t):
         os.remove(t)
 
 
-def _don_lam(lam_viec):
-    """Dọn tệp tạm cục bộ của lượt trước bị ngắt: CHỈ tên do công cụ đặt (chup-/goi-/manifest-/xep-/dung-lai-)."""
-    lam = _thu_muc_lam(lam_viec)
-    for t in os.listdir(lam):
+def _don_lam(lam_viec, dm):
+    """Dọn tệp tạm cục bộ của lượt trước bị ngắt: CHỈ tên do công cụ đặt (chup-/goi-/manifest-/xep-/dung-lai-).
+    Bản chờ `cho-*` không bao giờ dọn ở đây (xem _thu_hoi_mo_coi). Khóa goi.khoa bao trùm cả quét và ghi."""
+    lam, canh = _thu_muc_lam(lam_viec), []
+    for t in os.listdir(duong_dai(lam)):
         if MAU_TAM_CUC_BO.fullmatch(t):
-            _xoa_cuc_bo(os.path.join(lam, t), lam_viec)
+            try:
+                _xoa_cuc_bo(os.path.join(lam, t), lam_viec)
+            except OSError as e:  # tệp bị chương trình khác giữ: không được chặn việc chụp nguồn
+                canh.append(f"chưa dọn được {t}: {e}")
+    return canh
+
+
+def _bam_dau(p, n):
+    h = hashlib.sha256()
+    with open(duong_dai(p), "rb") as f:
+        con = n
+        while con:
+            k = f.read(min(_KHOI, con))
+            if not k:
+                raise LoiChep(f"{p}: ngắn hơn {n} byte")
+            h.update(k)
+            con -= len(k)
+    return h.hexdigest()
+
+
+def _mo_coi_da_co(p, ban_cho, da_luu, nho):
+    """Nội dung bản chờ mồ côi đã được bảo vệ ở nơi khác: (cỡ, sha256) của CẢ tệp có trong gói tốt trên Drive
+    (`da_luu`), hoặc cả tệp là tiền tố byte của phần đã ghi nhận của một bản chờ có hàng trong danh mục (`ban_cho`:
+    [(đường, n)]). Không so «tới hết dòng cuối»: phần đuôi (một dòng JSON trọn mà thiếu «\n», hay dữ liệu nén)
+    có thể chưa từng được lưu. Nguồn sống KHÔNG tính: lượt này có thể chưa chụp được. Tệp rỗng không có gì để mất.
+    `nho`: băm đã tính trong lượt này theo (tên, cỡ, mtime)."""
+    st = os.stat(duong_dai(p))
+    khoa = (os.path.basename(p), st.st_size, st.st_mtime_ns)
+    if khoa not in nho:
+        nho[khoa] = bam_on_dinh(p)[:2]
+    sha, n = nho[khoa]
+    if n == 0 or (n, sha) in da_luu:
+        return True
+    with open(duong_dai(p), "rb") as f:
+        dau = f.read(4096)
+    for q, m in ban_cho:
+        if m < n:
+            continue
+        try:
+            with open(duong_dai(q), "rb") as f:
+                if f.read(len(dau)) != dau:
+                    continue
+            if _dau_trung(q, n, sha):
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def _thu_hoi_mo_coi(lam_viec, dm, da_luu, kq, nho):
+    """Bản chờ không còn hàng nào trỏ tới (mất danh mục, lỗi xóa sau giao dịch). Danh mục đáng tin không chứng minh
+    được nội dung đã lưu: chỉ thu hồi khi chính nội dung đã có ở nơi khác (_mo_coi_da_co). Không thì giữ, --kiem
+    báo cho_mo_coi."""
+    lam = _thu_muc_lam(lam_viec)
+    hang = dm.db.execute("SELECT ten, n FROM cho").fetchall()  # mọi gốc Drive dùng chung ổ làm việc
+    giu = {ten for ten, _ in hang}
+    ban_cho = [(os.path.join(lam, ten), n) for ten, n in hang]
+    for t in sorted(os.listdir(duong_dai(lam))):
+        p = os.path.join(lam, t)
+        if not re.fullmatch(r"cho-[0-9a-f]{32}", t) or t in giu or not os.path.isfile(duong_dai(p)):
+            continue
+        try:
+            if _mo_coi_da_co(p, ban_cho, da_luu, nho):
+                _xoa_cuc_bo(p, lam_viec)
+        except OSError as e:
+            kq["canh_bao"].append(f"chưa thu hồi được {t}: {e}")
 
 
 def _tep_moi(thu_muc, tien_to):
@@ -181,7 +244,7 @@ def _tep_moi(thu_muc, tien_to):
     for _ in range(5):
         p = os.path.join(thu_muc, f"{tien_to}{uuid.uuid4().hex}")
         try:
-            return p, open(p, "xb")
+            return p, open(duong_dai(p), "xb")
         except FileExistsError:
             continue
     raise LoiChep("không tạo được tệp cục bộ mới")
@@ -189,16 +252,17 @@ def _tep_moi(thu_muc, tien_to):
 
 def _xoa_tep_chup(p):
     try:
-        os.remove(p)  # bản chụp cục bộ của chính lượt này
+        os.remove(duong_dai(p))  # bản chụp cục bộ của chính lượt này
     except FileNotFoundError:
         pass
 
 
 # ---------------------------------------------------------------- chụp nguồn
-def chup(nguon, thu_muc, bay_gio_ns, nen_san):
+def chup(nguon, thu_muc, bay_gio_ns, nen_san, cut=None):
     """Đọc nguồn MỘT lượt sang bản chụp cục bộ. Trả (đường chụp, n, sha256 của n byte đầu, stat lúc mở, stat
     sau khi đọc, đang ghi). Đang ghi (đổi gần bay_gio hơn DANG_GHI_GIAY, hay đổi trong lúc đọc): `.jsonl` chỉ
-    lấy tới hết dòng hoàn chỉnh cuối. Nguồn ngắn đi trong lúc đọc -> LoiChep."""
+    lấy tới hết dòng hoàn chỉnh cuối. Nguồn ngắn đi trong lúc đọc -> LoiChep. Tệp nén khung chưa đủ: đang ghi
+    -> LoiChep; đã đứng yên và `cut` là list -> vẫn giữ nguyên byte, thêm True vào `cut` để báo động."""
     p, ra = _tep_moi(thu_muc, "cho-")
     try:
         with ra, open(duong_dai(nguon), "rb") as vao:
@@ -215,13 +279,29 @@ def chup(nguon, thu_muc, bay_gio_ns, nen_san):
             os.fsync(ra.fileno())
         if sau.st_size < st.st_size:
             raise LoiChep("nguồn ngắn đi trong lúc đọc")
-        dang_ghi = (sau.st_size, sau.st_mtime_ns) != (st.st_size, st.st_mtime_ns) or \
-            st.st_mtime_ns > bay_gio_ns - DANG_GHI_GIAY * 10**9
+        doi = (sau.st_size, sau.st_mtime_ns) != (st.st_size, st.st_mtime_ns)
+        if doi and sau.st_size == st.st_size:
+            # Nhật ký chỉ nối thêm: đổi mà không dài ra có thể là bị ghi đè (bản chụp nửa cũ nửa mới). NTFS cũng có
+            # thể chỉ cập nhật mtime lúc bên ghi đóng tệp: so lại nội dung trước khi kết luận.
+            if not _dau_trung(nguon, st.st_size, _bam_dau(p, st.st_size)):
+                raise LoiChep("nguồn bị ghi đè trong lúc đọc")
+        if nen_san:
+            if doi:
+                raise LoiChep("tệp nén đang đổi trong lúc đọc")
+            try:
+                _kiem_zst(p, st.st_size)
+            except ThieuZstd:
+                raise  # không đọc được thì không biết có cụt hay không: không ghi nhận là cụt
+            except LoiChep:
+                if cut is None or st.st_mtime_ns > bay_gio_ns - DANG_GHI_GIAY * 10**9:
+                    raise
+                cut.append(True)  # cụt và đã đứng yên: không chờ mãi, lưu byte để nguồn bị dọn cũng không mất
+        dang_ghi = doi or st.st_mtime_ns > bay_gio_ns - DANG_GHI_GIAY * 10**9
         n = st.st_size
         if dang_ghi and not nen_san:
             n = _het_dong_cuoi(p, n)
         h = hashlib.sha256()
-        with open(p, "rb") as f:
+        with open(duong_dai(p), "rb") as f:
             con = n
             while con:
                 k = f.read(min(_KHOI, con))
@@ -233,9 +313,27 @@ def chup(nguon, thu_muc, bay_gio_ns, nen_san):
         raise
 
 
+class ThieuZstd(LoiChep):
+    """Python thiếu compression.zstd: không phân biệt được tệp cụt với tệp lành."""
+
+
+def _kiem_zst(p, n):
+    """Đọc đến cuối tất cả khung, kể cả khi tệp cụt đã đứng yên."""
+    if not _LOI_NEN:
+        raise ThieuZstd("thiếu bộ đọc zstd: cần Python 3.14 trở lên")
+    if not n:
+        raise LoiChep("tệp zstd rỗng")
+    try:
+        with zstd.open(duong_dai(p), "rb") as f:
+            while f.read(_KHOI):
+                pass
+    except (EOFError, *_LOI_NEN) as e:
+        raise LoiChep(f"khung zstd chưa hoàn chỉnh: {e}") from e
+
+
 def _het_dong_cuoi(p, n):
     """Vị trí ngay sau ký tự xuống dòng cuối cùng trong n byte đầu của tệp (0 nếu không có)."""
-    with open(p, "rb") as f:
+    with open(duong_dai(p), "rb") as f:
         cuoi = n
         while cuoi > 0:
             dau = max(0, cuoi - _KHOI)
@@ -251,7 +349,7 @@ def _het_dong_cuoi(p, n):
 def _dau_trung(ban, n, sha):
     """n byte đầu của bản chụp có đúng sha256 `sha` (phiên chỉ nối thêm, không bị viết lại) không."""
     h = hashlib.sha256()
-    with open(ban, "rb") as f:
+    with open(duong_dai(ban), "rb") as f:
         con = n
         while con:
             k = f.read(min(_KHOI, con))
@@ -320,6 +418,8 @@ def doc_goi(p, ghi_muc=None, chi_manifest=False):
                 for m in t:
                     fo = t.extractfile(m)
                     if m.name == TEN_MANIFEST_TRONG:
+                        if kq.manifest is not None:
+                            raise LoiChep("gói có hai MANIFEST.json")
                         kq.manifest = _hop_le(json.loads(fo.read().decode("utf-8")))
                         if chi_manifest:
                             return kq
@@ -348,17 +448,22 @@ def doc_goi(p, ghi_muc=None, chi_manifest=False):
 _KIEU_MUC = {"khoa": str, "size": int, "sha256": str, "size_nguon": int, "mtime_ns": int, "dang_ghi": bool}
 
 
+def _dung_kieu(v, t):
+    """isinstance, nhưng bool (lớp con của int) không được nhận là số."""
+    return isinstance(v, t) and (t is bool or not isinstance(v, bool))
+
+
 def _hop_le(m):
     """Manifest trong đúng cấu trúc (mọi mục đủ khóa đúng kiểu, khóa tệp an toàn) thì trả lại, sai -> ValueError
     (đọc gói ghi lỗi, không ném ra ngoài)."""
     if not isinstance(m, dict) or not isinstance(m.get("tep"), list) or not isinstance(m.get("lich", []), list):
         raise ValueError("manifest trong sai cấu trúc")
     for x in m["tep"]:
-        if not isinstance(x, dict) or any(not isinstance(x.get(k), t) for k, t in _KIEU_MUC.items()):
+        if not isinstance(x, dict) or any(not _dung_kieu(x.get(k), t) for k, t in _KIEU_MUC.items()):
             raise ValueError(f"mục manifest sai cấu trúc: {str(x)[:80]}")
         if not _khoa_an_toan(x["khoa"]) or len(x["sha256"]) != 64:
             raise ValueError(f"mục manifest lạ: {x['khoa'][:80]}")
-    if not isinstance(m.get("luc_ns", 0), int) or not isinstance(m.get("goi_truoc", []), list):
+    if not _dung_kieu(m.get("luc_ns", 0), int) or not isinstance(m.get("goi_truoc", []), list):
         raise ValueError("manifest trong sai cấu trúc")
     if not all(isinstance(x, str) for x in m.get("lich", []) + m.get("goi_truoc", [])):
         raise ValueError("lịch hoặc danh sách gói sai")
@@ -390,7 +495,9 @@ def _doc_muc(kq, ten, fo, ghi_muc):
     finally:
         if ra:
             try:
-                ra.close()
+                with ra:
+                    ra.flush()
+                    os.fsync(ra.fileno())
             except OSError as e:
                 raise LoiDauRa(e) from e
     kq.muc[ten] = (hm.hexdigest(), nm)
@@ -437,6 +544,22 @@ def cac_goi_tren_drive(drive):
     return goi, le
 
 
+_BO_QUA_LA = {"desktop.ini", "thumbs.db"}  # tệp hệ điều hành tự đặt
+
+
+def tep_la_tren_drive(drive):
+    """Tên trong goi/ không phải gói, manifest hay tệp tạm của công cụ: bản sao xung đột Drive kiểu
+    «… (1).tar.zst», gói bị đổi tên. Công cụ không bao giờ tự tạo các tên này."""
+    thu_muc = os.path.join(str(drive), THU_MUC_GOI)
+    try:
+        ten = os.listdir(duong_dai(thu_muc))
+    except FileNotFoundError:
+        return []
+    return sorted(os.path.join(thu_muc, t) for t in ten
+                  if not (MAU_GOI.fullmatch(t) or MAU_MANIFEST.fullmatch(t) or TEN_TAM.fullmatch(t))
+                  and t.lower() not in _BO_QUA_LA)
+
+
 def _ghi_manifest(ngoai, dich, nhat_ky, lam):
     p, f = _tep_moi(lam, "manifest-")
     try:
@@ -462,14 +585,15 @@ def _cong_bo(tep_cuc_bo, ten_drive, nhat_ky):
 
 # ---------------------------------------------------------------- một lượt lưu
 def dong_goi(nguon, drive, lam_viec, lich=(), bao=None, du_trong=5 * 10**9, du_trong_drive=10**9, bay_gio=None,
-             muc_nen=MUC_NEN):
+             muc_nen=MUC_NEN, da_doc=None):
     """Một lượt lưu: đóng một gói bất biến cho mọi tệp cần lưu rồi đưa lên Drive. Trả dict số liệu."""
     lam_viec = str(lam_viec)
     loi_tach = kiem_tach_roi(drive, lam_viec)
     if loi_tach:
         raise ValueError(loi_tach)
     os.makedirs(lam_viec, exist_ok=True)
-    bat_dau = time.time()
+    bat_dau = time.monotonic()
+    luc = time.time_ns() if bay_gio is None else int(bay_gio * 10**9)
     kq = {"tep_nguon": 0, "can_xet": 0, "tep_vao_goi": 0, "tep_dang_ghi": 0, "hoan_nguong": 0,
           "byte_cho": 0, "tuoi_cho_giay": 0, "byte_nguon_vao_goi": 0, "goi": None, "goi_byte": 0, "chi_cap_nhat": 0, "goi_mat": [],
           "goi_nhan_lai": [], "goi_la_hong": [], "manifest_tao_lai": [], "tam_da_don": 0, "canh_bao": [], "loi": []}
@@ -479,8 +603,8 @@ def dong_goi(nguon, drive, lam_viec, lich=(), bao=None, du_trong=5 * 10**9, du_t
         return kq
     with giu, closing(DanhMuc(os.path.join(lam_viec, TEN_DANH_MUC), drive)) as dm:
         _dong_goi(nguon, drive, lam_viec, lich, du_trong, du_trong_drive,
-                  bat_dau if bay_gio is None else bay_gio, muc_nen, kq, dm)
-    kq["giay"] = round(time.time() - bat_dau, 1)
+                  luc, muc_nen, kq, dm, da_doc)
+    kq["giay"] = round(time.monotonic() - bat_dau, 1)
     return kq
 
 
@@ -497,6 +621,12 @@ def _giu_nguon(dm, ds, lam, luc, du_trong, kq, bat_buoc=()):
         t, c = da.get(k), cu.get(k)
         try:
             # Không ghi lại 6 GiB bản đã lưu mỗi lượt. Stat không bao giờ thay được băm.
+            if cho[k] and c and c[0] == st.st_size and c[2] == c[0]:
+                sha, n, st = bam_on_dinh(p)
+                if (n, sha) == c[2:4] and any(
+                        row[1:3] == (n, sha) and os.path.isfile(q := duong_dai(os.path.join(lam, row[3])))
+                        and _dau_trung(q, n, sha) for row in cho[k]):
+                    continue
             if t and t[4] not in bat_buoc and st.st_size == t[0] and c and c[0] <= st.st_size and \
                     c[2:4] in ((None, None), t[:2]):
                 sha, n, st = bam_on_dinh(p)
@@ -512,21 +642,24 @@ def _giu_nguon(dm, ds, lam, luc, du_trong, kq, bat_buoc=()):
                     continue
             if shutil.disk_usage(lam).free < du_trong + 2 * st.st_size:
                 kq["loi"].append("dừng: ổ làm việc không đủ chỗ")
-                break
-            ban, n, sha, mo, sau, dg = chup(p, lam, luc, k.endswith(".zst"))
+                continue  # vẫn còn chỗ cho các phiên nhỏ phía sau
+            cut = []
+            ban, n, sha, mo, sau, dg = chup(p, lam, luc, k.endswith(".zst"), cut)
             kq["can_xet"] += 1
+            if cut:
+                kq["loi"].append(f"{k}: tệp nén cụt đã đứng yên, lưu nguyên byte")
+                with dm.db:
+                    dm.db.execute("INSERT OR IGNORE INTO nen_cut VALUES(?,?,?,?)", (dm.goc, k, n, sha))
             try:
                 if not _dau_trung(ban, n, sha):
                     raise LoiChep("bản chụp không khớp manifest")
                 trung = t and t[:2] == (n, sha) and t[4] not in bat_buoc
-                lech = c and c[3] and (mo.st_size < c[0] or not _dau_trung(ban, c[2], c[3]))
+                # Cỡ đã thấy là bằng chứng kể cả khi lượt trước chưa kịp băm (hết chỗ, tệp bị khóa).
+                lech = bool(c) and (mo.st_size < c[0] or (c[3] is not None and not _dau_trung(ban, c[2], c[3])))
                 if lech:
                     kq["loi"].append(f"{k}: nguồn bị cắt hoặc đổi phần đã thấy")
                 thay_the = [x for x in cho[k] if x[1] <= n and _dau_trung(ban, x[1], x[2])]
                 with dm.db:
-                    dm.db.execute("INSERT OR IGNORE INTO da_thay VALUES(?,?,?,?)", (dm.goc, k, n, sha))
-                    if c and c[3] is None and (c[0], c[1]) != (mo.st_size, mo.st_mtime_ns):
-                        dm.db.execute("INSERT OR IGNORE INTO ton VALUES(?,?,?,?)", (dm.goc, k, c[0], c[1]))
                     if not lech:
                         dm.db.execute("INSERT OR REPLACE INTO thay VALUES(?,?,?,?,?,?,?)",
                                       (dm.goc, k, sau.st_size, sau.st_mtime_ns, n, sha, luc))
@@ -549,15 +682,19 @@ def _giu_nguon(dm, ds, lam, luc, du_trong, kq, bat_buoc=()):
             kq["loi"].append(f"{k}: {e}")
 
 
-def _dong_goi(nguon, drive, lam_viec, lich, du_trong, du_trong_drive, bay_gio, muc_nen, kq, dm):
+def _dong_goi(nguon, drive, lam_viec, lich, du_trong, du_trong_drive, luc, muc_nen, kq, dm, da_doc):
     lam = _thu_muc_lam(lam_viec)
-    _don_lam(lam_viec)
-    luc = int(bay_gio * 10**9)
+    # Dọn trước khi đo chỗ trống và trước nhánh Drive vắng: rác lượt bị ngắt không được chặn lượt này.
+    kq["canh_bao"] += _don_lam(lam_viec, dm)
+    nho = {}
+    # Bản mồ côi đã có bản chờ thay thế trong danh mục: thu hồi trước khi đo chỗ trống để chụp.
+    _thu_hoi_mo_coi(lam_viec, dm, set(), kq, nho)
     ds = chi_muc.liet_ke(nguon, loi=kq["loi"])
     kq["tep_nguon"] = len(ds)
     with dm.db:
         dm.db.executemany("INSERT OR IGNORE INTO lich VALUES(?,?)", [(dm.goc, x) for x in lich])
     _giu_nguon(dm, ds, lam, luc, du_trong, kq)
+    _thu_hoi_mo_coi(lam_viec, dm, set(), kq, nho)  # sau khi chụp: so với bản chờ đã ghi nhận; không cần Drive
     if not Path(drive).parent.exists():
         kq["drive_vang"] = True
         kq["loi"].append("dừng: Drive chưa chạy, bản chờ ở ổ làm việc")
@@ -565,32 +702,55 @@ def _dong_goi(nguon, drive, lam_viec, lich, du_trong, du_trong_drive, bay_gio, m
     thu_muc_goi = os.path.join(str(drive), THU_MUC_GOI)
     nhat_ky = NhatKyTam(lam_viec)
     try:
-        kq["tam_da_don"], loi_don, kq["canh_bao"] = nhat_ky.don()
+        kq["tam_da_don"], loi_don, canh = nhat_ky.don()
+        kq["canh_bao"] += canh
         kq["loi"] += loi_don
         kiem_doi_ten(thu_muc_goi, nhat_ky)
     except OSError as e:
         kq["loi"].append(f"dừng: {e}")
         return
-    kho = Kho(dm, drive, kq, nhat_ky, lam)
+    kho = Kho(dm, drive, kq, nhat_ky, lam, da_doc)
+    _thu_hoi_mo_coi(lam_viec, dm, {x for m in kho.muc.values() for x in m}, kq, nho)
     mat = {x[0] for x in dm.cac_goi()} - kho.tot
     kq["goi_mat"] = sorted(mat)
     if mat:
         da = dm.tep()
         _giu_nguon(dm, [x for x in ds if x[0] in da and da[x[0]][4] in mat], lam, luc, du_trong, kq, mat)
     ban_chup, chon = [], set()
-    con = {k for k, _, _ in ds}
+    con = {k: st.st_mtime_ns for k, _, st in ds}
+    co_st = {k: st for k, _, st in ds}
     cho_ds = dm.cho()
     so_ban = Counter(x[0] for x in cho_ds)
+    da_cut = set(dm._q("SELECT khoa,n,sha FROM nen_cut WHERE goc=?"))
     for k, n, sha, ten, size, mt, tao, _ in cho_ds:
         p = os.path.join(lam, ten)
         if (n, sha) in kho.muc[k]:
             continue
-        if not os.path.isfile(p) or not _dau_trung(p, n, sha):
+        if not os.path.isfile(duong_dai(p)) or not _dau_trung(p, n, sha):
             kq["loi"].append(f"{k}: bản chờ sai băm")
             continue
-        dg = k in con and mt > luc - DANG_GHI_GIAY * 10**9
-        cu = max(kho.muc[k], key=lambda x: kho.muc[k][x], default=None)
-        if (dg and cu and cu[0] and so_ban[k] == 1 and 0 < n - cu[0] < CHUP_LAI_BYTE and
+        # Bản cụt đã ghi nhận lúc chụp (đã đứng yên khi đó): đưa lên luôn, kể cả khi nguồn đã bị dọn.
+        if k.endswith(".zst") and (k, n, sha) not in da_cut:
+            try:
+                _kiem_zst(p, n)  # bản chờ do phiên bản cũ tạo
+            except ThieuZstd as e:
+                kq["loi"].append(f"{k}: {e}")
+                continue
+            except OSError as e:
+                kq["loi"].append(f"{k}: {e}")
+                st = co_st.get(k)
+                # Đưa lên khi bản cụt này đã đứng yên và nguồn vẫn đúng bản đó, hoặc nguồn đã mất (bản chờ là
+                # bản duy nhất còn lại). Nguồn còn đang đổi thì chờ bản trọn.
+                yen = mt <= luc - DANG_GHI_GIAY * 10**9
+                if not (yen and (st is None or (st.st_size, st.st_mtime_ns) == (n, mt))):
+                    continue
+                with dm.db:
+                    dm.db.execute("INSERT OR IGNORE INTO nen_cut VALUES(?,?,?,?)", (dm.goc, k, n, sha))
+        dg = k in con and con[k] > luc - DANG_GHI_GIAY * 10**9
+        cu = max(kho.muc[k], key=lambda x: (kho.muc[k][x], x[0]), default=None)  # cùng lúc: bản dài hơn
+        # Nghỉ giữa hai tin ngắn không đồng nghĩa phải chép lại cả phiên lớn.
+        noi_it = cu and 100 * (n - cu[0]) <= cu[0]
+        if (k in con and (dg or noi_it) and cu and cu[0] and so_ban[k] == 1 and 0 < n - cu[0] < CHUP_LAI_BYTE and
                 0 <= luc - kho.muc[k][cu] < CHUP_LAI_GIAY * 10**9 and _dau_trung(p, *cu)):
             kq["hoan_nguong"] += 1
             kq.setdefault("phien_hoan", {})[k] = (n, sha)
@@ -602,7 +762,7 @@ def _dong_goi(nguon, drive, lam_viec, lich, du_trong, du_trong_drive, bay_gio, m
             chon.add(k)
     if ban_chup or dm.lich() - kho.lich:
         try:
-            tar, m = _dong_tar(ban_chup, lam, lam_viec, muc_nen, sorted(dm.lich()))
+            tar, m = _dong_tar(ban_chup, lam, lam_viec, muc_nen, sorted(dm.lich()), luc)
             try:
                 goi = _dua_len(tar, m, thu_muc_goi, nhat_ky, lam, du_trong_drive, kq)
             finally:
@@ -621,12 +781,12 @@ def _dong_goi(nguon, drive, lam_viec, lich, du_trong, du_trong_drive, bay_gio, m
             _xoa_cuc_bo(os.path.join(lam, ten), lam_viec)
 
 
-def _dong_tar(ban_chup, lam, lam_viec, muc_nen, lich):
+def _dong_tar(ban_chup, lam, lam_viec, muc_nen, lich, luc):
     """Đóng tar nén cục bộ: MANIFEST.json là mục đầu, các tệp theo thứ tự tạo. Đọc lại kiểm từng mục trước khi
     trả. Lỗi bất kỳ khi đang ghi -> ném lên (bỏ CẢ gói). Trả (đường tar, manifest)."""
     ban_chup = sorted(ban_chup, key=lambda x: (getattr(x[4], "st_birthtime_ns", x[4].st_mtime_ns), x[0]))
-    manifest = {"phien_ban": PHIEN_BAN_MANIFEST, "nen": NEN, "luc": datetime.now(VN).isoformat(timespec="seconds"),
-                "luc_ns": time.time_ns(), "lich": lich,
+    manifest = {"phien_ban": PHIEN_BAN_MANIFEST, "nen": NEN, "luc": datetime.fromtimestamp(luc / 10**9, VN).isoformat(timespec="seconds"),
+                "luc_ns": luc, "lich": lich,
                 "tep": [{"khoa": k, "size": n, "sha256": s, "size_nguon": st.st_size, "mtime_ns": st.st_mtime_ns,
                          "tao_ns": getattr(st, "st_birthtime_ns", st.st_mtime_ns), "dang_ghi": bool(dg)}
                         for k, _, n, s, st, dg in ban_chup]}
@@ -634,15 +794,15 @@ def _dong_tar(ban_chup, lam, lam_viec, muc_nen, lich):
     try:
         with ra:
             with tarfile.open(fileobj=ra, mode="w:" + NEN,
-                              **({"level": muc_nen} if NEN == "zst" else {"preset": 6})) as tar:
+                              **({"level": muc_nen} if NEN == "zst" else {"preset": 6})) as tar:  # xz 9 cần ~674 MiB RAM
                 du_lieu = json.dumps(manifest, ensure_ascii=False, indent=1).encode("utf-8")
                 ti = tarfile.TarInfo(TEN_MANIFEST_TRONG)
-                ti.size, ti.mtime, ti.mode = len(du_lieu), int(time.time()), 0o644
+                ti.size, ti.mtime, ti.mode = len(du_lieu), luc // 10**9, 0o644
                 tar.addfile(ti, io.BytesIO(du_lieu))
                 for khoa, ban, n, _, st, _ in ban_chup:
                     ti = tarfile.TarInfo(khoa)
                     ti.size, ti.mtime, ti.mode = n, st.st_mtime_ns // 10**9, 0o644
-                    with open(ban, "rb") as f:
+                    with open(duong_dai(ban), "rb") as f:
                         tar.addfile(ti, io.BufferedReader(_DocGioiHan(f, n)))
             ra.flush()
             os.fsync(ra.fileno())
@@ -682,17 +842,30 @@ def _dua_len(duong_tar, manifest, thu_muc_goi, nhat_ky, lam, du_trong_drive, kq)
 # ---------------------------------------------------------------- kiểm
 BAO_DONG = ("goi_thieu", "goi_hong", "manifest_le", "manifest_loi", "danh_muc_trong", "chua_co_ban",
             "chua_luu", "mat_chua_luu", "mat_duoi_dang_ghi", "loi_duyet", "luc_tuong_lai", "goi_chua_nhan",
-            "nguon_lech", "nguon_vang", "lich_thieu", "ton_cu", "cho", "duoi")
+            "nguon_lech", "nguon_vang", "lich_thieu", "ton_cu", "cho", "duoi", "tep_la", "nen_cut", "cho_mo_coi")
+
+
+# Báo động thử lại không gỡ được: cần người xem rồi xử lý tay.
+XU_LY_TAY = {"tep_la": "tên lạ trong goi/ (bản sao xung đột Drive?): so với gói gốc rồi dời ra ngoài goi/",
+             "nen_cut": "tệp .zst nguồn cụt, đã lưu nguyên byte: dời nguồn cụt ra khỏi thư mục phiên khi đã xem",
+             "cho_mo_coi": "bản chờ không còn trong danh mục: so với gói trên Drive rồi mới xóa tay"}
+
+
+def _dau_tep(st):
+    return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
 
 
 class Kho:
     """Tập bằng chứng dùng chung. Chỉ gói đã so băm toàn vẹn mới được trừ khỏi nghĩa vụ."""
 
-    def __init__(self, dm, drive, luot=None, nhat_ky=None, lam=None):
+    def __init__(self, dm, drive, luot=None, nhat_ky=None, lam=None, da_doc=None):
         self.dc = dc = {k: [] for k in BAO_DONG + ("chua_co_dong",)}
         self.muc, self.lich, self.tot, self.ds = defaultdict(dict), set(), set(), []
         goi, dc["manifest_le"] = cac_goi_tren_drive(drive)
-        biet = {r[0]: r[1] for r in dm.cac_goi()}
+        dc["tep_la"] = tep_la_tren_drive(drive)
+        lich_su = dm.cac_goi()
+        biet = {r[0]: r[1] for r in lich_su}
+        nhap_cu = {r[0] for r in lich_su if not r[4]}  # đời 1 chưa điền tep, lich
         dc.update(goi_danh_muc=len(biet), goi_tren_drive=len(goi))
         co_bang = dm.co_bang("kho")
         if luot is not None:
@@ -706,26 +879,44 @@ class Kho:
         mong = set(biet)
         for pm in dc["manifest_le"]:
             try:
-                ten = json.loads(Path(pm).read_bytes())["goi"]
+                ten = json.loads(Path(duong_dai(pm)).read_bytes())["goi"]
                 if isinstance(ten, str) and MAU_GOI.fullmatch(ten):
                     mong.add(ten)
             except _LOI_GOI:
                 pass
         for ten, (p, pm) in goi.items():
-            kg = xac_minh(p, biet.get(ten))
+            # Chỉ dùng lại băm của chính lượt chép đang giữ khóa. Luôn duyệt lại
+            # tên, manifest và đọc gói mới, gói đổi hoặc chưa xác minh được.
+            try:
+                dau = _dau_tep(os.stat(duong_dai(p)))
+            except OSError:
+                dau = None
+            kg = None
+            if luot is None and da_doc and ten in da_doc:
+                truoc, da_kiem = da_doc[ten]
+                if dau and dau == truoc and da_kiem.sha == biet.get(ten):
+                    kg = da_kiem
+            if kg is None:
+                kg = xac_minh(p, biet.get(ten))
             m = kg.manifest
+            if not kg.loi and not kg.sha.startswith(MAU_GOI.fullmatch(ten)[2]):
+                kg.loi = "băm lệch tên gói"
+                m = None  # nội dung không phải gói mang tên này: không dựng lại, không khôi phục từ nó
             if m:
                 self.ds.append((ten, p, biet.get(ten) or kg.sha, m))
                 mong.update(m.get("goi_truoc", ()))  # chỉ bản cũ
                 if m.get("luc_ns", 0) > time.time_ns() + 300 * 10**9:
                     dc["luc_tuong_lai"].append(ten)
-            if not kg.loi and not kg.sha.startswith(MAU_GOI.fullmatch(ten)[2]):
-                kg.loi = "băm lệch tên gói"
             if kg.loi:
                 dc["goi_hong"].append(f"{ten}: {kg.loi}")
                 if luot is not None and ten not in biet:
                     luot["goi_la_hong"].append(dc["goi_hong"][-1])
                 continue
+            # Windows có thể cho ctime khác nhau giữa fstat và stat sau đổi tên.
+            if da_doc is not None and luot is not None and dau and dau[:4] == _dau_tep(kg.st)[:4]:
+                da_doc[ten] = (dau, kg)
+            if ten in nhap_cu and luot is not None:
+                dm.ghi_goi((ten, kg.sha, kg.size, kg.st.st_mtime_ns), m, moi_dong=False)
             if ten not in biet:
                 if luot is None:
                     dc["goi_chua_nhan"].append(ten)
@@ -739,7 +930,7 @@ class Kho:
                     pm = os.path.join(os.path.dirname(p), ten_manifest(ten))
                     _ghi_manifest(ngoai, pm, nhat_ky, lam)
                     luot["manifest_tao_lai"].append(ten)
-                if not pm or json.loads(Path(pm).read_bytes()) != ngoai:
+                if not pm or json.loads(Path(duong_dai(pm)).read_bytes()) != ngoai:
                     dc["manifest_loi"].append(ten)
             except _LOI_GOI as e:
                 dc["manifest_loi"].append(f"{ten}: {e}")
@@ -757,13 +948,18 @@ class Kho:
         if dm.lich() - self.lich:
             dc["lich_thieu"].append("còn lịch chưa có trong gói tốt")
         con, xac_nhan = set(), set()
+        # Chỉ các bản đã ghi nhận là cụt lúc chép (giải nén mọi .zst mỗi lượt quá tốn).
+        cut = set(dm._q("SELECT khoa,n,sha FROM nen_cut WHERE goc=?")) if dm.co_bang("nen_cut") else set()
         for k, p, _ in chi_muc.liet_ke(nguon, loi=dc["loi_duyet"]):
             con.add(k)
             try:
                 sha, n, _ = bam_on_dinh(p)
                 c = thay.get(k)
-                if c and c[3] and (n < c[0] or (sha != c[3] and not _dau_trung(duong_dai(p), c[2], c[3]))):
+                if c and (n < c[0] or (c[3] is not None and sha != c[3] and
+                                       not _dau_trung(duong_dai(p), c[2], c[3]))):
                     dc["nguon_lech"].append(k)
+                if (k, n, sha) in cut:
+                    dc["nen_cut"].append(k)
                 if hoan.get(k) == (n, sha):
                     xac_nhan.add(k)
                 if (n, sha) not in self.muc[k]:
@@ -784,26 +980,31 @@ class Kho:
             dc["nguon_vang"] = sorted(thay.keys() - con)
         dc["hoan_hop_le"] = []
         if dm.co_bang("cho"):
+            # Tệp chờ không còn hàng nào trỏ tới (mọi gốc): lượt chép chỉ thu hồi khi danh mục đáng tin.
+            giu = {ten for ten, in dm.db.execute("SELECT ten FROM cho")}
+            if os.path.isdir(duong_dai(dm.lam)):
+                dc["cho_mo_coi"] = sorted(t for t in os.listdir(duong_dai(dm.lam))
+                                          if re.fullmatch(r"cho-[0-9a-f]{32}", t) and t not in giu)
             for k, n, sha, ten, *_ in dm.cho():
                 if (n, sha) not in self.muc[k]:
                     dc["cho"].append(k)
                     p = dm.lam / ten
-                    if k in xac_nhan and hoan[k] == (n, sha) and p.is_file() and _dau_trung(p, n, sha):
+                    if k in xac_nhan and hoan[k] == (n, sha) and os.path.isfile(duong_dai(p)) and _dau_trung(p, n, sha):
                         dc["hoan_hop_le"].append(k)
         dc["day_du"] = not any(dc[k] for k in BAO_DONG)
         return dc
 
 
-def _doc_kho(drive, lam_viec, nguon=(), hoan=None):
+def _doc_kho(drive, lam_viec, nguon=(), hoan=None, da_doc=None):
     with closing(DanhMuc(os.path.join(str(lam_viec), TEN_DANH_MUC) if lam_viec else None,
                         drive, chi_doc=True)) as dm:
-        kho = Kho(dm, drive)
+        kho = Kho(dm, drive, da_doc=da_doc)
         kho.doi_chieu(dm, nguon, {} if hoan is None else hoan)
         return kho
 
 
-def kiem(nguon, drive, lam_viec, hoan=None):
-    dc = _doc_kho(drive, lam_viec, nguon, hoan).dc
+def kiem(nguon, drive, lam_viec, hoan=None, da_doc=None):
+    dc = _doc_kho(drive, lam_viec, nguon, hoan, da_doc).dc
     dc["tep_tam_tren_drive"] = [os.path.join(d, t) for d, _, ts in os.walk(duong_dai(drive)) for t in ts
                                 if TEN_TAM.fullmatch(t)]
     dc.update(ban_cu_tren_drive(drive))
@@ -830,7 +1031,7 @@ def khoi_phuc(drive, mau, ra, ten_goi=None, lam_viec=None, nguon=()):
     """Lấy một phiên ra tệp MỚI `ra` (có rồi thì từ chối) từ gói mới nhất còn tốt chứa nó. Gói đọc không khớp
     manifest trong (hay sha256 danh mục) thì lùi về gói cũ hơn, có ghi rõ. Lỗi ĐẦU RA (tạo/ghi/đổi tên) thì dừng
     ngay, mã 1, không lùi. Ghi ra tệp tạm cạnh `ra`, cả gói khớp mới đổi tên KHÔNG đè. Trả (mã ra, thông báo)."""
-    if os.path.lexists(ra):
+    if os.path.lexists(duong_dai(ra)):
         raise FileExistsError(f"{ra} đã có: không đè")
     if lam_viec and _thuc(ra).startswith(_thuc(os.path.join(str(lam_viec), "lam")) + os.sep):
         return 2, f"từ chối ghi {ra}: thư mục làm tạm của công cụ được dọn tự động"
@@ -856,7 +1057,7 @@ def khoi_phuc(drive, mau, ra, ten_goi=None, lam_viec=None, nguon=()):
             if ten_muc != khoa:
                 return None
             try:
-                return open(tam, "xb")  # 'xb': không bao giờ đè tệp có sẵn
+                return open(duong_dai(tam), "xb")  # 'xb': không bao giờ đè tệp có sẵn
             except OSError as e:
                 raise LoiDauRa(e) from e
 
@@ -864,16 +1065,16 @@ def khoi_phuc(drive, mau, ra, ten_goi=None, lam_viec=None, nguon=()):
             kg = xac_minh(p, sha_dm, mo)
             if kg.muc.get(khoa) != (x["sha256"], x["size"]):
                 lui.append(f"{ten}: {kg.loi or 'mục lấy ra lệch manifest'}")
-                _xoa_tam(tam)
+                _xoa_tam(duong_dai(tam))
                 continue
             if kg.loi:  # chính mục này đọc trọn và khớp manifest trong: dùng được, nhưng báo phần hỏng
                 lui.append(f"{ten} (lấy được mục này nhưng gói có lỗi: {kg.loi})")
-            _doi_ten_khong_de(tam, ra)
+            _doi_ten_khong_de(duong_dai(tam), duong_dai(ra))
         except LoiDauRa as e:
-            _xoa_tam(tam)
+            _xoa_tam(duong_dai(tam))
             return 1, f"LỖI ĐẦU RA khi ghi {ra}: {e.__cause__ or e} (gói không có lỗi; không lùi sang gói khác)"
         except OSError as e:  # đổi tên sang `ra` (đích xuất hiện xen vào, thiếu quyền): lỗi đầu ra
-            _xoa_tam(tam)
+            _xoa_tam(duong_dai(tam))
             return 1, f"LỖI ĐẦU RA khi đổi tên thành {ra}: {e}"
         if kho.dc["goi_thieu"]:
             lui.append("có gói đang vắng")
@@ -891,31 +1092,38 @@ def dung_lai_chi_muc(drive, lam_viec, ra_db, nguon_mau, bao=None, du_phong=None)
     cũ tới mới; một khóa có sha256 mới thì buộc đọc lại (chỉ mục chỉ THÊM tin nên bản cũ hơn không làm mất tin).
     Trả dict; kq['day_du'] False khi: gói trong danh mục vắng, manifest ngoài không có gói, gói/mục lỗi, hay
     đọc tệp lỗi khi lập chỉ mục (kq['can_thu_lai'] ghi rõ)."""
-    if os.path.exists(ra_db):
+    if os.path.lexists(duong_dai(ra_db)):
         raise FileExistsError(f"{ra_db} đã có: không đè")
     lam = _thu_muc_lam(lam_viec)
+    cha = os.path.dirname(os.path.abspath(ra_db))
+    os.makedirs(duong_dai(cha), exist_ok=True)
+    if os.stat(duong_dai(cha)).st_dev != os.stat(duong_dai(lam)).st_dev:
+        # Đổi tên không đè không đi qua ổ khác: dừng ngay, trước khi đọc cả kho gói.
+        raise ValueError(f"{ra_db}: phải cùng ổ với thư mục làm việc {lam_viec}")
     tam = os.path.join(lam, f"dung-lai-{uuid.uuid4().hex}")
-    os.makedirs(tam)
+    os.makedirs(duong_dai(tam))
+    db_tam = duong_dai(os.path.join(tam, "chi-muc.db"))
+    db = None
     kq = {"goi": 0, "goi_thieu": [], "manifest_le": [], "goi_loi": [], "loi_doc": [], "tep": 0}
     try:
         kho = _doc_kho(drive, lam_viec, nguon_mau)
         for k in ("goi_thieu", "manifest_le"):
             kq[k] = kho.dc[k]
         kq["goi_loi"] = kho.dc["goi_hong"][:]
-        db = chi_muc.mo_db(ra_db)
+        db = chi_muc.mo_db(db_tam)
         nguon_tam = [(nhan, os.path.join(tam, nhan), duoi) for nhan, _, duoi in nguon_mau]
         sha_cuoi, lich = {}, set()
         for ten, p, sha, _ in kho.ds:
             xep = os.path.join(lam, f"xep-{uuid.uuid4().hex}")
-            os.makedirs(xep)
+            os.makedirs(duong_dai(xep))
             try:
                 def mo(khoa, xep=xep):
                     if not _khoa_an_toan(khoa):
                         raise LoiChep(f"khóa lạ trong gói: {khoa}")
                     d = os.path.join(xep, *khoa.split("/"))
                     try:
-                        os.makedirs(os.path.dirname(d), exist_ok=True)
-                        return open(d, "xb")
+                        os.makedirs(duong_dai(os.path.dirname(d)), exist_ok=True)
+                        return open(duong_dai(d), "xb")
                     except OSError as e:  # lỗi ở thư mục tạm cục bộ: lỗi đầu ra, không phải lỗi gói
                         raise LoiDauRa(e) from e
 
@@ -930,11 +1138,11 @@ def dung_lai_chi_muc(drive, lam_viec, ra_db, nguon_mau, bao=None, du_phong=None)
                 for x in dung.values():  # chỉ mục đọc TRỌN và khớp manifest trong
                     k = x["khoa"]
                     dich = os.path.join(tam, *k.split("/"))
-                    os.makedirs(os.path.dirname(dich), exist_ok=True)
-                    if os.path.lexists(dich):
+                    os.makedirs(duong_dai(os.path.dirname(dich)), exist_ok=True)
+                    if os.path.lexists(duong_dai(dich)):
                         _xoa_cuc_bo(dich, lam_viec)
-                    os.rename(os.path.join(xep, *k.split("/")), dich)  # tệp tạm cục bộ
-                    os.utime(dich, ns=(x["mtime_ns"], x["mtime_ns"]))  # tệp tạm cục bộ
+                    os.rename(duong_dai(os.path.join(xep, *k.split("/"))), duong_dai(dich))  # tệp tạm cục bộ
+                    os.utime(duong_dai(dich), ns=(x["mtime_ns"], x["mtime_ns"]))  # tệp tạm cục bộ
                     if sha_cuoi.get(k) != x["sha256"]:
                         db.execute("DELETE FROM tep WHERE khoa=?", (k,))  # bản khác nội dung: buộc đọc lại
                     sha_cuoi[k] = x["sha256"]
@@ -953,12 +1161,21 @@ def dung_lai_chi_muc(drive, lam_viec, ra_db, nguon_mau, bao=None, du_phong=None)
             r = chi_muc.cap_nhat(db, nguon_tam, lich=sorted(lich), du_phong=du_phong)
             kq["loi_doc"] += r["loi_doc"] + r["loi_duyet"] + r["ban_cut"] + r["ban_hong"]
         kq.update(chi_muc.thong_ke(db, sorted(lich)))
+        db.commit()
         db.close()
+        db = None
+        # Như gói hỏng một phần: vẫn giữ phần đọc được, day_du=False và can_thu_lai nói rõ phần thiếu.
+        # Một tệp cũ hỏng vĩnh viễn không được chặn mãi việc dựng lại chỉ mục.
+        os.makedirs(duong_dai(os.path.dirname(os.path.abspath(ra_db))), exist_ok=True)
+        _doi_ten_khong_de(db_tam, duong_dai(ra_db))
     finally:
+        if db is not None:
+            db.close()
         _xoa_cuc_bo(tam, lam_viec)
-    kq["can_thu_lai"] = [f"{k}: {x}" for k in BAO_DONG if k != "goi_hong" for x in kho.dc[k]]
+    kq["can_xu_ly_tay"] = [f"{k}: {x}" for k in XU_LY_TAY for x in kho.dc[k]]
+    kq["can_thu_lai"] = [f"{k}: {x}" for k in BAO_DONG if k != "goi_hong" and k not in XU_LY_TAY for x in kho.dc[k]]
     kq["can_thu_lai"] += kq["loi_doc"] + kq["goi_loi"]
     if not kq["goi"]:
         kq["can_thu_lai"].append("không có gói nào đọc được trên Drive (Drive chưa đồng bộ, hay sai thư mục?)")
-    kq["day_du"] = not kq["can_thu_lai"]
+    kq["day_du"] = not kq["can_thu_lai"] and not kq["can_xu_ly_tay"]
     return kq

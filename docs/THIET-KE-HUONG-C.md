@@ -10,7 +10,7 @@
 | 4, 6, 9 | Danh mục theo gốc Drive giữ cả gói vắng và quan sát chưa giải quyết từ bản cũ. Bỏ danh sách mọi gói trước trong gói mới. Mất danh mục thì nhận lại gói để cứu dữ liệu, vẫn báo thiếu lịch sử. |
 | 7, 10, 13 | Drive chỉ thêm gói tự đứng. Bỏ kiểm nhanh. Đọc tuần tự, so SHA-256 gói với danh mục và từng mục với manifest trong. Đối chiếu hai chiều cả manifest lẻ, tên, cỡ, băm và nội dung bản ngoài. Chỉ gỡ lỗi sau khi kiểm lại đạt. |
 | 11, 12 | Khôi phục và dựng lại tính cả phần chưa lên Drive. Chỉ tính lịch trong gói tốt hiện có. Đóng bù lịch thiếu dù nguồn đứng yên. |
-| 3 | Đưa vào gói ngay dòng đầu, khi yên 10 phút hoặc ở lượt đạt 1 MiB tăng thêm hay 2 giờ, tùy mốc đến trước. Trần cố định tránh hoãn hàng chục MiB ở phiên lớn. Đo chi phí 100 lượt. |
+| 3 | Đưa vào gói ngay dòng đầu hoặc ở lượt đạt 1 MiB tăng thêm hay 2 giờ. Sau 10 phút yên, chỉ tiếp tục hoãn phần nối đúng tiền tố và không quá 1% bản tốt. Trần cố định tránh hoãn hàng chục MiB ở phiên lớn. Đo chi phí 100 lượt. |
 
 **Khoảng mất.** Nếu ổ làm việc còn nguyên, mất nguồn sau lượt thành công mất 0 byte hoàn chỉnh đã ghi bền. Trước khi ghi bền hoặc nếu mất cả ổ, không có trần tuyệt đối. Giữa hai lượt hoặc khi Drive lỗi có thể vượt cả hai mốc. Chỉ xác nhận bản Drive đọc tại máy.
 
