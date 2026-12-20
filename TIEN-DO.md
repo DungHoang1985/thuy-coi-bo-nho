@@ -1,6 +1,6 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 02:27 ngày 21/12/2026 (giờ Việt Nam; hai lần ghi trước đề nhầm giờ). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 02:45 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
@@ -13,7 +13,7 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 | Việc (docs/KE-HOACH.md) | Trạng thái |
 |---|---|
 | 1. Giữ + chỉ mục hội thoại | SẴN SÀNG GỘP về mã: PR nháp #1, nhánh `sua-kiem-mu-antigravity`. Neon DUYỆT `9cfa319`, Helium DUYỆT `8173ad7` (xác nhận hẹp lần 2), CI xanh. Chạy thật 21/12 đạt: đổi 0, mất 0, lạ 0, mã 0, `day_du=True`. Gộp do chủ máy hoặc Thủy Còi quyết. |
-| 2. Hồ sơ theo việc | Thiết kế bản 3 DUYỆT (Neon, Helium tại `7d67c9d`; PR #1, #2 đã gộp vào `main`). Mã: PR nháp #3, nhánh `viec-2-ho-so` (base `main`). Kiểm mù `716ad05` cả hai CHƯA DUYỆT; xác nhận hẹp `1c04748` Neon DUYỆT, Helium DUYỆT; đã sửa nốt 4 NHẸ (bảng `docs/XU-LY-KIEM-MU-VIEC-2.md` mục «Xác nhận hẹp»). Chờ gộp; chạy thật sau khi gộp do Thủy Còi giao. Chưa thử dùng 10 câu, chưa chạy thật `chep_nho.py`. |
+| 2. Hồ sơ theo việc | Mã ĐÃ GỘP (PR #3, `edd6c31`; Neon + Helium DUYỆT `5335786`). Chạy thật 21/12: 2 hồ sơ thật, gói nhớ lên Drive đọc lại khớp, thử 10 câu 10/10 (tự đặt câu, chưa phải thử mù). CHƯA có lịch chạy: chờ Thủy Còi tạo automation (lệnh ở mục «Chạy thật việc 2»). |
 | 3. Gọt tệp nhớ chính < 25 KB | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-3.md` + `docs/THIET-KE-CHUNG-2-5.md` |
 | 4. Hook UserPromptSubmit | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-4.md` + `docs/THIET-KE-CHUNG-2-5.md` |
 | 5. Sổ bài học | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-5.md` + `docs/THIET-KE-CHUNG-2-5.md` |
@@ -173,6 +173,48 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 - Việc 4 (Helium): chỉ cập nhật `_chay.txt` ở pha 4b khi bảng phản xạ đã nạp và dò xong không lỗi; ca thử bảng
   phản xạ hỏng thì không cập nhật `_chay.txt`.
 - Đã xử lý trong việc 2: Neon NHẸ 2 (phiên chạy dài), Helium NHẸ 2 (`nguon-da-xac-minh.json` vào gói `chep_nho`).
+
+## Chạy thật việc 2 (21/12/2026, khoảng 02:40)
+
+- Sao lưu trước khi ghi: `D:/bo-nho-chi-muc/sao-luu/thuy-coi-2-20261221-023953/` (`MEMORY.md` + `memory/` của bot
+  thuy-coi-2, 37 tệp, so băm khớp cả 37). Công cụ chỉ ghi vào bot này.
+- Hồ sơ thật (2), tạo bằng `cong-cu/ho_so.py`, `kiem` đạt cả hai:
+  - `orca-phien-cache--tab-key-api` (item 56): 5 Đã chốt (nguồn `phien:` từ 3 phiên đã chỉ mục), 3 Đã bác
+    (2 do người dùng, nguồn `phien:`; 1 do Thủy Còi, nguồn PR orca-phien-cache#17), 1 Đang chờ.
+  - `thuy-coi-bo-nho--nang-cap-bo-nho` (item 63): 5 Đã chốt (2 phiên), 4 Đã bác (2 người dùng, nguồn `phien:`;
+    2 bên soát và Thủy Còi, nguồn PR thuy-coi-bo-nho#1), 1 Lỗi đã mắc, 2 Đang chờ.
+  - Mọi «Đã chốt» lấy nguyên văn lời người dùng trong chỉ mục; công cụ đối chiếu lại lúc ghi. Ca đối chứng trên
+    dữ liệu thật: thêm một câu bịa với nguồn có thật thì bị từ chối (mã 1), hồ sơ không đổi.
+- Gói nhớ: `G:/My Drive/THUY-COI-BO-NHO/nho/thuy-coi-2/nho-20261221-024157-be8ce1e74353.tar.zst`, 81.502 byte nén
+  (42 mục, 223.611 byte nội dung, gồm cả 2 hồ sơ). Đọc lại: manifest khớp từng mục, nội dung khớp tệp nguồn.
+  Chạy lần hai: «không đổi, không tạo gói mới».
+- Lịch: `dong-bo.py` CHƯA có lịch nào (đã tra `orca automations list` và Task Scheduler của Windows: không có
+  mục nào gọi `dong-bo.py` hay `chep_nho.py`; các lượt trước đều chạy tay). Bản `D:/thuy-coi-bo-nho` đang ở
+  nhánh `thiet-ke-viec-2-5`, cần chuyển sang `main` (`git -C D:/thuy-coi-bo-nho switch main` rồi
+  `git -C D:/thuy-coi-bo-nho pull --ff-only`) trước khi đặt lịch. Đề xuất Thủy Còi tạo một automation của bot
+  (không tạo lịch Windows):
+
+      orca automations create --bot "Thủy Còi" --name "Sao lưu bộ nhớ hằng ngày (dong-bo + chep_nho)" \
+        --trigger daily --time 12:15 --timezone Asia/Ho_Chi_Minh --runs-in new --results-to chat \
+        --agent claude --model claude-sonnet-5-5 --effort low \
+        --prompt "Làm tuần tự, mỗi bước qua hàng đợi máy, không sửa tệp nào ngoài việc các lệnh tự làm. (1) git -C D:/thuy-coi-bo-nho status -sb: phải ở main và sạch, không thì báo anh và dừng. (2) python -I ~/AppData/Local/thuy-coi/cho_may.py --chay -- python -I -X utf8 D:/thuy-coi-bo-nho/dong-bo.py. (3) Dù bước 2 thế nào: python -I ~/AppData/Local/thuy-coi/cho_may.py --chay --nhe -- python -I -X utf8 D:/thuy-coi-bo-nho/cong-cu/chep_nho.py --bot ~/.orca/bots/thuy-coi-2. (4) python -I -X utf8 D:/thuy-coi-bo-nho/cong-cu/ho_so.py kiem --bot ~/.orca/bots/thuy-coi-2. Báo một dòng: mã thoát từng bước, day_du trong D:/bo-nho-chi-muc/trang-thai.json, tên gói nhớ mới nếu có. Mã khác 0 hay day_du=False thì báo anh kèm dòng lỗi."
+
+- Thử dùng 10 câu (đặt câu và trả lời chỉ từ `ho_so.py xem`, đối chiếu nguồn): 10/10 đạt, không bịa quyết định.
+  GIỚI HẠN: chính tác tử dựng hồ sơ đặt câu và trả lời trong cùng phiên, nên đây CHƯA phải thử mù theo thiết kế
+  (bên soát đặt câu, phiên mới trả lời tuần tự). Đề xuất làm lại bằng một phiên mới khác mô hình.
+
+  | # | Câu (tóm tắt) | Loại | Kết quả |
+  |---|---|---|---|
+  | 1 | Key API đã bác cách nào, vì sao? | đã bác | Đạt: B-1, B-2, B-3 kèm lý do |
+  | 2 | Có cho Key API tự đăng ký, tự giải captcha không? | đã chốt | Đạt: C-2 |
+  | 3 | PR #16 Key API gộp kiểu gì, có viết lại lịch sử không? | chốt + bác | Đạt: C-3, B-1 |
+  | 4 | Có tự kiểm lại key Google sau khi lưu không? | đã bác | Đạt: C-4, B-2 |
+  | 5 | Bộ nhớ lưu OneDrive hay Google Drive? | chốt + bác | Đạt: C-2, B-1 (hồ sơ bộ nhớ) |
+  | 6 | Bộ đệm Drive nằm ổ nào? | đã chốt | Đạt: C-4 |
+  | 7 | Vì sao không chép từng tệp hội thoại lên Drive? | đã bác | Đạt: B-2 |
+  | 8 | Cách «chỉ chép tệp đã ngừng ghi 60 phút» bị bác vì sao? | đã bác | Đạt: B-4 |
+  | 9 | Key API dùng nhà cung cấp nào làm mặc định? | ngoài hồ sơ | Đạt: «chưa có trong hồ sơ» |
+  | 10 | Hook nhắc giờ (việc 4) cài ở tệp cấu hình nào? | ngoài hồ sơ | Đạt: «chưa có trong hồ sơ» (D-1 chỉ ghi thứ tự) |
 
 ## Đang chờ / việc kế
 
