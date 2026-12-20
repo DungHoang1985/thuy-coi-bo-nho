@@ -1,0 +1,725 @@
+"""Sổ bài học riêng, có đếm lặp (việc 5, `docs/THIET-KE-VIEC-5.md`). Ghi CHỈ qua công cụ này.
+
+Sổ ở `<bot>/memory/bai-hoc/`: lõi `loi.md` và các tệp mảng `<mang>.md`. Mỗi bài:
+
+    ## BH-<số> [an-toan|thuong] <nguyên tắc một câu>
+    - dau-hieu: <dấu hiệu sắp mắc>
+    - ap-cho: <loại việc>
+    - trang-thai: theo-doi | da-chan | tat | da-gop-vao BH-<y>
+    - chan: may phep-thu: <owner/repo>:<tệp>::<tên> | may ci: <owner/repo>:<workflow>:<bước> | may hook: <mã cụm>
+            | may script: <đường dẫn> | mem luat-nap: <tệp>:<mục> | chua <lý do> (hạn xét: YYYY-MM-DD)
+    - ngay-chan: YYYY-MM-DD
+    - ngoai-le-den: YYYY-MM-DD
+    - gap BH-<số> YYYY-MM-DD «trích» — <nguồn>[ — câu «…»]
+    - bat BH-<số> YYYY-MM-DD «trích» — <nguồn>[ — câu «…»]
+
+Bản kê dòng (toàn sổ) chỉ băm dòng `## BH-…` (mã, nhóm, nguyên tắc) và các dòng `gap`/`bat`; các dòng
+vòng đời (trạng thái, chan, …) không băm nên `chan`, `tat`, `gop`, `chuyen` không bị báo sửa tại chỗ. Số lần lặp
+ĐẾM từ dòng `gap` (cộng cả bài đã gộp vào), không có ô số gõ tay.
+
+    python -I -X utf8 cong-cu/bai_hoc.py tao --bot <thư mục bot> --nguyen-tac "…" --nhom thuong --dau-hieu "…"
+        --ap-cho "…" [--mang <tên>]
+    … gap|bat BH-1 --bot … --trich "…" --ngay YYYY-MM-DD --nguon <nguồn> [--cau "…"]
+    … chan BH-1 --bot … --gia-tri "may phep-thu: o/r:test_x.py::test_y" [--da-chan]
+    … chuyen BH-1 --bot … --sang <loi|mang>     … gop BH-1 --vao BH-2 --bot … [--mang <tên>]
+    … tat BH-1 --bot … [--mang <tên>]           … ngoai-le BH-1 --den YYYY-MM-DD --bot …
+    … xem [BH-1] --bot …                        … kiem --bot … [--kiem-mang]
+
+Mã thoát: 0 đạt (kể cả có đề xuất tắt), 1 vi phạm hay lỗi đọc, 2 sai đối số.
+"""
+import argparse
+import base64
+import json
+import os
+import re
+import sys
+from datetime import date, timedelta
+from pathlib import Path
+
+GOC = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(GOC))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import nho_chung as nc  # noqa: E402
+from ho_so import Chung, kiem_nguon_chot  # noqa: E402
+
+LOI = "loi"
+TOI_DA_BAI_LOI, TOI_DA_BYTE_LOI = 15, 4000
+NGAY_IM = 30  # luật 30 ngày (chỉ cho chan mem, hook)
+NGAY_NHIP_TIM = 7
+CHO_PHEP_CHUYEN = {"bai": "*", "gap": "*", "bat": "*"}  # bài và bản ghi được chuyển giữa các tệp của sổ
+TRANG_THAI = re.compile(r"theo-doi|da-chan|tat|da-gop-vao BH-(?P<vao>\d+)")
+_NGAY = r"(?P<ngay>\d{4}-\d{2}-\d{2})"
+_TU_DO = r"[^—«»\[\]\n]+?"
+MAU_TIEU_DE = re.compile(r"# Sổ bài học · (?P<tep>[a-z0-9]+(?:-[a-z0-9]+)*)")
+MAU_BAI = re.compile(rf"## BH-(?P<so>[1-9]\d*) \[(?P<nhom>an-toan|thuong)\] (?P<nt>{_TU_DO})")
+MAU_META = re.compile(r"- (?P<khoa>dau-hieu|ap-cho|trang-thai|chan|ngay-chan|ngoai-le-den): (?P<gt>\S.*)")
+MAU_GHI = re.compile(rf"- (?P<loai>gap|bat) BH-(?P<so>[1-9]\d*) {_NGAY} «(?P<trich>[^«»\n]+)» — (?P<nguon>\S+)"
+                     r"(?: — câu «(?P<cau>[^«»\n]+)»)?")
+THU_TU_META = ["dau-hieu", "ap-cho", "trang-thai", "chan", "ngay-chan", "ngoai-le-den"]
+MAU_CHAN = [
+    ("may", "phep-thu", re.compile(r"may phep-thu: (?P<kho>[\w.-]+/[\w.-]+):(?P<tep>[^:\s]+)::(?P<ten>[\w.\[\]-]+)")),
+    ("may", "ci", re.compile(r"may ci: (?P<kho>[\w.-]+/[\w.-]+):(?P<wf>[^:\s]+):(?P<buoc>\S.*)")),
+    ("may", "hook", re.compile(r"may hook: (?P<cum>[a-z0-9]+(?:-[a-z0-9]+)*)")),
+    ("may", "script", re.compile(r"may script: (?P<duong>\S.*)")),
+    ("mem", "luat-nap", re.compile(r"mem luat-nap: (?P<tep>[^:\s]+):(?P<muc>\S.*)")),
+    ("chua", "chua", re.compile(rf"chua (?P<ly_do>\S.*?) \(hạn xét: {_NGAY}\)")),
+]
+
+
+class Bai:
+    def __init__(self, so, nhom, nt, tep, dong):
+        self.so, self.nhom, self.nt, self.tep, self.dong = int(so), nhom, nt, tep, dong
+        self.meta, self.ghi = {}, []  # ghi: [(match, dòng)]
+
+    @property
+    def ma(self):
+        return f"BH-{self.so}"
+
+    @property
+    def trang_thai(self):
+        return self.meta.get("trang-thai", "theo-doi")
+
+    def hieu_luc(self):
+        return not (self.trang_thai == "tat" or self.trang_thai.startswith("da-gop-vao"))
+
+
+def phan_tich_chan(s):
+    """(loại, kiểu, match) hoặc None."""
+    for loai, kieu, m in MAU_CHAN:
+        k = m.fullmatch(s or "")
+        if k:
+            return loai, kieu, k
+    return None
+
+
+# ---------------------------------------------------------------- đọc sổ
+class So:
+    """Toàn sổ của một bot: các tệp `bai-hoc/*.md`, bản kê `bai-hoc--<bot>`."""
+
+    def __init__(self, bot, lam_viec):
+        self.bot, self.lam_viec = Path(bot), Path(lam_viec)
+        nc.kiem_ten(self.bot.name)
+        self.thu_muc = self.bot / "memory" / "bai-hoc"
+        self.ten_so = f"bai-hoc--{self.bot.name}"
+
+    def duong(self, tep):
+        return self.thu_muc / f"{nc.kiem_ten(tep)}.md"
+
+    def doc(self):
+        self.du, self.bam = {}, {}
+        if self.thu_muc.is_dir():
+            for p in sorted(self.thu_muc.glob("*.md")):
+                self.du[p.stem], self.bam[p.stem] = nc.doc_tep(p)
+        self.so, self.bam_so = nc.doc_so(self.lam_viec, self.ten_so, bool(self.du))
+        if self.so is not None and self.so.get("goc") != str(self.thu_muc.resolve()):
+            raise nc.LoiNho(f"bản kê {self.ten_so} thuộc thư mục khác: {self.so.get('goc')}")
+        return self
+
+    def phan_tich(self):
+        """({mã: Bai}, {tệp: [Bai theo thứ tự]}, [lỗi định dạng])."""
+        bai, theo_tep, loi = {}, {}, []
+        for tep, du in self.du.items():
+            try:
+                nc.kiem_ten(tep)
+            except nc.LoiDoiSo:
+                loi.append(f"tên tệp sổ không hợp lệ: {tep}.md")
+                continue
+            ds = nc.cac_dong(du)
+            theo_tep[tep] = []
+            k = MAU_TIEU_DE.fullmatch(ds[0]) if ds else None
+            if not k or k["tep"] != tep:
+                loi.append(f"{tep}.md: thiếu tiêu đề «# Sổ bài học · {tep}»")
+            hien = None
+            for d in ds[1:]:
+                m = MAU_BAI.fullmatch(d)
+                if m:
+                    hien = Bai(m["so"], m["nhom"], m["nt"], tep, d)
+                    if hien.ma in bai:
+                        loi.append(f"mã bài lặp: {hien.ma} ({bai[hien.ma].tep}.md và {tep}.md)")
+                    bai[hien.ma] = hien
+                    theo_tep[tep].append(hien)
+                    continue
+                if hien is None:
+                    loi.append(f"{tep}.md: dòng nằm ngoài bài: {d[:80]}")
+                    continue
+                m = MAU_META.fullmatch(d)
+                if m:
+                    if m["khoa"] in hien.meta:
+                        loi.append(f"{hien.ma}: trường {m['khoa']} lặp")
+                    hien.meta[m["khoa"]] = m["gt"]
+                    continue
+                m = MAU_GHI.fullmatch(d)
+                if m:
+                    if int(m["so"]) != hien.so:
+                        loi.append(f"{hien.ma}: bản ghi mang mã khác bài chứa nó: {d[:80]}")
+                    hien.ghi.append((m, d))
+                    continue
+                loi.append(f"{tep}.md: dòng sai dạng: {d[:100]}")
+        return bai, theo_tep, loi
+
+    def dong_bam(self):
+        """{tệp: [dòng được băm]}: dòng bài và dòng gap/bat. Tiêu đề tệp không băm (phép kiểm định dạng buộc nó
+        đúng tên tệp), nên chuyển tay bài sang tệp mảng mới vẫn hợp lệ."""
+        return {tep: [d for d in nc.cac_dong(du) if d.startswith("## ") or MAU_GHI.fullmatch(d)]
+                for tep, du in self.du.items()}
+
+
+def dem_gap(bai, ma, da_xet=None):
+    """Số `gap` của bài cộng mọi bài đã gộp vào nó (bắc cầu, chặn vòng)."""
+    da_xet = set() if da_xet is None else da_xet
+    if ma in da_xet or ma not in bai:
+        return 0
+    da_xet.add(ma)
+    n = sum(1 for m, _ in bai[ma].ghi if m["loai"] == "gap")
+    for b in bai.values():
+        k = TRANG_THAI.fullmatch(b.trang_thai)
+        if k and k["vao"] and f"BH-{k['vao']}" == ma:
+            n += dem_gap(bai, b.ma, da_xet)
+    return n
+
+
+def ngay_cuoi(b):
+    """Mốc cuối cho luật 30 ngày: max(ngày gap/bat cuối, ngày gán chan) (Neon NHẸ a, lượt xác nhận 7d67c9d)."""
+    ds = [date.fromisoformat(m["ngay"]) for m, _ in b.ghi]
+    try:
+        ds.append(date.fromisoformat(b.meta.get("ngay-chan", "")))
+    except ValueError:
+        pass
+    return max(ds, default=None)
+
+
+def _ngay_tep(p):
+    """Ngày ghi trong tệp thống kê hook (dòng đầu YYYY-MM-DD), không có thì ngày sửa tệp; không có tệp: None."""
+    try:
+        s = Path(p).read_text("utf-8").split()
+        return date.fromisoformat(s[0]) if s else date.fromtimestamp(os.path.getmtime(p))
+    except FileNotFoundError:
+        return None
+    except (ValueError, OSError):
+        return date.fromtimestamp(os.path.getmtime(p))
+
+
+def _doc_anh_xa(lam_viec):
+    p = Path(lam_viec) / "anh-xa-kho.json"
+    du, _ = nc.doc_tep(p)
+    if du is None:
+        return {}
+    try:
+        o = json.loads(du.decode("utf-8"))
+        if not isinstance(o, dict):
+            raise ValueError
+        return o
+    except (ValueError, UnicodeDecodeError) as e:
+        raise nc.LoiNho(f"anh-xa-kho.json hỏng: {e}") from e
+
+
+def _noi_dung_kho(kho, duong, ch, anh_xa):
+    """Nội dung tệp `duong` trong kho `kho`: qua ánh xạ cục bộ, hay qua `gh` khi có --kiem-mang. Trả (chữ | None,
+    đã kiểm được hay chưa)."""
+    if kho in anh_xa:
+        p = Path(anh_xa[kho]) / duong
+        return (p.read_text("utf-8", errors="replace") if p.is_file() else None), True
+    if ch.kiem_mang:
+        try:
+            o = nc._gh_json(f"repos/{kho}/contents/{duong}", ch.chay_gh)
+            return base64.b64decode(o.get("content", "")).decode("utf-8", errors="replace"), True
+        except (nc.LoiNho, AttributeError, ValueError):
+            return None, True
+    return None, False
+
+
+def kiem_chan(b, ch, hom_nay, anh_xa):
+    """Kiểm trường chan theo cấu trúc và trỏ cơ chế có thật. Trả ([lỗi], [cảnh báo])."""
+    loi, canh = [], []
+    gt = b.meta.get("chan")
+    if gt is None:
+        return loi, canh
+    p = phan_tich_chan(gt)
+    if p is None:
+        return [f"{b.ma}: chan sai cấu trúc: {gt[:80]}"], canh
+    loai, kieu, k = p
+    if b.trang_thai == "da-chan" and loai != "may":
+        loi.append(f"{b.ma}: da-chan chỉ hợp lệ với chan là may")
+    if loai == "chua":
+        if b.trang_thai != "theo-doi":
+            loi.append(f"{b.ma}: chan chua thì trạng thái phải là theo-doi")
+        try:
+            if date.fromisoformat(k["ngay"]) < hom_nay:
+                loi.append(f"{b.ma}: chan chua đã quá hạn xét {k['ngay']}")
+        except ValueError:
+            loi.append(f"{b.ma}: hạn xét không hợp lệ")
+        return loi, canh
+    if kieu in ("phep-thu", "ci"):
+        duong = k["tep"] if kieu == "phep-thu" else f".github/workflows/{k['wf']}"
+        can = (rf"def {re.escape(k['ten'])}\b" if kieu == "phep-thu" else re.escape(k["buoc"]))
+        chu, da_kiem = _noi_dung_kho(k["kho"], duong, ch, anh_xa)
+        if not da_kiem:
+            canh.append(f"{b.ma}: kho {k['kho']} chưa có ánh xạ, chưa kiểm {kieu} (chạy với --kiem-mang)")
+        elif chu is None:
+            loi.append(f"{b.ma}: chan trỏ tệp không có: {k['kho']}:{duong}")
+        elif not re.search(can, chu):
+            loi.append(f"{b.ma}: chan trỏ {kieu} không có trong {duong}: {k['ten'] if kieu == 'phep-thu' else k['buoc']}")
+    elif kieu == "hook":
+        bang, _ = nc.doc_tep(Path(ch.lam_viec) / "phan-xa.json")
+        if bang is None:
+            canh.append(f"{b.ma}: chưa có bảng phản xạ, chưa kiểm cụm {k['cum']}")
+        else:
+            try:
+                o = json.loads(bang.decode("utf-8"))
+            except (ValueError, UnicodeDecodeError):
+                o = None
+            cum = o.get("cum", o) if isinstance(o, dict) else None
+            if not isinstance(cum, (dict, list)) or k["cum"] not in cum:
+                loi.append(f"{b.ma}: chan trỏ cụm hook không có: {k['cum']}")
+    elif kieu == "script":
+        if not Path(k["duong"]).is_file():
+            loi.append(f"{b.ma}: chan trỏ script không có: {k['duong']}")
+    elif kieu == "luat-nap":
+        p = Path(ch.bot) / k["tep"]
+        try:
+            if ".." in Path(k["tep"]).parts or not p.resolve().is_relative_to(Path(ch.bot).resolve()):
+                raise ValueError
+            chu = p.read_text("utf-8", errors="replace") if p.is_file() else None
+        except ValueError:
+            chu = None
+        if chu is None:
+            loi.append(f"{b.ma}: chan trỏ tệp nạp không có: {k['tep']}")
+        elif k["muc"] not in chu:
+            loi.append(f"{b.ma}: chan trỏ mục không có trong {k['tep']}: {k['muc'][:60]}")
+    return loi, canh
+
+
+def de_xuat_30_ngay(b, ch, hom_nay):
+    """Luật 30 ngày (chỉ chan mem, hook). Trả [cảnh báo]; không bao giờ tự tắt."""
+    p = phan_tich_chan(b.meta.get("chan"))
+    if not p or not b.hieu_luc() or p[0] not in ("may", "mem") or p[1] not in ("hook", "luat-nap"):
+        return []
+    cuoi = ngay_cuoi(b)
+    im = cuoi is None or (hom_nay - cuoi).days > NGAY_IM
+    if not im:
+        return []
+    if p[1] == "hook":
+        thu_muc = Path(ch.lam_viec) / "hook-thong-ke"
+        nhip = _ngay_tep(thu_muc / "_chay.txt")
+        if nhip is None or (hom_nay - nhip).days > NGAY_NHIP_TIM:
+            return [f"{b.ma}: nhịp tim hook cũ hơn {NGAY_NHIP_TIM} ngày hay chưa có: cơ chế có thể hỏng, không đề xuất"]
+        khop = _ngay_tep(thu_muc / f"{p[2]['cum']}.txt")
+        if khop is not None and (hom_nay - khop).days <= NGAY_IM:
+            return []
+        return [f"{b.ma}: ĐỀ XUẤT TẮT (người duyệt quyết): {NGAY_IM} ngày không gap/bat, cụm không khớp"]
+    loi, _ = kiem_chan(b, ch, hom_nay, {})
+    if loi:
+        return [f"{b.ma}: mục nạp đã lệch, không đề xuất: {loi[0]}"]
+    return [f"{b.ma}: ĐỀ XUẤT TẮT (người duyệt quyết): {NGAY_IM} ngày không gap/bat, mục nạp còn"]
+
+
+def kiem_day_du(so, ch, hom_nay, nguon=True, luat=True):
+    """Toàn bộ phép kiểm sổ. Trả ([lỗi], [cảnh báo]). `luat=False` (trước lệnh ghi): bỏ luật «từ gap 2 phải có
+    chan» và hạn mức lõi, vì chính các lệnh chan, chuyen, gop, tat là cách sửa; còn lại (bản kê, định dạng) vẫn kiểm."""
+    if so.so is None:
+        return ([] if not so.du else ["thiếu bản kê"]), []
+    loi, canh = [], []
+    try:
+        ban_ke, do = nc.ban_ke_hieu_luc(so.so)
+    except nc.LoiNho as e:
+        return [str(e)], []
+    if do:
+        canh.append("lượt ghi trước bị ngắt (tệp ở trạng thái do công cụ tạo): lệnh ghi kế tiếp sẽ hoàn tất")
+    loi += nc.kiem_so(ban_ke, so.dong_bam(), CHO_PHEP_CHUYEN)
+    bai, theo_tep, l2 = so.phan_tich()
+    loi += l2
+    anh_xa = _doc_anh_xa(ch.lam_viec)
+    da_thay = set()
+    for b in bai.values():
+        if not TRANG_THAI.fullmatch(b.trang_thai):
+            loi.append(f"{b.ma}: trạng thái không hợp lệ: {b.trang_thai}")
+        for k in ("ngay-chan", "ngoai-le-den"):
+            if k in b.meta:
+                try:
+                    nc.doc_ngay(b.meta[k], date.max)
+                except nc.LoiDoiSo:
+                    loi.append(f"{b.ma}: {k} không hợp lệ")
+        k = TRANG_THAI.fullmatch(b.trang_thai)
+        if k and k["vao"]:
+            dich, chuoi = f"BH-{k['vao']}", {b.ma}
+            while dich in bai and dich not in chuoi:
+                chuoi.add(dich)
+                kk = TRANG_THAI.fullmatch(bai[dich].trang_thai)
+                dich = f"BH-{kk['vao']}" if kk and kk["vao"] else None
+            if dich in chuoi:
+                loi.append(f"{b.ma}: vòng gộp")
+            elif f"BH-{k['vao']}" not in bai:
+                loi.append(f"{b.ma}: gộp vào bài không có BH-{k['vao']}")
+        for m, d in b.ghi:
+            try:
+                nc.doc_ngay(m["ngay"], hom_nay)
+            except nc.LoiDoiSo as e:
+                loi.append(f"{b.ma}: {e}")
+            khoa_trung = (b.ma, m["loai"], m["nguon"], nc.chuan(m["trich"]))
+            if khoa_trung in da_thay:
+                loi.append(f"{b.ma}: bản ghi {m['loai']} trùng nguồn {m['nguon']}")
+            da_thay.add(khoa_trung)
+            if nguon:
+                e, c = kiem_nguon_chot({"nguon": m["nguon"], "ngay": m["ngay"], "trich": m["trich"],
+                                        "cau": m["cau"]}, ch, hom_nay)
+                loi += [f"{b.ma} {m['loai']}: {e}"] if e else []
+                canh += [f"{b.ma} {m['loai']}: {c}"] if c else []
+        l3, c3 = kiem_chan(b, ch, hom_nay, anh_xa)
+        loi += l3
+        canh += c3
+        if luat and b.hieu_luc() and dem_gap(bai, b.ma) >= 2 and (not b.meta.get("chan") or l3):
+            loi.append(f"{b.ma}: đã lặp {dem_gap(bai, b.ma)} lần (gap) mà chưa có chan hợp lệ")
+        if "ngoai-le-den" in b.meta:
+            try:
+                if date.fromisoformat(b.meta["ngoai-le-den"]) < hom_nay:
+                    loi.append(f"{b.ma}: ngoại lệ lõi đã quá hạn {b.meta['ngoai-le-den']}")
+            except ValueError:
+                pass
+        canh += de_xuat_30_ngay(b, ch, hom_nay)
+    if luat:
+        loi += kiem_loi_han_muc(so, theo_tep, hom_nay)
+    return loi, canh
+
+
+def _trong_ngoai_le(b, hom_nay):
+    try:
+        return date.fromisoformat(b.meta.get("ngoai-le-den", "")) >= hom_nay
+    except ValueError:
+        return False
+
+
+def kiem_loi_han_muc(so, theo_tep, hom_nay):
+    """Lõi: tối đa 15 bài đang hiệu lực và tối đa 4000 byte (bài có ngoại lệ còn hạn không tính). Bài tat hay đã
+    gộp không được nằm ở lõi."""
+    loi = []
+    ds = theo_tep.get(LOI, [])
+    for b in ds:
+        if not b.hieu_luc():
+            loi.append(f"{b.ma}: bài {b.trang_thai} phải chuyển khỏi lõi sang tệp mảng")
+    tinh = [b for b in ds if b.hieu_luc() and not _trong_ngoai_le(b, hom_nay)]
+    if len(tinh) > TOI_DA_BAI_LOI:
+        loi.append(f"lõi có {len(tinh)} bài đang hiệu lực (tối đa {TOI_DA_BAI_LOI})")
+    if LOI in so.du:
+        du = so.du[LOI]
+        bo = sum(len(_khoi_bai(b).encode("utf-8")) for b in ds if _trong_ngoai_le(b, hom_nay))
+        if len(du) - bo > TOI_DA_BYTE_LOI:
+            loi.append(f"loi.md {len(du) - bo} byte (tối đa {TOI_DA_BYTE_LOI})")
+    return loi
+
+
+# ---------------------------------------------------------------- ghi
+def _khoi_bai(b):
+    dong = [b.dong] + [f"- {k}: {b.meta[k]}" for k in THU_TU_META if k in b.meta] + [d for _, d in b.ghi]
+    return "\n".join(dong) + "\n"
+
+
+def _noi_dung_tep(tep, ds_bai):
+    return (f"# Sổ bài học · {tep}\n\n" + "\n".join(_khoi_bai(b) for b in ds_bai)).encode("utf-8")
+
+
+def _ban_ke_moi(so, theo_tep):
+    dong = []
+    for tep, ds in sorted(theo_tep.items()):
+        for b in ds:
+            dong.append({"tep": tep, "bam": nc.bam_dong(b.dong), "muc": "bai", "ma": b.ma})
+            dong += [{"tep": tep, "bam": nc.bam_dong(d), "muc": m["loai"], "ma": b.ma} for m, d in b.ghi]
+    return dong
+
+
+def _ghi(so, theo_tep, ch):
+    """Ghi lại các tệp đổi cùng bản kê (nhật ký ý định). Nội dung mới phải qua kiểm định dạng trước khi ghi."""
+    tep = []
+    moi_du = {t: _noi_dung_tep(t, ds) for t, ds in theo_tep.items()}
+    thu = object.__new__(So)
+    thu.__dict__ = dict(so.__dict__, du=moi_du)
+    _, _, loi = thu.phan_tich()
+    if loi:
+        raise nc.LoiDoiSo("nội dung mới không qua kiểm định dạng, chưa ghi: " + "; ".join(loi))
+    for t, du in moi_du.items():
+        if du != so.du.get(t):
+            tep.append((so.duong(t), du, so.bam.get(t), t))
+    so_moi = {k: v for k, v in (so.so or {}).items() if k != "dang_ghi"}
+    so_moi.update({"phien_ban": nc.PHIEN_BAN_SO, "ten": so.ten_so, "goc": str(so.thu_muc.resolve()),
+                   "dong": _ban_ke_moi(so, theo_tep)})
+    nc.ghi_co_ban_ke(so.lam_viec, so.ten_so, so.so, so.bam_so, so_moi, tep)
+    nc.luu_xac_minh_nhieu(so.lam_viec, list(ch.cho_luu))
+
+
+def _mo_de_ghi(ch):
+    so = So(ch.bot, ch.lam_viec).doc()
+    if so.so is not None:
+        so.so, so.bam_so, xong = nc.hoan_tat_ghi_do(ch.lam_viec, so.ten_so, so.so, so.bam_so)
+        if xong:
+            print("đã hoàn tất lượt ghi bị ngắt trước đó")
+            so.doc()
+        loi, _ = kiem_day_du(so, ch, ch.hom_nay, nguon=False, luat=False)
+        loi = [x for x in loi if ": chan " not in x]  # chan hỏng: lệnh chan chính là cách sửa
+        if loi:
+            raise nc.LoiNho("sổ không qua kiểm, chưa ghi:\n  " + "\n  ".join(loi))
+    elif so.du:
+        raise nc.LoiNho("có tệp sổ mà thiếu bản kê: không coi là rỗng")
+    bai, theo_tep, _ = so.phan_tich()
+    return so, bai, theo_tep
+
+
+def _lay(bai, ma):
+    if not re.fullmatch(r"BH-[1-9]\d*", ma or ""):
+        raise nc.LoiDoiSo(f"mã bài dạng BH-<số>: {ma!r}")
+    if ma not in bai:
+        raise nc.LoiNho(f"không có {ma}")
+    return bai[ma]
+
+
+def _chu(ten, s):
+    s = " ".join((s or "").split())
+    if not s or re.search(r"[—«»\[\]]", s):
+        raise nc.LoiDoiSo(f"--{ten}: không được rỗng hay chứa «—», «», [ ]")
+    return s
+
+
+def _chuyen(theo_tep, b, dich):
+    nc.kiem_ten(dich)
+    theo_tep[b.tep].remove(b)
+    b.tep = dich
+    theo_tep.setdefault(dich, []).append(b)
+
+
+def lenh_tao(ch, a):
+    nt, dh, ac = _chu("nguyen-tac", a.nguyen_tac), _chu("dau-hieu", a.dau_hieu), _chu("ap-cho", a.ap_cho)
+    tep = nc.kiem_ten(a.mang) if a.mang else LOI
+    with nc.giu_khoa(ch.lam_viec, So(ch.bot, ch.lam_viec).ten_so):
+        so, bai, theo_tep = _mo_de_ghi(ch)
+        # cấp max + 1 trên mọi tệp VÀ bản kê (mã đã dùng không tái dùng)
+        da = [b.so for b in bai.values()] + [int(e["ma"][3:]) for e in (so.so or {}).get("dong", [])
+                                              if re.fullmatch(r"BH-\d+", e.get("ma", ""))]
+        b = Bai(max(da, default=0) + 1, a.nhom, nt, tep, "")
+        b.dong = f"## {b.ma} [{a.nhom}] {nt}"
+        b.meta = {"dau-hieu": dh, "ap-cho": ac, "trang-thai": "theo-doi"}
+        theo_tep.setdefault(tep, []).append(b)
+        loi = kiem_loi_han_muc(_so_tam(so, theo_tep), theo_tep, ch.hom_nay)
+        if loi:
+            raise nc.LoiNho("lõi đầy: " + "; ".join(loi) + ". Chuyển một bài thuong sang mảng (chuyen) hay gộp "
+                            "(gop), hoặc tạo bài ở mảng (--mang)")
+        _ghi(so, theo_tep, ch)
+    print(f"đã tạo {b.ma} ở {tep}.md")
+
+
+def _so_tam(so, theo_tep):
+    thu = object.__new__(So)
+    thu.__dict__ = dict(so.__dict__, du={t: _noi_dung_tep(t, ds) for t, ds in theo_tep.items()})
+    return thu
+
+
+def lenh_ghi(ch, a):
+    """gap / bat: bản ghi có nguồn kiểm được, không trùng (mã bài, loại, nguồn)."""
+    trich = " ".join((a.trich or "").split())
+    if not trich or re.search(r"[«»]", trich):
+        raise nc.LoiDoiSo("--trich: không được rỗng hay chứa «»")
+    loai_nguon, _ = nc.phan_tich_nguon(a.nguon)
+    nc.doc_ngay(a.ngay, ch.hom_nay)
+    cau = " ".join((a.cau or "").split()) or None
+    if (loai_nguon == "hoi") != bool(cau):
+        raise nc.LoiDoiSo("--cau bắt buộc với nguồn hoi: và chỉ dùng với nguồn đó")
+    with nc.giu_khoa(ch.lam_viec, So(ch.bot, ch.lam_viec).ten_so):
+        so, bai, theo_tep = _mo_de_ghi(ch)
+        b = _lay(bai, a.ma)
+        if any(m["loai"] == a.lenh and m["nguon"] == a.nguon for m, _ in b.ghi):
+            raise nc.LoiNho(f"{b.ma} đã có bản ghi {a.lenh} từ nguồn {a.nguon}: không ghi trùng")
+        dong = f"- {a.lenh} {b.ma} {a.ngay} «{trich}» — {a.nguon}" + (f" — câu «{cau}»" if cau else "")
+        m = MAU_GHI.fullmatch(dong)
+        if not m:
+            raise nc.LoiDoiSo("bản ghi sai dạng")
+        ch_ghi = ch.ban_ghi()
+        loi, canh = kiem_nguon_chot({"nguon": a.nguon, "ngay": a.ngay, "trich": trich, "cau": cau}, ch_ghi,
+                                    ch.hom_nay)
+        if loi:
+            raise nc.LoiNho(f"không nhận {a.lenh}: {loi}")
+        if loai_nguon == "hoi":
+            ch.cho_luu.append((a.nguon, f"{nc.chuan(cau)}\n{nc.chuan(trich)}"))
+        b.ghi.append((m, dong))
+        _ghi(so, theo_tep, ch)
+        n = dem_gap(bai, b.ma)
+    print(f"đã ghi {a.lenh} cho {b.ma}; số lần lặp: {n}" + (" — từ lần 2 phải có chan hợp lệ" if n >= 2 and not
+                                                           b.meta.get("chan") else ""))
+
+
+def lenh_chan(ch, a):
+    gt = " ".join((a.gia_tri or "").split())
+    p = phan_tich_chan(gt)
+    if p is None:
+        raise nc.LoiDoiSo("chan sai cấu trúc (may phep-thu|ci|hook|script, mem luat-nap, chua … (hạn xét: …))")
+    if a.da_chan and p[0] != "may":
+        raise nc.LoiDoiSo("--da-chan chỉ dùng với chan là may")
+    with nc.giu_khoa(ch.lam_viec, So(ch.bot, ch.lam_viec).ten_so):
+        so, bai, theo_tep = _mo_de_ghi(ch)
+        b = _lay(bai, a.ma)
+        if not b.hieu_luc():
+            raise nc.LoiNho(f"{b.ma} đang {b.trang_thai}")
+        b.meta["chan"] = gt
+        b.meta["ngay-chan"] = ch.hom_nay.isoformat()
+        b.meta["trang-thai"] = "da-chan" if a.da_chan else "theo-doi"
+        loi, _ = kiem_chan(b, ch, ch.hom_nay, _doc_anh_xa(ch.lam_viec))
+        if loi:
+            raise nc.LoiNho("chan chưa trỏ cơ chế có thật: " + "; ".join(loi))
+        _ghi(so, theo_tep, ch)
+    print(f"đã đặt chan cho {b.ma}")
+
+
+def lenh_chuyen(ch, a):
+    dich = nc.kiem_ten(a.sang)
+    with nc.giu_khoa(ch.lam_viec, So(ch.bot, ch.lam_viec).ten_so):
+        so, bai, theo_tep = _mo_de_ghi(ch)
+        b = _lay(bai, a.ma)
+        if b.tep == dich:
+            raise nc.LoiNho(f"{b.ma} đã ở {dich}.md")
+        if b.tep == LOI and b.nhom == "an-toan" and b.hieu_luc():
+            raise nc.LoiNho(f"{b.ma} nhóm an-toan đang hiệu lực: không đẩy khỏi lõi (xin ngoại lệ nếu lõi đầy)")
+        _chuyen(theo_tep, b, dich)
+        loi = kiem_loi_han_muc(_so_tam(so, theo_tep), theo_tep, ch.hom_nay)
+        if loi and dich == LOI:
+            raise nc.LoiNho("lõi đầy: " + "; ".join(loi))
+        _ghi(so, theo_tep, ch)
+    print(f"đã chuyển {b.ma} sang {dich}.md")
+
+
+def _ra_khoi_loi(theo_tep, b, mang):
+    if b.tep == LOI:
+        if not mang:
+            raise nc.LoiDoiSo(f"{b.ma} đang ở lõi: cần --mang <tên> để chuyển sang tệp mảng")
+        _chuyen(theo_tep, b, nc.kiem_ten(mang))
+
+
+def lenh_gop(ch, a):
+    with nc.giu_khoa(ch.lam_viec, So(ch.bot, ch.lam_viec).ten_so):
+        so, bai, theo_tep = _mo_de_ghi(ch)
+        nguon, dich = _lay(bai, a.ma), _lay(bai, a.vao)
+        if nguon is dich:
+            raise nc.LoiDoiSo("không gộp bài vào chính nó")
+        if not nguon.hieu_luc():
+            raise nc.LoiNho(f"{nguon.ma} đang {nguon.trang_thai}")
+        if not dich.hieu_luc():  # chặn chuỗi A -> B -> C (Neon NHẸ b, lượt xác nhận 7d67c9d)
+            raise nc.LoiNho(f"{dich.ma} đang {dich.trang_thai}: gộp vào bài đang hiệu lực")
+        nguon.meta["trang-thai"] = f"da-gop-vao {dich.ma}"
+        _ra_khoi_loi(theo_tep, nguon, a.mang)
+        _ghi(so, theo_tep, ch)
+        n = dem_gap(bai, dich.ma)
+    print(f"đã gộp {nguon.ma} vào {dich.ma}; {dich.ma} đếm {n} lần lặp"
+          + (" — phải có chan hợp lệ" if n >= 2 and not dich.meta.get("chan") else ""))
+
+
+def lenh_tat(ch, a):
+    with nc.giu_khoa(ch.lam_viec, So(ch.bot, ch.lam_viec).ten_so):
+        so, bai, theo_tep = _mo_de_ghi(ch)
+        b = _lay(bai, a.ma)
+        if not b.hieu_luc():
+            raise nc.LoiNho(f"{b.ma} đang {b.trang_thai}")
+        b.meta["trang-thai"] = "tat"
+        _ra_khoi_loi(theo_tep, b, a.mang)
+        _ghi(so, theo_tep, ch)
+    print(f"đã tắt {b.ma} (giữ nguyên mọi bản ghi)")
+
+
+def lenh_ngoai_le(ch, a):
+    den = nc.doc_ngay(a.den, date.max)
+    if den < ch.hom_nay:
+        raise nc.LoiDoiSo("--den phải từ hôm nay trở đi")
+    with nc.giu_khoa(ch.lam_viec, So(ch.bot, ch.lam_viec).ten_so):
+        so, bai, theo_tep = _mo_de_ghi(ch)
+        b = _lay(bai, a.ma)
+        b.meta["ngoai-le-den"] = den.isoformat()
+        _ghi(so, theo_tep, ch)
+    print(f"đã ghi ngoại lệ lõi cho {b.ma} đến {den} (cần chủ máy duyệt)")
+
+
+def lenh_kiem(ch, a):
+    so = So(ch.bot, ch.lam_viec)
+    try:
+        so.doc()
+        loi, canh = kiem_day_du(so, ch, ch.hom_nay)
+    except nc.LoiNho as e:
+        loi, canh = [str(e)], []
+    for c in canh:
+        print(f"cảnh báo: {c}")
+    for e in loi:
+        print(f"LỖI: {e}")
+    print("đạt" if not loi else "KHÔNG ĐẠT")
+    nc.luu_xac_minh_nhieu(ch.lam_viec, ch.cho_luu)
+    return 1 if loi else 0
+
+
+def lenh_xem(ch, a):
+    so = So(ch.bot, ch.lam_viec).doc()
+    bai, theo_tep, loi = so.phan_tich()
+    for tep, ds in sorted(theo_tep.items()):
+        for b in ds:
+            if a.ma and b.ma != a.ma:
+                continue
+            print(f"{b.dong}   ({tep}.md, {b.trang_thai}, lặp {dem_gap(bai, b.ma)})")
+            for k in THU_TU_META[:2] + ["chan"]:
+                if k in b.meta:
+                    print(f"  {k}: {b.meta[k]}")
+    return 1 if loi else 0
+
+
+def tao_parser():
+    p = argparse.ArgumentParser(description="Sổ bài học (việc 5)")
+    con = p.add_subparsers(dest="lenh", required=True)
+
+    def lenh(ten, ma=True):
+        q = con.add_parser(ten)
+        if ma:
+            q.add_argument("ma")
+        for x in ("--lam-viec", "--chi-muc", "--nguon-phien", "--hom-nay"):
+            q.add_argument(x)
+        q.add_argument("--bot", required=True)
+        return q
+
+    q = lenh("tao", ma=False)
+    for x in ("--nguyen-tac", "--dau-hieu", "--ap-cho"):
+        q.add_argument(x, required=True)
+    q.add_argument("--nhom", required=True, choices=["an-toan", "thuong"])
+    q.add_argument("--mang")
+    for t in ("gap", "bat"):
+        q = lenh(t)
+        for x in ("--trich", "--ngay", "--nguon"):
+            q.add_argument(x, required=True)
+        q.add_argument("--cau")
+    q = lenh("chan")
+    q.add_argument("--gia-tri", required=True)
+    q.add_argument("--da-chan", action="store_true")
+    q = lenh("chuyen")
+    q.add_argument("--sang", required=True)
+    q = lenh("gop")
+    q.add_argument("--vao", required=True)
+    q.add_argument("--mang")
+    q = lenh("tat")
+    q.add_argument("--mang")
+    q = lenh("ngoai-le")
+    q.add_argument("--den", required=True)
+    q = lenh("xem", ma=False)
+    q.add_argument("ma", nargs="?")
+    q = lenh("kiem", ma=False)
+    q.add_argument("--kiem-mang", action="store_true")
+    return p
+
+
+LENH = {"tao": lenh_tao, "gap": lenh_ghi, "bat": lenh_ghi, "chan": lenh_chan, "chuyen": lenh_chuyen,
+        "gop": lenh_gop, "tat": lenh_tat, "ngoai-le": lenh_ngoai_le, "kiem": lenh_kiem, "xem": lenh_xem}
+
+
+def main(argv=None, chay_gh=None):
+    a = tao_parser().parse_args(argv)
+    try:
+        ch = Chung(a, chay_gh)
+        ch.chi_nguoi_dung = False  # bản ghi lỗi thường do bên soát (tác tử) viết: không loại đoạn có dấu tác tử
+        return LENH[a.lenh](ch, a) or 0
+    except nc.LoiNho as e:
+        print(f"{'SAI ĐỐI SỐ' if e.ma == 2 else 'LỖI'}: {e}", file=sys.stderr)
+        return e.ma
+    except OSError as e:
+        print(f"LỖI: {e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

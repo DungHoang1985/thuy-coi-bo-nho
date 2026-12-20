@@ -204,7 +204,7 @@ def kiem_nguon_chot(m, ch, hom_nay):
             return f"không còn tệp phiên {d['khoa']} và chưa có bản xác minh lúc ghi", None
         return kq, None
     if ch.kiem_mang:
-        loi = nc.kiem_mang(loai, d, m["trich"], ch.chay_gh)
+        loi = nc.kiem_mang(loai, d, m["trich"], ch.chay_gh, getattr(ch, "chi_nguoi_dung", True))
         if loi is None:
             ch.cho_luu.append((m["nguon"], m["trich"]))  # lưu sau khi ghi xong (hay cuối lệnh kiem)
         return loi, None

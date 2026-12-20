@@ -214,6 +214,8 @@ def kiem_so(so, tep_hien, cho_phep_chuyen):
             thieu = n - thuc.get(nhan, collections.Counter())[h]
             for e in muc_cua[(nhan, h)][:max(thieu, 0)]:
                 dich = cho_phep_chuyen.get(e["muc"])
+                if dich == "*":  # mục chuyển được sang bất kỳ tệp nào khác của cùng bản kê (sổ bài học)
+                    dich = next((t for t in sorted(du) if t != nhan and du[t][h] > 0), None)
                 if dich and dich != nhan and du.get(dich, collections.Counter())[h] > 0:
                     du[dich][h] -= 1  # chuyển nguyên văn sang tệp đích, mục cho phép
                     continue
@@ -604,12 +606,13 @@ def luu_xac_minh_nhieu(lam_viec, cap):
             ghi_an_toan(duong_nguon_xac_minh(lam_viec), _json_bytes({"phien_ban": 1, "muc": moi}), h)
 
 
-def kiem_mang(loai, d, trich, chay=_chay_gh):
-    """Kiểm trực tuyến trích đoạn có trong PR/issue hay commit. Trả lỗi | None."""
+def kiem_mang(loai, d, trich, chay=_chay_gh, bo_tac_tu=True):
+    """Kiểm trực tuyến trích đoạn có trong PR/issue hay commit. Trả lỗi | None. `bo_tac_tu`: bỏ đoạn mang dấu tác
+    tử (nguồn của lời NGƯỜI DÙNG); sổ bài học tắt cờ này vì bản ghi lỗi thường do bên soát (tác tử) viết."""
     t = chuan(trich)
     if not du_dai(t):
         return f"trích đoạn quá ngắn (cần ít nhất {TU_TOI_THIEU} từ và {KY_TU_TOI_THIEU} ký tự): «{t}»"
-    van = [x for x in van_ban_mang(loai, d, chay) if not DAU_TAC_TU.search(x)]  # đoạn tác tử viết thì không tính
+    van = [x for x in van_ban_mang(loai, d, chay) if not (bo_tac_tu and DAU_TAC_TU.search(x))]
     if any(co_trich(chuan(x), t) for x in van):
         return None
     return "trích đoạn không có trong nguồn trên GitHub"

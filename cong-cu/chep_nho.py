@@ -203,7 +203,11 @@ def _ten_ho_so(bot, lam_viec, canh):
     ten |= {p.stem[len(tien_to):] for p in (Path(lam_viec) / "so-dong").glob(f"{tien_to}*.json")}
     for t in sorted(x for x in ten if not _ten_hop_le(x)):
         canh.append(f"tệp lạ trong ho-so/ (không phải tên hồ sơ, không khóa, vẫn chép): {t}")
-    return sorted(f"{tien_to}{t}" for t in ten if _ten_hop_le(t))
+    khoa = sorted(f"{tien_to}{t}" for t in ten if _ten_hop_le(t))
+    so_bh = Path(lam_viec) / "so-dong" / f"bai-hoc--{Path(bot).name}.json"
+    if (Path(bot) / "memory" / "bai-hoc").is_dir() or so_bh.is_file():
+        khoa.append(f"bai-hoc--{Path(bot).name}")  # sổ bài học (việc 5): chụp sổ và bản kê nhất quán
+    return khoa
 
 
 def chep(bot, drive, lam_viec, du_trong_drive=DU_TRONG_DRIVE, bay_gio=None):

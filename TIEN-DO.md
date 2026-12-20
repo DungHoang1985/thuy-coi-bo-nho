@@ -1,6 +1,6 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 02:27 ngày 21/12/2026 (giờ Việt Nam; hai lần ghi trước đề nhầm giờ). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 02:58 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
@@ -16,7 +16,7 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 | 2. Hồ sơ theo việc | Thiết kế bản 3 DUYỆT (Neon, Helium tại `7d67c9d`; PR #1, #2 đã gộp vào `main`). Mã: PR nháp #3, nhánh `viec-2-ho-so` (base `main`). Kiểm mù `716ad05` cả hai CHƯA DUYỆT; xác nhận hẹp `1c04748` Neon DUYỆT, Helium DUYỆT; đã sửa nốt 4 NHẸ (bảng `docs/XU-LY-KIEM-MU-VIEC-2.md` mục «Xác nhận hẹp»). Chờ gộp; chạy thật sau khi gộp do Thủy Còi giao. Chưa thử dùng 10 câu, chưa chạy thật `chep_nho.py`. |
 | 3. Gọt tệp nhớ chính < 25 KB | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-3.md` + `docs/THIET-KE-CHUNG-2-5.md` |
 | 4. Hook UserPromptSubmit | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-4.md` + `docs/THIET-KE-CHUNG-2-5.md` |
-| 5. Sổ bài học | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-5.md` + `docs/THIET-KE-CHUNG-2-5.md` |
+| 5. Sổ bài học | Thiết kế bản 3 DUYỆT. Mã: nhánh `viec-5-so-bai-hoc`, PR nháp (xem mục «Mã việc 5»), chờ kiểm mù. Chưa áp lên bot thật. |
 
 ## Đã làm khi tách dự án (20/12/2026)
 
@@ -168,11 +168,30 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 
 - Việc 3 (Neon): `goi_nho.py kiem` chỉ kiểm bảo toàn bội số và dòng mới trên `MEMORY.nhap.md` cộng các tệp `dich`
   MỚI khai trong `anh-xa.json`; tệp có sẵn trong `--that` (`bai-hoc/loi.md`, `ho-so/*.md`) chỉ kiểm tồn tại liên kết.
-- Việc 5 (Neon): (a) mốc 30 ngày tính từ `max(ngày gap/bat cuối, ngày gán chan)`, lưu ngày gán `chan`;
+- Việc 5 (Neon) — ĐÃ XỬ LÝ trong mã việc 5: (a) mốc 30 ngày tính từ `max(ngày gap/bat cuối, ngày gán chan)`, lưu ngày gán `chan`;
   (b) từ chối `gop` vào bài đang `da-gop-vao` (tránh chuỗi A → B → C làm rơi `gap` của A).
 - Việc 4 (Helium): chỉ cập nhật `_chay.txt` ở pha 4b khi bảng phản xạ đã nạp và dò xong không lỗi; ca thử bảng
   phản xạ hỏng thì không cập nhật `_chay.txt`.
 - Đã xử lý trong việc 2: Neon NHẸ 2 (phiên chạy dài), Helium NHẸ 2 (`nguon-da-xac-minh.json` vào gói `chep_nho`).
+
+## Mã việc 5 (nhánh `viec-5-so-bai-hoc`, 21/12/2026)
+
+- `cong-cu/bai_hoc.py`: `tao`, `gap`, `bat`, `chan`, `chuyen`, `gop`, `tat`, `ngoai-le`, `xem`, `kiem`. Dùng lại
+  `nho_chung` (ghi an toàn, bản kê, nhật ký ý định, nguồn) và `ho_so.Chung`/`kiem_nguon_chot` (một bộ kiểm nguồn).
+- Định dạng bài cố định trong đầu tệp `bai_hoc.py`. Bản kê toàn sổ chỉ băm dòng bài (`## BH-n [nhóm] nguyên tắc`,
+  nên nhóm `an-toan` không đổi lén được) và dòng `gap`/`bat` (mang mã bài: chuyển bản ghi sang bài khác bị bắt).
+  Tiêu đề tệp không băm (định dạng buộc đúng tên tệp) để chuyển tay bài sang tệp mảng mới vẫn hợp lệ.
+- Đổi phần chung: `nho_chung.kiem_so` nhận chính sách chuyển `"*"` (sang bất kỳ tệp nào của cùng bản kê);
+  `kiem_mang` có cờ `bo_tac_tu` (hồ sơ giữ lọc dấu tác tử; sổ bài học tắt vì bản ghi lỗi thường do bên soát).
+  `chep_nho` giữ thêm khóa sổ bài học khi chụp.
+- NHẸ việc 5 của xác nhận 7d67c9d: (a) dòng `ngay-chan`, mốc 30 ngày = max(gap/bat cuối, ngày gán chan); (b) `gop`
+  từ chối đích không còn hiệu lực (chặn chuỗi A → B → C); đếm lặp vẫn cộng bắc cầu, có chặn vòng.
+- Trước lệnh ghi chỉ kiểm bản kê và định dạng; luật «từ gap 2 phải có chan» và hạn mức lõi không chặn lệnh ghi
+  (chính `chan`, `chuyen`, `gop`, `tat` là cách sửa), `kiem` vẫn báo mã 1.
+- Phép thử `test_bai_hoc.py`: 46 ca, 37 ca cố ý sai; 24 đột biến mới (tổng 117); mốc CI 321.
+- Chạy thử trên BẢN SAO bot (thư mục tạm, chỉ mục thật chỉ đọc): tạo bài, ghi `gap` có nguồn thật, ghi trùng bị
+  từ chối, `kiem` đạt; bot thật không đổi. CHƯA áp lên bot thật (chờ kiểm mù và lệnh của Thủy Còi).
+- Chưa làm: phép thử «phiên mới nạp lõi trả lời đúng một câu» cần dòng chỉ dẫn trong mục lục của việc 3.
 
 ## Đang chờ / việc kế
 
