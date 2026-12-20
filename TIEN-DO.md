@@ -28,6 +28,13 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
   còn khoảng 1,5 MB phần nối của phiên đang chạy ở bản chờ trên ổ làm việc (`day_du=False`): đúng thiết kế
   báo đủ, lượt sau đưa lên.
 
+## Repo công khai (20/12/2026)
+
+- https://github.com/DungHoang1985/thuy-coi-bo-nho — công khai từ một commit gốc duy nhất; CI `kiem-thu` xanh.
+- Nhánh `lich-su-rieng` trên máy giữ lịch sử phát triển cũ (có email cá nhân, mã phiên trong lời commit):
+  KHÔNG BAO GIỜ đẩy lên. Chỉ đẩy `main`. Sau mỗi lần đẩy kiểm `git ls-remote origin` chỉ có `main`.
+- Commit trên repo này dùng email ẩn của GitHub (đặt trong cấu hình git cục bộ của kho), không thêm dòng mã phiên.
+
 ## Đang chờ / việc kế
 
 - Kết quả kiểm mù `0218cab` (nếu có điểm phải sửa: sửa ở repo này, không ở kho cũ).
