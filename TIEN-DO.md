@@ -1,6 +1,6 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 22:07 ngày 20/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 23:30 ngày 20/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
@@ -12,7 +12,7 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 
 | Việc (docs/KE-HOACH.md) | Trạng thái |
 |---|---|
-| 1. Giữ + chỉ mục hội thoại | Hướng C đã sửa 11 điểm kiểm mù trên nhánh `sua-kiem-mu-antigravity`. Cần kiểm tra CI và xác nhận hẹp trước khi gộp. |
+| 1. Giữ + chỉ mục hội thoại | Nhánh `sua-kiem-mu-antigravity` (PR nháp #1): đã sửa 11 điểm kiểm mù, rồi 4 điểm xác nhận hẹp trên `e1b9c4e` (1 nặng, 1 vừa, 2 nhẹ). Chờ CI xanh và xác nhận hẹp mới trước khi gộp. |
 | 2. Hồ sơ theo việc | Chưa làm |
 | 3. Gọt tệp nhớ chính < 25 KB | Chưa làm |
 | 4. Hook UserPromptSubmit | Chưa làm |
@@ -34,6 +34,17 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 - Nhánh `lich-su-rieng` trên máy giữ lịch sử phát triển cũ (có email cá nhân, mã phiên trong lời commit):
   KHÔNG BAO GIỜ đẩy lên. Lần sửa kiểm mù chỉ đẩy nhánh PR được giao từ `main` công khai. Kiểm tra các nhánh từ xa sau khi đẩy.
 - Commit trên repo này dùng email ẩn của GitHub (đặt trong cấu hình git cục bộ của kho), không thêm dòng mã phiên.
+
+## Xác nhận hẹp `e1b9c4e` (Antigravity: CHƯA DUYỆT, 20/12/2026) — đã sửa trên nhánh
+
+- NẶNG: tệp bị cắt sau lượt chưa kịp băm (hết chỗ, khóa tệp) vẫn báo đủ. Nay so cỡ đã thấy trong danh mục cả
+  khi chưa có băm (`_giu_nguon` và `Kho.doi_chieu`); danh mục giữ cỡ cũ, `nguon_lech`, mã khác 0.
+- VỪA: `_don_lam` chạy đầu `_dong_goi`, trước khi đo chỗ trống và trước nhánh Drive vắng.
+- NHẸ: `dung_lai_chi_muc` vẫn ghi phần đọc được khi có `loi_doc` (cờ `da_ghi_ra`, `day_du=False`);
+  `trang-thai.json` đọc qua `duong_dai` và bỏ qua nội dung không phải đối tượng.
+- Không đổi: lượt đầu ngay sau nâng cấp danh mục đời 1 vẫn chụp tạm tệp cũ một lần. Muốn tránh phải đọc gói
+  trên Drive trước khi chụp nguồn, trái nguyên tắc «chụp trước khi đụng Drive»; chỉ tốn chỗ một lượt.
+- 7 ca hồi quy mới trong `test_sua_kiem_mu.py`, mỗi ca có đối chứng cố ý sai; mốc CI lên 127.
 
 ## Đang chờ / việc kế
 

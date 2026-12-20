@@ -226,3 +226,85 @@ def test_giu_chu_ngoai_ket_qua(k, sai):
     dat(k.p, json.dumps(o).encode() + b"\n")
     chu = [x[2] for x in chi_muc.doc_claude(k.p)[-1]]
     assert chu == ([] if sai else ["Tôi chọn hình tròn."])
+
+
+# ---- Xác nhận hẹp e1b9c4e: 1 NẶNG, 1 VỪA, 2 NHẸ
+def _luot_chua_bam(k, monkeypatch, cach):
+    """Lượt 1 thấy cỡ tệp nhưng không chụp được (hết chỗ hay tệp bị khóa): danh mục giữ cỡ, chưa có băm."""
+    if cach == "het_cho":
+        return k.chay(du_trong=10**18)
+    with monkeypatch.context() as ch:
+        ch.setattr(goi, "chup", lambda *a: (_ for _ in ()).throw(PermissionError(13, "khóa giả")))
+        return k.chay()
+
+
+@pytest.mark.parametrize("cach", ["het_cho", "khoa"])
+def test_cat_sau_luot_chua_bam(k, monkeypatch, cach, sai):
+    """[NẶNG] Tệp bị cắt sau lượt chưa kịp băm: phải báo lệch, không được báo đủ."""
+    dat(k.p, _tin("câu dài giả " * 80) * 3, T0)
+    assert _luot_chua_bam(k, monkeypatch, cach)["loi"]
+    dat(k.p, b'{"a":1}\n', T0 + 10**9)
+    q = k.chay()
+    dc = kiem(k)
+    assert (any("nguồn bị cắt" in x for x in q["loi"]) and dc["nguon_lech"] and not dc["day_du"]) != sai
+
+
+def test_kiem_cat_truoc_khi_bam(k, monkeypatch, sai):
+    """[NẶNG] Kiểm ngay sau khi cắt, chưa có lượt chép nào băm được: báo đúng loại nguon_lech."""
+    dat(k.p, _tin("câu dài giả " * 80) * 3, T0)
+    assert _luot_chua_bam(k, monkeypatch, "het_cho")["loi"]
+    dat(k.p, b'{"a":1}\n', T0 + 10**9)
+    assert bool(kiem(k)["nguon_lech"]) != sai
+
+
+def _rac_lam(k):
+    rac = k.lv / "lam" / ("goi-" + "c" * 32)
+    dat(rac, b"r" * 100 * 1024)
+    return rac
+
+
+def test_don_rac_truoc_khi_do_cho(k, monkeypatch, sai):
+    """[VỪA] Rác của lượt bị ngắt không được làm lượt sau báo thiếu chỗ."""
+    k.chay()
+    rac = _rac_lam(k)
+    dat(k.p, b"x" * (50 * 1024 - 1) + b"\n", T0)
+    u = goi.shutil.disk_usage(k.lv)
+    monkeypatch.setattr(goi.shutil, "disk_usage", lambda p: u._replace(free=(50 if rac.exists() else 150) * 1024)
+                        if Path(p) == k.lv / "lam" else u)
+    q = k.chay(du_trong=0)
+    assert (not q["loi"] and q["tep_vao_goi"] == 1 and not rac.exists()) != sai
+
+
+def test_don_rac_khi_drive_vang(k, sai):
+    """[VỪA] Drive vắng vẫn dọn rác cục bộ và bản chờ mồ côi của lượt bị ngắt."""
+    dat(k.p, b"A\n", T0)
+    k.chay()
+    rac, mo = _rac_lam(k), k.lv / "lam" / ("cho-" + "d" * 32)
+    dat(mo, b"y")
+    q = goi.dong_goi(k.nguon, k.tmp / "vang" / "bo-nho", k.lv)
+    assert q.get("drive_vang")
+    assert (not rac.exists() and not mo.exists()) != sai
+
+
+def test_dung_lai_loi_doc_van_ghi_ra(k, monkeypatch, sai):
+    """[NHẸ] Một tệp đọc lỗi khi dựng lại: vẫn ghi phần đọc được, báo chưa đủ và cờ da_ghi_ra."""
+    dat(k.p, _tin("câu lành giả"), T0)
+    dat(k.q, _tin("câu khóa giả"), T0)
+    k.chay()
+    that = chi_muc.doc_claude
+    monkeypatch.setattr(chi_muc, "doc_claude", lambda p, *a, **kw: (_ for _ in ()).throw(
+        PermissionError(13, "khóa giả")) if Path(p).name == "t.jsonl" else that(p, *a, **kw))
+    ra = k.lv / "moi.db"
+    kq = goi.dung_lai_chi_muc(k.drive, k.lv, ra, k.nguon)
+    assert not kq["day_du"] and kq["loi_doc"]
+    assert (ra.exists() and kq["da_ghi_ra"] and kq["so_tin_anh"] >= 1) != sai
+
+
+def test_trang_thai_khong_phai_doi_tuong(tmp_path, monkeypatch, sai):
+    """[NHẸ] trang-thai.json là mảng JSON hợp lệ: --chi-muc không đổ, ghi lại thành đối tượng."""
+    m = _dong_bo(tmp_path, monkeypatch)
+    assert m.main(["--chep"]) == 0
+    tt = tmp_path / "lv/trang-thai.json"
+    tt.write_bytes(b"[1, 2]")
+    ma = m.main(["--chi-muc"])
+    assert (ma == 0 and isinstance(json.loads(tt.read_bytes()), dict)) != sai

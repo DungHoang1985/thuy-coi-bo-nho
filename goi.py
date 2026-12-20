@@ -545,7 +545,8 @@ def _giu_nguon(dm, ds, lam, luc, du_trong, kq, bat_buoc=()):
                 if not _dau_trung(ban, n, sha):
                     raise LoiChep("bản chụp không khớp manifest")
                 trung = t and t[:2] == (n, sha) and t[4] not in bat_buoc
-                lech = c and c[3] and (mo.st_size < c[0] or not _dau_trung(ban, c[2], c[3]))
+                # Cỡ đã thấy là bằng chứng kể cả khi lượt trước chưa kịp băm (hết chỗ, tệp bị khóa).
+                lech = bool(c) and (mo.st_size < c[0] or (c[3] is not None and not _dau_trung(ban, c[2], c[3])))
                 if lech:
                     kq["loi"].append(f"{k}: nguồn bị cắt hoặc đổi phần đã thấy")
                 thay_the = [x for x in cho[k] if x[1] <= n and _dau_trung(ban, x[1], x[2])]
@@ -574,6 +575,8 @@ def _giu_nguon(dm, ds, lam, luc, du_trong, kq, bat_buoc=()):
 
 def _dong_goi(nguon, drive, lam_viec, lich, du_trong, du_trong_drive, luc, muc_nen, kq, dm, da_doc):
     lam = _thu_muc_lam(lam_viec)
+    # Dọn trước khi đo chỗ trống và trước nhánh Drive vắng: rác lượt bị ngắt không được chặn lượt này.
+    _don_lam(lam_viec, dm)
     ds = chi_muc.liet_ke(nguon, loi=kq["loi"])
     kq["tep_nguon"] = len(ds)
     with dm.db:
@@ -593,7 +596,6 @@ def _dong_goi(nguon, drive, lam_viec, lich, du_trong, du_trong_drive, luc, muc_n
         kq["loi"].append(f"dừng: {e}")
         return
     kho = Kho(dm, drive, kq, nhat_ky, lam, da_doc)
-    _don_lam(lam_viec, dm)
     mat = {x[0] for x in dm.cac_goi()} - kho.tot
     kq["goi_mat"] = sorted(mat)
     if mat:
@@ -815,7 +817,8 @@ class Kho:
             try:
                 sha, n, _ = bam_on_dinh(p)
                 c = thay.get(k)
-                if c and c[3] and (n < c[0] or (sha != c[3] and not _dau_trung(duong_dai(p), c[2], c[3]))):
+                if c and (n < c[0] or (c[3] is not None and sha != c[3] and
+                                       not _dau_trung(duong_dai(p), c[2], c[3]))):
                     dc["nguon_lech"].append(k)
                 if hoan.get(k) == (n, sha):
                     xac_nhan.add(k)
@@ -951,7 +954,7 @@ def dung_lai_chi_muc(drive, lam_viec, ra_db, nguon_mau, bao=None, du_phong=None)
     os.makedirs(duong_dai(tam))
     db_tam = duong_dai(os.path.join(tam, "chi-muc.db"))
     db = None
-    kq = {"goi": 0, "goi_thieu": [], "manifest_le": [], "goi_loi": [], "loi_doc": [], "tep": 0}
+    kq = {"goi": 0, "goi_thieu": [], "manifest_le": [], "goi_loi": [], "loi_doc": [], "tep": 0, "da_ghi_ra": False}
     try:
         kho = _doc_kho(drive, lam_viec, nguon_mau)
         for k in ("goi_thieu", "manifest_le"):
@@ -1011,9 +1014,11 @@ def dung_lai_chi_muc(drive, lam_viec, ra_db, nguon_mau, bao=None, du_phong=None)
         db.commit()
         db.close()
         db = None
-        if not kq["loi_doc"]:
-            os.makedirs(duong_dai(os.path.dirname(os.path.abspath(ra_db))), exist_ok=True)
-            _doi_ten_khong_de(db_tam, duong_dai(ra_db))
+        # Như gói hỏng một phần: vẫn giữ phần đọc được, day_du=False và can_thu_lai nói rõ phần thiếu.
+        # Một tệp cũ hỏng vĩnh viễn không được chặn mãi việc dựng lại chỉ mục.
+        os.makedirs(duong_dai(os.path.dirname(os.path.abspath(ra_db))), exist_ok=True)
+        _doi_ten_khong_de(db_tam, duong_dai(ra_db))
+        kq["da_ghi_ra"] = True
     finally:
         if db is not None:
             db.close()

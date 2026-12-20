@@ -140,6 +140,8 @@ def _chay(ch, a, phien):
         bao(json.dumps(_gon(kq), ensure_ascii=False))
         for x in kq["can_thu_lai"][:10]:
             bao(f"CHƯA ĐỦ, cần thử lại: {x}")
+        if not kq["da_ghi_ra"]:
+            bao(f"CHƯA TẠO tệp --ra: {ra}")
         return 0 if kq["day_du"] else 1
     loi, tk = [], {}
     duong_db = an_toan.trong_lam_viec(ch.db, ch.lam_viec, ch.drive.parent, ch.settings_claude)
@@ -195,7 +197,12 @@ def _ghi_trang_thai(ch, tk, loi, chi_muc=False):
     tt = an_toan.trong_lam_viec(ch.lam_viec / "trang-thai.json", ch.lam_viec, ch.drive.parent, ch.settings_claude)
     luc = datetime.now(VN).isoformat(timespec="seconds")
     if chi_muc:
-        cu = json.loads(tt.read_bytes()) if tt.exists() else {}
+        cu = {}
+        if os.path.exists(duong_dai(tt)):
+            with open(duong_dai(tt), "rb") as f:
+                cu = json.loads(f.read())
+        if not isinstance(cu, dict):
+            cu = {}  # trang-thai.json không phải đối tượng JSON: không trộn, ghi lại từ đầu
         tk = dict(cu, **tk, loi_chi_muc=loi[:20], luc_chi_muc=luc)
     else:
         tk = dict(tk, loi=loi[:20], luc=luc)
