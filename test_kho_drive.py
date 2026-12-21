@@ -1713,7 +1713,10 @@ CHO_PHEP = {
     "cong-cu/nhac.py": {"cap_nhat": ["Path.unlink@f.unlink()"]},
     "cong-cu/cai_hook.py": {"lich_su": ["sqlite3.connect@mode=ro"],
                             "do_lanh": ["subprocess.run@BO_NHO_LAM_VIEC=tam"]},
-    "cong-cu/goi_nho.py": {"_forget": ["subprocess.run@['orca', 'bot', 'memory', 'forget', '--bot', bot, '--fact', fact]"]},
+    "cong-cu/goi_nho.py": {
+        "_kiem_bot_orca": ["subprocess.run@['orca', 'bot', 'list', '--json']"],
+        "_forget": ["subprocess.run@['orca', 'bot', 'memory', 'forget', '--bot', ten_orca, '--fact', fact]"],
+    },
     # Drive chỉ qua an_toan.tao_moi; tar mới mở 'xb' trên ổ làm việc, xóa bản cục bộ sau khi đưa lên
     "cong-cu/chep_nho.py": {"_dong_goi": ["open:w:zst@fileobj=ra"], "_kiem_goi": ["open:r:zst@duong_dai(duong_tar)"],
                             "chep": ["os.remove@duong_dai(tar_tam)", "os.remove@duong_dai(t)"]},
