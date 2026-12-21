@@ -158,38 +158,41 @@ def _da_ghi_khop(dich, du, ten):
     can(dich.is_file() and nc.doc_tep(dich)[1] == nc.bam(du), f"trùng tên đã có: {ten}")
 
 
-def _noi_dung(d):
+def _noi_dung(d, mau):
+    # Không xóa phần nguồn vốn có trong bản gốc, kể cả khi nó giống hậu tố Orca.
+    if d == mau:
+        return d
     truoc, dau, nguon = d.rpartition(" · from: ")
     return truoc if dau and truoc.strip() and nguon.strip() else d
 
 
-def _so_orca(thuc, dich, truoc=False):
+def _dong_orca(thuc, dich, truoc=False):
     for d in thuc:
         if TRO.fullmatch(d):
             can(len(d.encode()) <= 300, "dòng trỏ kể cả hậu tố vượt 300 byte")
-    if truoc:
-        return thuc == dich
-    return [_noi_dung(d) for d in thuc] == [_noi_dung(d) for d in dich]
+    if not truoc and len(thuc) == len(dich):
+        thuc = [_noi_dung(d, mau) for d, mau in zip(thuc, dich)]
+    return thuc
 
 
 def _luot(lv, that):
     return lv / "chung-tu" / (nc.bam(os.fsencode(str(that))) + ".txt")
 
 
-def _luu(lv, that, sao, goc, bang):
+def _luu_bang(lv, sao, goc, bang):
     sha = nc.bam(goc)
     dich = lv / "chung-tu" / sha / (sao.stem + ".json")
     nc.ghi_an_toan(dich, bang, None)
-    moc = _luot(lv, that)
-    nc.ghi_an_toan(moc, f"{sao.stem} {sha} {nc.bam(bang)}".encode(), nc.doc_tep(moc)[1])
+    return f"{sao.stem} {sha} {nc.bam(bang)}".encode()
 
 
-def _doc_luot(lv, that):
-    moc = _luot(lv, that)
-    can(moc.is_file(), "thiếu chứng từ lượt áp cho thư mục này")
-    m = re.fullmatch(r"(MEMORY-[0-9]{8}-[0-9]{6}-[0-9]{6}) ([a-f0-9]{64}) ([a-f0-9]{64})", doc(moc).decode())
+def _doc_luot(lv, that, cho):
+    if cho is None:
+        cho = nc.doc_tep(_luot(lv, that))[0]
+        can(cho is not None, "thiếu chứng từ lượt áp cho thư mục này")
+    m = re.fullmatch(rb"(MEMORY-[0-9]{8}-[0-9]{6}-[0-9]{6}) ([a-f0-9]{64}) ([a-f0-9]{64})", cho)
     can(m, "mốc chứng từ lượt áp không hợp lệ")
-    ten, sha, ma_bang = m.groups()
+    ten, sha, ma_bang = (x.decode("ascii") for x in m.groups())
     goc = doc(lv / "sao-luu" / (ten + ".md"))
     bang = doc(lv / "chung-tu" / sha / (ten + ".json"))
     can(nc.bam(goc) == sha, "băm bản sao lưu khác chứng từ lượt áp")
@@ -197,9 +200,9 @@ def _doc_luot(lv, that):
     return goc, bang
 
 
-def kiem(that, ho_so, truoc):
+def kiem(that, ho_so, truoc, cho=None):
     """Tệp mới đọc đúng nơi, liên kết sẵn có đọc ở bot. Sau áp chỉ đọc đầu ra tại bot."""
-    goc, bang = (doc(ho_so / GOC), doc(ho_so / BANG)) if truoc else _doc_luot(ho_so, that)
+    goc, bang = (doc(ho_so / GOC), doc(ho_so / BANG)) if truoc else _doc_luot(ho_so, that, cho)
     mau, chuyen = dung(goc, json.loads(bang))
     can((that / LOI).is_file(), "chưa áp sổ bài học lên bot thật: thiếu " + LOI)
     tep = {}
@@ -216,10 +219,10 @@ def kiem(that, ho_so, truoc):
     for ten, du in tep.items():
         thuc = list(ma_dong(du).values())
         dich = list(ma_dong(mau[ten]).values())
-        khop = _so_orca(thuc, dich, truoc) if ten == CHINH else thuc == dich
-        can(khop, f"{ten}: thiếu, thừa, đổi chữ, sai thứ tự hoặc sai đích")
-        # Đếm theo dòng vừa đối chiếu, giữ cả hậu tố gốc nếu Orca đã thay nguồn.
-        dem.update(nc.chuan(x) for x in dich)
+        if ten == CHINH:
+            thuc = _dong_orca(thuc, dich, truoc)
+        can(thuc == dich, f"{ten}: thiếu, thừa, đổi chữ, sai thứ tự hoặc sai đích")
+        dem.update(nc.chuan(x) for x in thuc)
     can(all(dem[d] == n for d, n in goc_dem.items()), "bội số dòng gốc đã thay đổi")
     for du in tep.values():
         for d in ma_dong(du).values():
@@ -305,7 +308,9 @@ def lap(a, that, nhap, lv):
         _kiem_bot_orca(ten_orca)
     sao = lv / "sao-luu" / f"MEMORY-{datetime.now(VN):%Y%m%d-%H%M%S-%f}.md"
     _tao_moi(nhap / GOC, sao, goc)
-    _luu(lv, that, sao, goc, bang)
+    moc = _luot(lv, that)
+    bam_cu = nc.doc_tep(moc)[1]
+    cho = _luu_bang(lv, sao, goc, bang)
     print(f"Sao lưu: {sao}")
     for ten, du in tep.items():
         if ten != CHINH:
@@ -325,7 +330,7 @@ def lap(a, that, nhap, lv):
             _forget(ten_orca, fact)
         sau = doc(p)
         con = [d for d in con if d != fact]
-        can(_so_orca(list(ma_dong(sau).values()), con),
+        can(_dong_orca(list(ma_dong(sau).values()), con) == con,
             "sau forget có dòng khác bị mất, đổi hoặc thêm, dừng ngay")
         hien = sau
     for ten in tep:
@@ -333,7 +338,8 @@ def lap(a, that, nhap, lv):
             can(doc(that / ten) == tep[ten], f"chủ đề bị đổi: {ten}")
     can((that / LOI).is_file(), "đã mất tệp lõi")
     nc.ghi_an_toan(p, tep[CHINH], nc.bam(hien))
-    kiem(that, lv, False)
+    kiem(that, lv, False, cho)
+    nc.ghi_an_toan(moc, cho, bam_cu)
     print(("Mô phỏng" if a.mo_phong else "Áp") + f" đạt: {len(tep[CHINH])} byte")
 
 

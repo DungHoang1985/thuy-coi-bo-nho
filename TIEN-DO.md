@@ -58,6 +58,17 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 
 ## Nợ giai đoạn
 
+### PR #10 · soát bổ sung tại `0ff4728` ngày 22/12/2026
+
+- **VỪA · nguồn Orca.** Đã bảo vệ phần nguồn có sẵn trong dòng gốc. Hậu tố mới nối vẫn nhận mọi
+  nguồn có chữ ngoài khoảng trắng. Xác minh định dạng, giới hạn và cách Orca ghi nguồn trước khi
+  siết quy tắc để tránh bỏ qua nội dung giả dạng nguồn hoặc loại nhầm nguồn hợp lệ.
+- **NHẸ · nhận diện đích.** Mốc dùng băm đường dẫn đã `resolve()`. Mô phỏng bị chặn trong cây bot.
+  Nếu cần phân biệt các lần tái sử dụng cùng đường dẫn, xem xét lưu và kiểm thêm định danh bot,
+  chế độ áp và cách chuyển đổi mốc cũ.
+
+### PR #6
+
 Việc 3, PR #6 tại `a3e5f04`. Duet DUYỆT, Neon CHƯA DUYỆT. Tổng cộng 0 NẶNG, 4 VỪA, 6 NHẸ.
 Thủy Còi quyết định chỉ ghi nợ trong lượt này, kiểm lại diff và CI trên SHA mới trước khi quyết định gộp.
 Các dòng dưới đây tham chiếu `cong-cu/goi_nho.py` tại SHA đã soát, trừ khi ghi tệp khác.

@@ -215,6 +215,85 @@ def test_dung_moc():
     g.kiem_co(b"# " + b"a" * 14998, A)
 
 
+def _chuan_bi_lan_hai(ban):
+    assert ban.tach([]) == ban.chay("lap", "--mo-phong") == 0
+    moc = g._luot(ban.lv, ban.bot)
+    ban.ke(KE)
+    moi = ban.lv / "lan-hai"
+    assert ban.chay("tach", "--nhap", moi, "--ke-hoach", ban.plan) == 0
+    return moc, moc.read_bytes(), moi
+
+
+@pytest.mark.parametrize("luc", ["forget", "hau-kiem"])
+def test_giu_moc(ban, monkeypatch, luc, sai):
+    moc, cu, moi = _chuan_bi_lan_hai(ban)
+    gia = g._gia
+    thay = []
+
+    def chen(p, fact):
+        thay.append(moc.read_bytes())
+        if luc == "forget":
+            raise OSError("dừng giữa lượt")
+        gia(p, fact)
+        if fact == MUA:
+            # Bảng của lượt chờ bị đổi sau khi lưu. Hậu kiểm phải đọc lại chính bảng này.
+            bang, = (ban.lv / "chung-tu" / g.nc.bam((moi / g.GOC).read_bytes())).glob("*.json")
+            bang.write_bytes(b"{}")
+
+    monkeypatch.setattr(g, "_gia", chen)
+    rc = ban.chay("lap", "--mo-phong", "--nhap", moi)
+    assert (rc == 1 and thay == [cu] * (1 if luc == "forget" else 2) and moc.read_bytes() == cu
+            and ban.chay("kiem") == (0 if luc == "forget" else 1)) != sai
+
+
+def test_hai_luot(ban, sai):
+    moc, cu, moi = _chuan_bi_lan_hai(ban)
+    assert ban.chay("lap", "--mo-phong", "--nhap", moi) == 0
+    assert (moc.read_bytes() != cu and ban.chay("kiem") == 0) != sai
+
+
+def test_hai_dich(ban, tmp_path, sai):
+    assert ban.tach() == ban.chay("lap", "--mo-phong") == 0
+    khac = Ban(tmp_path, tmp_path / "khac")
+    moi = ban.lv / "khac"
+    assert khac.chay("tach", "--nhap", moi) == khac.chay("lap", "--mo-phong", "--nhap", moi) == 0
+    assert (ban.chay("kiem") == khac.chay("kiem") == 0) != sai
+
+
+@pytest.mark.parametrize("loi", ["moc", "sao", "bang", "utf8", "dinh-dang"])
+def test_thieu_chung_tu(ban, capsys, loi, sai):
+    assert ban.tach() == ban.chay("lap", "--mo-phong") == 0
+    moc = g._luot(ban.lv, ban.bot)
+    sao, = (ban.lv / "sao-luu").glob("*.md")
+    bang, = (ban.lv / "chung-tu" / g.nc.bam(CU)).glob("*.json")
+    if loi in ("utf8", "dinh-dang"):
+        moc.write_bytes(b"\xff" if loi == "utf8" else b"hong")
+        bao = "mốc chứng từ lượt áp không hợp lệ"
+    else:
+        p = {"moc": moc, "sao": sao, "bang": bang}[loi]
+        p.unlink()
+        bao = "thiếu chứng từ" if loi == "moc" else "thiếu tệp " + p.name
+    assert (ban.chay("kiem") == 1 and bao in capsys.readouterr().err) != sai
+
+
+def test_kiem_hau_to(ban, sai):
+    assert ban.tach() == ban.chay("lap", "--mo-phong") == 0
+    du = ban.p.read_bytes().replace("# Sân".encode(), "# Sân · from: Mẫu".encode())
+    ban.p.write_bytes(du)
+    assert ban.chay("kiem") == 0
+    ban.p.write_bytes(du.replace("# Sân".encode(), "# Sàn".encode()))
+    assert (ban.chay("kiem") == 1) != sai
+
+
+@pytest.mark.parametrize("moi", ["", " · from: Khác"])
+def test_nguon_goc(ban, moi, sai):
+    nguon = " · from: Gốc".encode()
+    ban.p.write_bytes(CU + nguon)
+    assert ban.tach() == ban.chay("lap", "--mo-phong") == 0
+    ban.p.write_bytes(ban.p.read_bytes().replace(nguon, moi.encode()))
+    assert (ban.chay("kiem") == 1) != sai
+
+
 def test_chung_tu_luot(ban, sai):
     assert ban.tach() == 0
     ban.p.write_bytes(CU + b"\nMoi")
