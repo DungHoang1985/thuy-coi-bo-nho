@@ -102,6 +102,16 @@ def test_khop(tmp_path, s, ds, doi):
     doi(ma == ds and (len(ds) < 4 or tep == ["d:/A.md", "D:/b.md", "D:/e.md"]))
 
 
+def test_ban_tin_autocad(tmp_path, doi):
+    # Câu tự đặt. Cùng tên sản phẩm, chỉ lần hỏi dự án mới cần hồ sơ.
+    tep = "D:/mau/thiet-ke.md"
+    ds = nhac.nap(bang(tmp_path, {"cad": ("dự án autocad mcp", tep)}))
+    tin = "Bản tin tuần này điểm qua AutoCAD MCP và ba tiện ích vẽ."
+    hoi = "Dự án AutoCAD MCP còn vướng gì?"
+    doi(nhac.do(nhac.loi_nguoi(tin), ds) == ([], [])
+        and nhac.do(nhac.loi_nguoi(hoi), ds) == (["cad"], [tep]))
+
+
 def test_cat_giua_tu(tmp_path, doi):
     s = "a\n" * 4091 + "ban ve depx"
     doi(nhac.do(s, nhac.nap(bang(tmp_path))) == ([], []))
@@ -272,12 +282,143 @@ def test_sid_trong(tmp_path, doi):
     doi(dau.noi_dung(o, tmp_path) is None)
 
 
-def test_moc_hong(tmp_path, doi):
+@pytest.mark.parametrize("du", [b"\xff", b"2026-12-21T11:00:00"])
+def test_moc_hong(tmp_path, doi, du):
     p = tmp_path / "hook-luot" / (SID + ".txt")
     p.parent.mkdir()
-    p.write_bytes(b"\xff")
+    p.write_bytes(du)
     chu = nhac.xu_ly(TIN, False, GIO)
     doi("12:04" in chu and "cách" not in chu and p.read_bytes() == GIO.isoformat().encode())
+
+
+def test_chen_moc(tmp_path, monkeypatch, doi):
+    p = tmp_path / "hook-luot" / (SID + ".txt")
+    p.parent.mkdir()
+    p.write_bytes((GIO - timedelta(minutes=1)).isoformat().encode())
+    chen = (GIO + timedelta(minutes=1)).isoformat().encode()
+    doc = nhac.nc.doc_tep
+
+    def doc_roi_chen(tep):
+        cu = doc(tep)
+        if tep == p and cu[0] != chen:
+            p.write_bytes(chen)
+        return cu
+
+    monkeypatch.setattr(nhac.nc, "doc_tep", doc_roi_chen)
+    chu = nhac.xu_ly(TIN, False, GIO)
+    doi("12:04" in chu and "cách" not in chu and p.read_bytes() == chen)
+
+
+@pytest.mark.parametrize("kieu", ["moi", "ban7", "rong", "khac"])
+def test_cai_hai(tmp_path, monkeypatch, doi, kieu):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    bot = "khac" if kieu == "khac" else "thuy-coi-2"
+    p = tmp_path / ".orca" / "bots" / bot / ".claude" / "settings.local.json"
+    p.parent.mkdir(parents=True)
+    orca = {"hooks": [{"command": "orca"}]}
+    nen = {"hooks": {"SessionStart": [], "UserPromptSubmit": [orca]}} if kieu == "rong" else {}
+    if kieu == "ban7":
+        cu = cai.nhom(False)
+        if os.name == "nt":
+            cu["hooks"][0]["command"] = sys.executable.swapcase()
+        p.write_text(json.dumps({"hooks": {"UserPromptSubmit": [cu]}}), "utf8")
+        moc = tmp_path / "sao-luu" / (cai.nc.bam(str(p.resolve()).encode()) + ".json")
+        moc.parent.mkdir()
+        moc.write_bytes(b"[false,false]")
+    elif nen:
+        p.write_text(json.dumps(nen), "utf8")
+
+    def lenh(*args):
+        monkeypatch.setattr(sys, "argv", ["cai_hook.py", "--bot", bot, *args])
+        cai.main()
+        return json.loads(p.read_bytes())
+
+    mot = lenh("--cai")
+    hai = lenh("--cai")
+    so_bak = len(list((tmp_path / "sao-luu").glob("*.bak")))
+    monkeypatch.setattr(nhac, "nap", lambda p, kiem: [])  # Đích 4b được kiểm riêng, không đọc tệp thật.
+    ba = lenh("--cai", "--phan-xa")
+    bon = lenh("--go")
+    ds = mot["hooks"]["UserPromptSubmit"]
+    dau = mot["hooks"].get("SessionStart")
+    doi(mot == hai and so_bak == 1 and bon == nen
+        and len(ds) == (2 if kieu == "rong" else 1)
+        and ds[-1]["hooks"][0]["args"][-1].endswith("hook_nhac.py")
+        and ba["hooks"]["UserPromptSubmit"][-1] == cai.nhom(True)
+        and ba["hooks"].get("SessionStart") == dau
+        and (dau is None if kieu == "khac" else len(dau or []) == 1
+             and dau[0]["hooks"][0]["args"][-1].endswith("hook_dau_phien.py")))
+
+
+def test_cai_nha_bi_danh(tmp_path, monkeypatch, capsys, doi):
+    # Đường dẫn nhà và đường đã resolve khác nhau, kể cả khi không có quyền tạo liên kết.
+    (tmp_path / "qua").mkdir()
+    nha = tmp_path / "qua" / ".."
+    monkeypatch.setattr(Path, "home", lambda: nha)
+    bot = tmp_path / ".orca" / "bots" / "thuy-coi-2"
+    bot.mkdir(parents=True)
+    monkeypatch.setattr(sys, "argv", ["cai_hook.py", "--cai", "--bot", "thuy-coi-2"])
+    cai.main()
+    nhom = json.loads((bot / ".claude" / "settings.local.json").read_bytes())["hooks"]
+    ra = capsys.readouterr().out
+    doi(set(nhom) == {"UserPromptSubmit", "SessionStart"} and all(ten in ra for ten in nhom))
+
+
+def test_cai_thieu_moc(tmp_path, monkeypatch, capsys, doi):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    p = tmp_path / ".orca" / "bots" / "thuy-coi-2" / ".claude" / "settings.local.json"
+    p.parent.mkdir(parents=True)
+    du = json.dumps({"hooks": {k: [cai.nhom(False, k)] for k in (cai.SU_KIEN, cai.DAU)}}).encode()
+    p.write_bytes(du)
+    cai.sua(tmp_path, p, True)
+    giu = p.read_bytes() == du
+    canh_cai = capsys.readouterr().err
+    cai.sua(tmp_path, p, False)
+    canh_go = capsys.readouterr().err
+    doi(giu and all("thiếu mốc cấu hình" in s for s in (canh_cai, canh_go))
+        and json.loads(p.read_bytes()) == {"hooks": {"SessionStart": [], "UserPromptSubmit": []}})
+
+
+def test_mau_windows(monkeypatch, doi):
+    with monkeypatch.context() as m:
+        m.setattr(os, "name", "nt")
+        m.setattr(sys, "executable", "C:/Mau/Python.exe")
+        mau = cai.nhom(False)
+        x = cai.nhom(False)
+        x["hooks"][0]["command"] = "c:/mau/python.EXE"
+        hop_le = cai.dung_mau(x, mau)
+        thua = cai.dung_mau(x | {"matcher": "startup"}, mau)
+        x["hooks"][0]["timeout"] = 5
+        sua = cai.dung_mau(x, mau)
+    doi(hop_le and not thua and not sua)
+
+
+def test_cai_moc_loi(tmp_path, doi):
+    p = tmp_path / "settings.local.json"
+    cai.sua(tmp_path, p, True)
+    du = p.read_bytes()
+    moc, = (tmp_path / "sao-luu").glob("*.json")
+    moc.write_bytes(b'[false, "false"]')
+    try:
+        cai.sua(tmp_path, p, False)
+    except ValueError:
+        doi(p.read_bytes() == du)
+    else:
+        doi(False)
+
+
+def test_cai_dau_la(tmp_path, monkeypatch, doi):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    p = tmp_path / ".orca" / "bots" / "thuy-coi-2" / ".claude" / "settings.local.json"
+    p.parent.mkdir(parents=True)
+    du = b'{"hooks":{"SessionStart":[{"command":"hook_dau_phien.py"}]}}'
+    p.write_bytes(du)
+    try:
+        cai.sua(tmp_path, p, True)
+    except ValueError:
+        doi(p.read_bytes() == du and not (tmp_path / "sao-luu").exists())
+    else:
+        doi(False)
 
 
 @pytest.mark.parametrize("loi", [nhac.nc.LoiNho, PermissionError])

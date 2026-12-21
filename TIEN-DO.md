@@ -1,6 +1,6 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 22:37 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 00:03 ngày 22/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
@@ -8,7 +8,37 @@ Kỹ năng nên gọi: update-config (việc 4), thuy-coi-bo-nho-chay-luot, thuy
 orca-cli, skill-creator (sửa skill), lap-pdx-skill (đề xuất skill dùng chung), security-review (trước khi đẩy
 thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 
+## Sau kiểm mù PR #9 ngày 22/12/2026
+
+- Duet duyệt mã ở `b72f5db`. Điểm vừa đã xử lý bằng cập nhật nhánh theo main `29587fd`.
+  Mốc CI gồm 553 ca cố ý sai từ main, 9 ca của PR #9 và 3 ca mới, tổng 565. Có 265 đột biến.
+- Nhẹ 1–3 đã xử lý ở cai_hook.py và test_hook.py. So đường dẫn đã resolve, in nhóm quản lý,
+  cảnh báo thiếu mốc khi cài lại và gỡ. Không suy đoán khóa rỗng nào đã tồn tại nếu mất mốc.
+  Thử quy tắc Windows trên cả hai hệ, chỉ chấp nhận khác hoa thường ở lệnh Python.
+- Nợ nhẹ 4 trước khi bật 4b. Chấm trên mẫu độc lập, nhất là lời nói chung về việc dở,
+  pháp lý bất động sản và nhật trạch. Cân nhắc yêu cầu từ chỉ dự án để tránh gợi ý hồ sơ khi
+  chỉ hỏi kiến thức hoặc viết bài. Kết quả 0/12 trên mẫu chỉnh bảng chưa đủ để kết luận.
+- Hai nợ nhẹ PR #8 trong goi_nho.py. Dòng 213–216 cần thông báo khi tên bot chỉ khác dạng
+  Unicode (NFC/NFD hay khoảng trắng), hướng dẫn chép đúng tên và giữ nguyên chốt so khớp trước
+  khi gọi forget. Dòng 224 còn phải thử `--fact=<nguyên dòng>` khi dòng bắt đầu bằng dấu gạch
+  trên bot thử, xem thêm mục nợ việc 3. Chưa đổi cách truyền đối số.
+
 ## Việc 4 ngày 21/12/2026
+
+- Duet duyệt `b3af3d6`, PR #7 đã gộp tại `13dab27`. Bản này chỉ quản lý UserPromptSubmit,
+  nên cài thành công vẫn thiếu SessionStart. Nhánh `viec-4-cai-hai-hook` quản lý cả hai cho bot đích.
+  Chạy lại lệnh cài từ đúng bản mã ổn định sau khi duyệt. Chưa cài bản sửa. Khi đổi hẳn đường dẫn
+  Python hay kho vẫn dừng như nợ bên dưới, chỉ bỏ qua khác biệt hoa thường của lệnh Python trên Windows.
+- Bổ sung thử nâng cấp, gỡ, mốc cấu hình hỏng, mốc giờ thiếu múi giờ và ghi chen vào mốc.
+  Mốc CI 532 ca cố ý sai và 246 đột biến. Hai đột biến mốc giờ của Duet có ca riêng.
+- Bảng thật ngoài kho gồm 29 cụm và 11 tệp. Đo 200 lượt gần nhất, chèn 13 (6,50%), chấm tay cả 13,
+  nhầm 1 (7,69%). Chưa đề xuất bật 4b. Đo lạnh 50 KiB với bảng này 116,7 ms.
+  Phiếu chấm và script đo ở thư mục giao việc riêng, không đưa dữ liệu thật vào kho.
+- Đo lại 4b sau khi yêu cầu cụm chỉ rõ dự án thay cho tên sản phẩm đứng riêng. Giữ 29 cụm,
+  11 tệp và mã thống kê. So hai bảng trên cùng 200 lượt, chỉ lượt bản tin hết chèn.
+  Bản mới chèn 12/200 (6%), đối chiếu phiếu chấm cả 12, nhầm 0/12 (0%). Đo lạnh 110 ms.
+  Mẫu đã dùng để chỉnh bảng, chưa có kiểm chứng độc lập. Chưa bật 4b. Thêm ca bản tin tự đặt
+  kèm câu hỏi dự án và đột biến bỏ phần đầu cụm. Mốc CI 533 ca cố ý sai và 247 đột biến.
 
 - Duet DUYỆT `0826d3c` (0 nặng, 1 vừa, 3 nhẹ). Vừa đã bổ sung trong test_hook.py và dot_bien.py
   cho băm bản sao, nhóm lạ và trùng, ghi chen cấu hình, NUL và mã phiên trống. Cùng sửa nhẹ 1,
@@ -53,7 +83,7 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 | 1. Giữ + chỉ mục hội thoại | SẴN SÀNG GỘP về mã: PR nháp #1, nhánh `sua-kiem-mu-antigravity`. Neon DUYỆT `9cfa319`, Helium DUYỆT `8173ad7` (xác nhận hẹp lần 2), CI xanh. Chạy thật 21/12 đạt: đổi 0, mất 0, lạ 0, mã 0, `day_du=True`. Gộp do chủ máy hoặc Thủy Còi quyết. |
 | 2. Hồ sơ theo việc | Mã ĐÃ GỘP (PR #3, `edd6c31`; Neon + Helium DUYỆT `5335786`). Chạy thật 21/12: 2 hồ sơ thật, gói nhớ lên Drive đọc lại khớp, thử 10 câu 10/10 (tự đặt câu, chưa phải thử mù). CHƯA có lịch chạy: chờ Thủy Còi tạo automation (lệnh ở mục «Chạy thật việc 2»). |
 | 3. Gọt tệp nhớ chính ≤ 25.000 byte | PR nháp #6, `viec-3-memory-gon`. Hai phiên thử độc lập đạt 20/20 cả hai bản. CI xanh tại `a3e5f04` (471 ca cố ý sai, bắt 203/203 đột biến). Xem Nợ giai đoạn trước khi áp. Bộ nhớ đã đổi sau khi chụp. Sau kiểm toán, áp sổ bài học trước, chụp lại và lập kế hoạch mới theo README, thử lại trước khi xin duyệt áp thật. Chưa đặt lịch `co`. |
-| 4. Hook UserPromptSubmit và SessionStart | Đã viết, chờ CI và kiểm mù. Chưa cài. Xem mục việc 4 dưới đây. |
+| 4. Hook UserPromptSubmit và SessionStart | PR #7 đã gộp, đã cài 4a. Bản sửa cài hai nhóm đang chờ duyệt. Chưa bật 4b. |
 | 5. Sổ bài học | Đã gộp PR #5 (`5ab09b6`). Giai đoạn 1, `tat` chỉ in đề nghị (mã 1), bài tắt tay vẫn tính như đang theo dõi. Giai đoạn 2 chờ kênh xác nhận độc lập. Chưa áp lên bot thật. |
 
 ## Nợ giai đoạn

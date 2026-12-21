@@ -95,7 +95,10 @@ Hook mới đứng cạnh, không thay hook đó. Bật làm hai bước: 4a tr�
   dưới `~/.orca/bots`. Đọc `memory/viec-dang-do.md` và phần tiêu đề chứa «đọc trước tiên» của
   `memory/ban-giao-*.md` cuối theo tên ngày giờ. Chia đều 6.000 byte UTF-8, tính cả nhãn và chú thích cắt.
   Thiếu một nguồn, không rõ mục hoặc lỗi thì im lặng mã 0. Thủy Còi tự cài sau duyệt.
-- Sao lưu tay SessionStart trước khi cài **và** trước khi gỡ
+- Sau PR #7, Thủy Còi quyết gộp cài và gỡ hai nhóm cho riêng bot thuy-coi-2. Kiểm cả hai trước khi
+  ghi, sao lưu một lần cho mỗi lần thay đổi. Chạy lại --cai trên bản cũ chỉ thêm nhóm còn thiếu,
+  giữ thông tin khóa rỗng của bản cũ. Bot khác và cấu hình chung chỉ quản lý UserPromptSubmit.
+- Nếu phải phục hồi thủ công, sao lưu tay trước khi sửa
   1. Dừng các lượt sửa cấu hình, kiểm đúng thư mục bot và tệp `.claude/settings.local.json`.
      Nếu tệp chưa có, ghi nhận trạng thái chưa có trong thư mục sao lưu.
   2. Với tệp đã có, đọc byte và tính SHA-256. Chép nguyên byte vào tệp mới tạo độc quyền
@@ -109,7 +112,8 @@ Hook mới đứng cạnh, không thay hook đó. Bật làm hai bước: 4a tr�
   có --settings, không đặt CLAUDE_CONFIG_DIR. Chọn settings.local.json của từng bot, kiểm lại khi cài.
 
 ## Vận hành sau khi được duyệt
-- Chạy `python -I -X utf8 cong-cu/cai_hook.py` kèm một thao tác bên dưới. Công cụ cài chỉ quản lý UserPromptSubmit.
+- Chạy `python -I -X utf8 cong-cu/cai_hook.py` kèm một thao tác bên dưới.
+  Với `--bot thuy-coi-2`, --cai và --go quản lý cả SessionStart và UserPromptSubmit.
 - `--cai --bot <tên>` cho 4a. `--go --bot <tên>` để gỡ. Chỉ khi đã xác minh cần cài chung
   mới thay --bot bằng --cau-hinh-chung. Nếu chưa có tệp, sao lưu đối tượng trống. Giữ tệp JSON bên cạnh
   bản sao để phân biệt khóa rỗng có sẵn khi gỡ. Cài từ bản mã ổn định, không dùng thư mục tạm của PR.

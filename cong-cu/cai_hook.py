@@ -19,10 +19,13 @@ from chung import VN, CauHinh
 
 SU_KIEN = "UserPromptSubmit"
 HOOK = str(THU / "hook_nhac.py")
+DAU = "SessionStart"
+BOT = "thuy-coi-2"
 
 
-def nhom(phan_xa):
-    args = ["-I", "-X", "utf8", HOOK] + (["--phan-xa"] if phan_xa else [])
+def nhom(phan_xa, ten=SU_KIEN):
+    tep = str(THU / "hook_dau_phien.py") if ten == DAU else HOOK
+    args = ["-I", "-X", "utf8", tep] + (["--phan-xa"] if phan_xa and ten == SU_KIEN else [])
     return {"hooks": [{"type": "command", "command": sys.executable, "args": args, "timeout": 2}]}
 
 
@@ -40,41 +43,79 @@ def sao_luu(goc, p, du):
     return bak
 
 
+def dung_mau(x, mau):
+    """Windows không phân biệt python.exe và python.EXE. Các trường khác vẫn phải khớp."""
+    if x == mau:
+        return True
+    if os.name != "nt" or not isinstance(x, dict) or set(x) != {"hooks"}:
+        return False
+    ds = x["hooks"]
+    if not isinstance(ds, list) or len(ds) != 1 or not isinstance(ds[0], dict):
+        return False
+    lenh = ds[0].get("command")
+    return (isinstance(lenh, str) and lenh.lower() == sys.executable.lower()
+            and ds[0] == (mau["hooks"][0] | {"command": lenh}))
+
+
 def sua(goc, p, cai, phan_xa=False, chung=False):
     if p.name != "settings.local.json" and not (chung and p == CauHinh().settings_claude):
         raise ValueError("Thiếu cờ cấu hình chung hoặc sai đích")
     with nc.giu_khoa(goc, "cai-hook"):
         du, h = nc.doc_tep(p)
         o = nhac.doc_json(du if du is not None else b"{}")
-        co_hooks = "hooks" in o
-        hooks = o.setdefault("hooks", {})
-        co_su_kien = SU_KIEN in hooks
-        ds = hooks.setdefault(SU_KIEN, [])
-        if not isinstance(ds, list):
-            raise ValueError("Nhóm hook hỏng")
-        cu = [x for x in ds if x in (nhom(False), nhom(True))]
-        if len(cu) > 1 or any("hook_nhac.py" in json.dumps(x) and x not in cu for x in ds):
-            raise ValueError("Hook đã thay đổi, cần kiểm tra tay")
-        if (not cai and not cu) or (cai and cu == [nhom(phan_xa)]):
-            return
+        hooks = o.get("hooks", {})
+        nen = ["hooks" in o, SU_KIEN in hooks, DAU in hooks]
+        bot = (Path.home() / ".orca" / "bots" / BOT).resolve()
+        ten_tep = {SU_KIEN: "hook_nhac.py"}
+        if p.resolve() == bot / ".claude" / "settings.local.json":
+            ten_tep[DAU] = "hook_dau_phien.py"
+        print("Nhóm quản lý", ", ".join(ten_tep))
         moc = goc / "sao-luu" / (nc.bam(str(p.resolve()).encode()) + ".json")
         trang_thai, bam = nc.doc_tep(moc)
-        if cu:
+        doi = da_cai = False
+        for i, (ten, tep) in enumerate(ten_tep.items(), 1):
+            ds = hooks.get(ten, [])
+            if not isinstance(ds, list):
+                raise ValueError("Nhóm hook hỏng")
+            cu = [x for x in ds if dung_mau(x, nhom(False, ten)) or dung_mau(x, nhom(True, ten))]
+            if len(cu) > 1 or any(tep in json.dumps(x) and x not in cu for x in ds):
+                raise ValueError("Hook đã thay đổi, cần kiểm tra tay")
+            if cu and not da_cai:
+                da_cai = True
+                if trang_thai is not None:
+                    # Bản #7 lưu hai cờ. Bổ sung cờ SessionStart theo cấu hình trước nâng cấp.
+                    cu_ngoai = nhac.doc_json(trang_thai)
+                    if not isinstance(cu_ngoai, list) or len(cu_ngoai) not in (2, 3) or not all(
+                            isinstance(v, bool) for v in cu_ngoai):
+                        raise ValueError("Mốc cấu hình hỏng")
+                    nen[:len(cu_ngoai)] = cu_ngoai
+                else:
+                    print("Cảnh báo thiếu mốc cấu hình, giữ các khóa rỗng hiện có khi gỡ.", file=sys.stderr)
             if cai:
-                ds[ds.index(cu[0])] = nhom(phan_xa)
-            else:
+                moi = nhom(phan_xa, ten)
+                if cu:
+                    if dung_mau(cu[0], moi):
+                        continue
+                    ds[ds.index(cu[0])] = moi
+                else:
+                    ds.append(moi)
+                    hooks[ten] = ds
+            elif cu:
                 ds.remove(cu[0])
-                if trang_thai:
-                    co_hooks, co_su_kien = nhac.doc_json(trang_thai)
-                    if not ds and not co_su_kien:
-                        del hooks[SU_KIEN]
-                    if not hooks and not co_hooks:
-                        del o["hooks"]
+                if not ds and not nen[i]:
+                    del hooks[ten]
+            else:
+                continue
+            doi = True
+        if not doi:
+            return
+        if hooks or nen[0]:
+            o["hooks"] = hooks
         else:
-            ds.append(nhom(phan_xa))
+            del o["hooks"]
         bak = sao_luu(goc, p, du if du is not None else b"{}")
-        if not cu:
-            nc.ghi_an_toan(moc, json.dumps([co_hooks, co_su_kien]).encode(), bam)
+        if cai:
+            nc.ghi_an_toan(moc, json.dumps(nen).encode(), bam)
         nc.ghi_an_toan(p, (json.dumps(o, ensure_ascii=False, indent=2) + "\n").encode(), h)
         return bak
 
