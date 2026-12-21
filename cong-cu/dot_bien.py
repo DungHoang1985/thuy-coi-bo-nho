@@ -294,6 +294,26 @@ DOT_BIEN = [
      '        if False:\n            return [f"{b.ma}: cụm hook đã lệch', "hook_lech_khong_de_xuat", "test_bai_hoc.py"),
     ("cong-cu/bai_hoc.py", 'q.add_argument("--duyet", required=True, help="chủ máy duyệt',
      'q.add_argument("--duyet", required=False, help="chủ máy duyệt', "ngoai_le_can_duyet", "test_bai_hoc.py"),
+    # ---- việc 5, xác nhận hẹp f2cca6c và sửa 3 điểm nhẹ
+    ("cong-cu/bai_hoc.py", '        if b.trang_thai == "tat" and not b.meta.get("duyet-tat"):', "        if False:",
+     "thieu_nguoi_duyet_khi_dung_lai", "test_bai_hoc.py"),
+    ("cong-cu/bai_hoc.py", '        if "ngoai-le-den" in b.meta and not b.meta.get("duyet-ngoai-le"):', "        if False:",
+     "thieu_nguoi_duyet_khi_dung_lai", "test_bai_hoc.py"),
+    ("cong-cu/bai_hoc.py", "        if roi_loi:  # bản sao ghi bài an-toan ở lõi mà nay nằm ở mảng",
+     "        if False:  # bản sao ghi bài an-toan ở lõi mà nay nằm ở mảng",
+     "khoi_tao_lai_khong_rua_an_toan_roi_loi", "test_bai_hoc.py"),
+    ("cong-cu/bai_hoc.py", "                if b.nhom != bai[ma_dich].nhom:", "                if False:",
+     "khoi_tao_lai_khong_rua_gop_an_toan", "test_bai_hoc.py"),
+    ("cong-cu/bai_hoc.py",
+     '                if b.nhom == "an-toan" and b.tep == LOI and bd is not None and bd.hieu_luc() and bd.tep != LOI:',
+     "                if False:", "kiem_gop_an_toan_o_loi_ra_mang", "test_bai_hoc.py"),
+    ("cong-cu/bai_hoc.py", "        if gop_ngoai_loi:", "        if False:",
+     "khoi_tao_lai_khong_rua_gop_an_toan", "test_bai_hoc.py"),
+    ("cong-cu/bai_hoc.py", '                nc.doc_ngay(b.meta.get("ngay-tat"), hom_nay)', "                None",
+     "tat_thieu_hay_hong_ngay_tat", "test_bai_hoc.py"),
+    ("cong-cu/bai_hoc.py", '                nc.doc_ngay(b.meta.get("ngay-tat"), hom_nay)',
+     '                nc.doc_ngay(b.meta.get("ngay-tat"), date.max)',
+     "tat_thieu_hay_hong_ngay_tat", "test_bai_hoc.py"),
 ]
 
 

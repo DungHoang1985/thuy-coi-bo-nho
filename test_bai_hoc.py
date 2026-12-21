@@ -705,3 +705,60 @@ def test_thieu_nguoi_duyet_khi_dung_lai(m, bo, sai):
         m.viet([x for x in m.dong() if not x.startswith("- duyet-ngoai-le:")])
     nc.duong_so(m.lv, "bai-hoc--bot-thu").unlink()
     assert (m.chay("khoi-tao-lai", "--xac-nhan", "--tu-goi", goi) == 1) != sai
+
+
+# ---- sửa 3 điểm nhẹ f2cca6c (ràng buộc da-gop-vao trong kiem_day_du/khoi-tao-lai, ngay-tat hợp lệ)
+@pytest.mark.parametrize("kieu", ["khac-nhom", "an-toan-ra-mang"])
+def test_khoi_tao_lai_khong_rua_gop_an_toan(m, kieu, sai):
+    m.tao("không ghi đè dữ liệu", "an-toan")
+    if kieu == "khac-nhom":  # đích thuong ở lõi: chỉ kiểm cùng nhóm chặn
+        m.tao("bài thường", "thuong")
+    else:
+        m.tao("không xóa tệp người dùng", "an-toan", "--mang", "khac")
+    goi = _goi_so(m)
+    d = m.dong()
+    if kieu == "khac-nhom":
+        i = d.index("## BH-2 [thuong] bài thường")
+        bh1 = [x.replace("trang-thai: theo-doi", "trang-thai: da-gop-vao BH-2") for x in d[2:i]]
+        m.viet(["# Sổ bài học · cu", ""] + bh1, "cu")
+        m.viet(d[:2] + d[i:])
+    else:
+        bh1 = [x.replace("trang-thai: theo-doi", "trang-thai: da-gop-vao BH-2") for x in d[2:]]
+        m.viet(["# Sổ bài học · cu", ""] + bh1, "cu")
+        m.viet(d[:2])
+    nc.duong_so(m.lv, "bai-hoc--bot-thu").unlink()
+    assert (m.chay("khoi-tao-lai", "--xac-nhan", "--tu-goi", goi) == 1) != sai
+
+
+def test_kiem_gop_an_toan_o_loi_ra_mang(m, sai):
+    m.tao("không ghi đè dữ liệu", "an-toan")
+    m.tao("không xóa tệp người dùng", "an-toan", "--mang", "khac")
+    m.viet([x.replace("trang-thai: theo-doi", "trang-thai: da-gop-vao BH-2") for x in m.dong()])
+    assert (m.chay("kiem") == 1 and "gộp ra ngoài lõi" in m.ra) != sai
+
+
+def test_khoi_tao_lai_cho_phep_gop_an_toan_hop_le(m):
+    """Bài an-toan ở lõi gộp hợp lệ vào bài an-toan ở lõi rồi bài đích được tắt hợp lệ: khoi-tao-lai vẫn đạt."""
+    m.tao("không ghi đè dữ liệu", "an-toan")
+    m.tao("không xóa tệp người dùng", "an-toan")
+    goi = _goi_so(m)
+    assert m.chay("gop", "BH-1", "--vao", "BH-2", "--mang", "cu") == 0, m.ra
+    assert m.chay("tat", "BH-2", "--mang", "cu", "--duyet", "chủ máy") == 0, m.ra
+    nc.duong_so(m.lv, "bai-hoc--bot-thu").unlink()
+    assert m.chay("khoi-tao-lai", "--xac-nhan", "--tu-goi", goi) == 0, m.ra
+
+
+@pytest.mark.parametrize("cach", ["thieu", "hong", "tuong-lai"])
+def test_tat_thieu_hay_hong_ngay_tat(m, cach, sai):
+    m.tao()
+    m.tao("bài hai")
+    m.chay("tat", "BH-2", "--mang", "cu", "--duyet", "chủ máy")
+    goi = _goi_so(m)
+    if cach == "thieu":
+        m.viet([x for x in m.dong("cu") if not x.startswith("- ngay-tat:")], "cu")
+    elif cach == "hong":
+        m.viet([("- ngay-tat: 2026-02-30" if x.startswith("- ngay-tat:") else x) for x in m.dong("cu")], "cu")
+    else:
+        m.viet([("- ngay-tat: 2026-06-20" if x.startswith("- ngay-tat:") else x) for x in m.dong("cu")], "cu")
+    nc.duong_so(m.lv, "bai-hoc--bot-thu").unlink()
+    assert (m.chay("khoi-tao-lai", "--xac-nhan", "--tu-goi", goi) == 1) != sai

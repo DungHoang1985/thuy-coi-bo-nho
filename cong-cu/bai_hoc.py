@@ -90,6 +90,20 @@ class Bai:
         return not (self.trang_thai == "tat" or self.trang_thai.startswith("da-gop-vao"))
 
 
+def _dich_gop_cuoi(bai, b):
+    """Bài đích cuối của chuỗi da-gop-vao (None nếu không phải da-gop-vao, vòng gộp, hay đích không có)."""
+    k = TRANG_THAI.fullmatch(b.trang_thai)
+    if not (k and k["vao"]):
+        return None
+    dich, chuoi, cuoi = f"BH-{k['vao']}", {b.ma}, None
+    while dich in bai and dich not in chuoi:
+        chuoi.add(dich)
+        cuoi = bai[dich]
+        kk = TRANG_THAI.fullmatch(cuoi.trang_thai)
+        dich = f"BH-{kk['vao']}" if kk and kk["vao"] else None
+    return cuoi if dich is None else None
+
+
 def phan_tich_chan(s):
     """(loại, kiểu, match) hoặc None."""
     for loai, kieu, m in MAU_CHAN:
@@ -381,6 +395,11 @@ def kiem_day_du(so, ch, hom_nay, nguon=True, luat=True):
             loi.append(f"{b.ma}: trạng thái không hợp lệ: {b.trang_thai}")
         if b.trang_thai == "tat" and not b.meta.get("duyet-tat"):
             loi.append(f"{b.ma}: bài tat thiếu duyet-tat")
+        if b.trang_thai == "tat":
+            try:
+                nc.doc_ngay(b.meta.get("ngay-tat"), hom_nay)
+            except nc.LoiDoiSo:
+                loi.append(f"{b.ma}: bài tat thiếu hay sai ngay-tat")
         if "ngoai-le-den" in b.meta and not b.meta.get("duyet-ngoai-le"):
             loi.append(f"{b.ma}: ngoại lệ lõi thiếu duyet-ngoai-le")
         for k in ("ngay-chan", "ngoai-le-den"):
@@ -391,15 +410,22 @@ def kiem_day_du(so, ch, hom_nay, nguon=True, luat=True):
                     loi.append(f"{b.ma}: {k} không hợp lệ")
         k = TRANG_THAI.fullmatch(b.trang_thai)
         if k and k["vao"]:
-            dich, chuoi = f"BH-{k['vao']}", {b.ma}
+            ma_dich = f"BH-{k['vao']}"
+            dich, chuoi = ma_dich, {b.ma}
             while dich in bai and dich not in chuoi:
                 chuoi.add(dich)
                 kk = TRANG_THAI.fullmatch(bai[dich].trang_thai)
                 dich = f"BH-{kk['vao']}" if kk and kk["vao"] else None
             if dich in chuoi:
                 loi.append(f"{b.ma}: vòng gộp")
-            elif f"BH-{k['vao']}" not in bai:
-                loi.append(f"{b.ma}: gộp vào bài không có BH-{k['vao']}")
+            elif ma_dich not in bai:
+                loi.append(f"{b.ma}: gộp vào bài không có {ma_dich}")
+            else:
+                if b.nhom != bai[ma_dich].nhom:
+                    loi.append(f"{b.ma}: gộp khác nhóm vào {ma_dich} ({b.nhom} -> {bai[ma_dich].nhom})")
+                bd = _dich_gop_cuoi(bai, b)
+                if b.nhom == "an-toan" and b.tep == LOI and bd is not None and bd.hieu_luc() and bd.tep != LOI:
+                    loi.append(f"{b.ma}: bài an-toan ở lõi không được gộp ra ngoài lõi {bd.ma}")
         for m, d in b.ghi:
             try:
                 nc.doc_ngay(m["ngay"], hom_nay)
@@ -747,6 +773,12 @@ def lenh_khoi_tao_lai(ch, a):
                    and bai[e["ma"]].hieu_luc()]
         if roi_loi:  # bản sao ghi bài an-toan ở lõi mà nay nằm ở mảng: không dựng lại để «rửa» việc chuyển tay
             raise nc.LoiNho("bài an-toan đang hiệu lực đã rời lõi so với bản sao: " + ", ".join(roi_loi))
+        gop_ngoai_loi = [e["ma"] for e in sao["dong"] if e["muc"] == "bai" and e["tep"] == LOI
+                         and e.get("ma") in bai and bai[e["ma"]].nhom == "an-toan"
+                         and (bd := _dich_gop_cuoi(bai, bai[e["ma"]])) is not None
+                         and bd.hieu_luc() and bd.tep != LOI]
+        if gop_ngoai_loi:
+            raise nc.LoiNho("bài an-toan ở lõi trong bản sao đã gộp ra ngoài lõi: " + ", ".join(gop_ngoai_loi))
         cu_vd = {e.get("ma"): e.get("vong_doi") for e in sao["dong"] if e["muc"] == "bai"}
         doi_vd = sum(1 for e in moi if e["muc"] == "bai" and e["ma"] in cu_vd and cu_vd[e["ma"]] != e["vong_doi"])
         so.so = {"phien_ban": nc.PHIEN_BAN_SO, "ten": so.ten_so, "goc": str(so.thu_muc.resolve()), "dong": moi,
