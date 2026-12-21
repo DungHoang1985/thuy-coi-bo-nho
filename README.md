@@ -206,12 +206,19 @@ Hồ sơ ở `<bot>/memory/ho-so/<du-an>--<viec>.md`, ghi CHỈ qua `cong-cu/ho_
 ## Sổ bài học (việc 5)
 
 Thiết kế: `docs/THIET-KE-VIEC-5.md`. Sổ ở `<bot>/memory/bai-hoc/` (lõi `loi.md`, mảng `<mang>.md`), ghi CHỈ qua
-`cong-cu/bai_hoc.py` (`tao`, `gap`, `bat`, `chan`, `chuyen`, `gop`, `tat`, `ngoai-le`; đọc bằng `xem`, `kiem`).
+`cong-cu/bai_hoc.py` (`tao`, `gap`, `bat`, `chan`, `chuyen`, `gop`, `ngoai-le`; đọc bằng `xem`, `kiem`, `tat`).
 - Mã `BH-<số>` cấp `max + 1` trên mọi tệp trong khóa, không tái dùng. Số lần lặp đếm từ dòng `gap` (cộng bài đã
   gộp vào); từ lần 2 phải có `chan` có cấu trúc trỏ cơ chế có thật (`may phep-thu|ci|hook|script`,
   `mem luat-nap`, `chua … (hạn xét: …)`). Ánh xạ kho ra thư mục cục bộ ở `<lam_viec>/anh-xa-kho.json`.
 - Bản kê toàn sổ chỉ băm dòng bài và dòng `gap`/`bat`; bài chuyển được giữa các tệp. Lõi tối đa 15 bài đang hiệu
   lực và 4.000 byte; bài `an-toan` không bị đẩy ra; ngoại lệ có hạn.
+- **Giai đoạn 1** · `tat BH-1 --bot <bot> [--ly-do "…"]` chỉ in đề nghị và trả mã 1, giữ nguyên sổ.
+  `--duyet` và `--mang` của lệnh cũ bị bỏ qua. `chua` chỉ hoãn xét, tối đa 60 ngày từ lần đặt đầu.
+  Giai đoạn 2 chưa có. Muốn tắt thật cần kênh độc lập mà tác tử không ghi được, ví dụ anh xác nhận
+  đúng bài và phiên bản bằng tài khoản riêng trên dịch vụ khác.
+- Nếu thấy `trang-thai: tat`, `kiem` báo lỗi mỗi lượt, `xem` chỉ rõ bài và tệp. Bài vẫn được tính
+  như đang theo dõi, giữ ràng buộc lõi và không khóa ghi vì riêng dấu này. `gap` hợp lệ tiếp theo
+  khôi phục `theo-doi`. Dựng lại bản kê không công nhận bài bị tắt tay.
 - Luật 30 ngày chỉ ĐỀ XUẤT tắt bài có `chan` là `mem` hay `hook` (mốc tính từ ngày gap/bat cuối hay ngày gán chan),
   không bao giờ tự tắt; nhịp tim hook cũ thì báo cơ chế có thể hỏng.
 - Nguồn như hồ sơ, nhưng nhận cả đoạn do tác tử viết (báo cáo kiểm mù trên PR) vì bản ghi lỗi thường do bên soát.

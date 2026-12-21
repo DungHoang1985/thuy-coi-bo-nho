@@ -220,29 +220,25 @@ def _trich_hoi(cau, pa):
 
 
 def kiem_nguon_khac(muc, m, ch, hom_nay):
-    return kiem_nguon_khong_trich(m["nguon"], m.groupdict().get("ngay"), ch, hom_nay)
-
-
-def kiem_nguon_khong_trich(nguon, ngay, ch, hom_nay):
-    """Nguồn không kèm trích đoạn (Đã bác, Lỗi đã mắc, duyệt tắt bài): đúng dạng; phien: phải có thật hay còn ân hạn."""
+    """Nguồn không kèm trích đoạn (Đã bác, Lỗi đã mắc): đúng dạng; phien: phải có thật hay còn ân hạn."""
     try:
-        loai, d = nc.phan_tich_nguon(nguon)
+        loai, d = nc.phan_tich_nguon(m["nguon"])
     except nc.LoiDoiSo as e:
         return str(e), None
     if loai in ("phien", "hoi"):
         try:
-            ngay = nc.doc_ngay(ngay, hom_nay) if ngay is not None else None
+            ngay = nc.doc_ngay(m["ngay"], hom_nay) if m.re.groupindex.get("ngay") else None
         except nc.LoiDoiSo as e:
             return str(e), None
         return nc.phien_co_that(d["khoa"], ngay, ch.chi_muc, ch.nguon_phien, hom_nay, an_han=not ch.dang_ghi)
     if ch.kiem_mang:  # PR, commit: có thật trên GitHub
         loi = nc.ton_tai_mang(loai, d, ch.chay_gh)
         if loi is None:
-            ch.cho_luu.append((nguon, ""))
+            ch.cho_luu.append((m["nguon"], ""))
         return loi, None
-    if nc.da_xac_minh(ch.lam_viec, nguon, ""):
+    if nc.da_xac_minh(ch.lam_viec, m["nguon"], ""):
         return None, None
-    return f"nguồn {nguon} chưa xác minh tồn tại (chạy lại với --kiem-mang)", None
+    return f"nguồn {m['nguon']} chưa xác minh tồn tại (chạy lại với --kiem-mang)", None
 
 
 def kiem_day_du(ho, ch, hom_nay, nguon=True):
@@ -634,7 +630,7 @@ class Chung:
     """Tham số chung của một lần chạy."""
 
     def __init__(self, a, chay_gh=None):
-        ghi = a.lenh not in ("kiem", "xem")
+        ghi = a.lenh not in ("kiem", "xem", "tat")
         if ghi and (a.chi_muc or a.nguon_phien or a.hom_nay) and os.environ.get("BO_NHO_THU") != "1":
             raise nc.LoiDoiSo("--chi-muc, --nguon-phien, --hom-nay chỉ dùng cho phép thử (BO_NHO_THU=1) ở lệnh ghi")
         self.dang_ghi = False

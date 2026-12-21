@@ -1,13 +1,13 @@
 # Thiết kế việc 5 · Sổ bài học riêng, có đếm lặp
 
-Bản 3 (21/12/2026), sau xác nhận hẹp bản 2. Chưa viết mã. Phần chung ở `docs/THIET-KE-CHUNG-2-5.md`.
+Phương án C, giai đoạn 1 (21/12/2026). Phần chung ở `docs/THIET-KE-CHUNG-2-5.md`.
 
 ## Mục tiêu
 Sổ có phần LÕI (`bai-hoc/loi.md`) và phần THEO MẢNG (`bai-hoc/<mang>.md`). Mỗi bài gồm:
 - mã `BH-<số>` duy nhất toàn sổ, không tái dùng;
 - nguyên tắc (một câu); dấu hiệu sắp mắc; áp cho loại việc nào; nhóm ưu tiên (`an-toan` hay `thuong`);
 - bản ghi `gap` (lỗi đã lọt, có nguồn) và `bat` (cơ chế chặn đã chặn một lần thật, có nguồn);
-- `chan` có cấu trúc, và trạng thái `theo-doi`, `da-chan`, `tat` hay `da-gop-vao BH-<y>`.
+- `chan` có cấu trúc, và trạng thái `theo-doi`, `da-chan` hay `da-gop-vao BH-<y>`.
 
 Nối với quy tắc chủ máy «lỗi lặp lại thì chặn hẳn»: từ `gap` thứ hai bắt buộc có `chan` hợp lệ.
 
@@ -19,7 +19,7 @@ Claude Code và Orca chỉ tự nạp `MEMORY.md`. Mục lục (việc 3) có m�
 - `may`: một trong `phep-thu: <owner/repo>:<tệp>::<tên>`, `ci: <owner/repo>:<workflow>:<bước>`, `hook: <mã cụm>`,
   `script: <đường dẫn>`.
   - Ánh xạ `<owner/repo>` ra thư mục cục bộ đặt ở `<lam_viec>/anh-xa-kho.json` (ổ D, không vào repo).
-  - Với `phep-thu`, phân tích cú pháp Python để loại hàm rỗng, chỉ có `pass` hoặc có dấu `skip`/`xfail`.
+  - Với `phep-thu`, phân tích cú pháp Python để loại hàm rỗng, chỉ có `pass` hoặc có dấu `skip`/`xfail`, kể cả `self.skipTest(...)`.
   - Kho có ánh xạ thì `kiem` xác nhận tệp và tên tồn tại. Kho chưa có ánh xạ thì chỉ kiểm khi có `--kiem-mang`.
   - `hook:` thì `kiem` xác nhận mã cụm có trong bảng phản xạ, khi bảng đã có.
 - `mem`: `luat-nap: <tệp>:<mục>` (dòng trong tệp nạp mọi phiên). `kiem` xác nhận tệp và mục tồn tại.
@@ -29,10 +29,10 @@ Claude Code và Orca chỉ tự nạp `MEMORY.md`. Mục lục (việc 3) có m�
 - `da-chan` chỉ hợp lệ với `may`.
 
 ## Ghi và đếm
-- Ghi chỉ qua `bai_hoc.py`: `tao`, `gap`, `bat`, `chan`, `chuyen` (lõi ↔ mảng), `gop`, `tat`.
+- Ghi chỉ qua `bai_hoc.py`: `tao`, `gap`, `bat`, `chan`, `chuyen` (lõi ↔ mảng), `gop`, `ngoai-le`.
   - Ghi an toàn. Bản kê dòng tính trên TOÀN SỔ, cho phép chuyển bài giữa tệp (phần chung 2).
   - Bản kê chỉ băm dòng mã và nguyên tắc của bài cùng các dòng `gap` và `bat`. Không băm các trường vòng đời
-    (`chan`, trạng thái, tệp chứa), nên `chan`, `tat`, `gop`, `chuyen` không bị báo «sửa tại chỗ».
+    (`chan`, trạng thái, tệp chứa), nên `chan`, `gop`, `chuyen` không bị báo «sửa tại chỗ».
 - Nguồn theo phần chung 3. Bản ghi `gap`/`bat` kèm trích ngắn đối chiếu được.
 - Khóa chống trùng `(mã bài, loại, nguồn chuẩn hóa)`: ghi nhầm hai lần bị từ chối.
 - Số lần lặp ĐẾM từ bản ghi `gap`, không có ô số gõ tay.
@@ -45,11 +45,7 @@ Claude Code và Orca chỉ tự nạp `MEMORY.md`. Mục lục (việc 3) có m�
   - chuyển một bài nhóm `thuong` sang mảng, hoặc hợp nhất cùng nhóm (`gop`);
   - bài nhóm `an-toan` (mất dữ liệu, riêng tư, ghi đè) không bị đẩy ra. Cần thì xin chủ máy ngoại lệ, ghi trên
     bài `ngoai-le-den: YYYY-MM-DD`; quá hạn thì `kiem` mã 1;
-  - bài `tat` hay `da-gop-vao` được chuyển khỏi `loi.md` sang tệp mảng, giữ nguyên mọi `gap` và `bat`.
-- Bài nhóm `an-toan` hoặc đã có ít nhất hai `gap` mà thiếu `chan` hợp lệ phải có nguồn kiểm được
-  trong `tat --duyet` (phiên, câu hỏi, PR/issue hoặc commit). Kiểm sự tồn tại như nguồn không kèm trích
-  đoạn của hồ sơ. Kiểm cả khi đọc cấu trúc, dựng lại bản kê và ghi thêm `gap` cho bài đã tắt.
-  Bản kê lưu kết quả kiểm `chan` lúc tắt để sau đó vẫn có thể gỡ hook hay luật nạp.
+  - bài `da-gop-vao` chuyển khỏi lõi sang tệp mảng, giữ nguyên các dòng `gap` và `bat`.
 - Luật 30 ngày chỉ áp cho bài có `chan` là `mem` hay `hook` (tốn ngữ cảnh hay gây nhiễu). Miễn cho `phep-thu` và
   `ci`: CI im lặng nghĩa là mã đang đúng.
   - `hook:<mã cụm>`: đề xuất tắt khi đủ ba điều kiện: 30 ngày không có `gap` lẫn `bat` trong sổ; `<mã cụm>.txt`
@@ -57,12 +53,26 @@ Claude Code và Orca chỉ tự nạp `MEMORY.md`. Mục lục (việc 3) có m�
     `_chay.txt` cũ hơn 7 ngày thì báo «cơ chế có thể hỏng», không đề xuất.
   - `mem`: đề xuất tắt khi 30 ngày không có `gap` lẫn `bat`, và `<tệp>:<mục>` vẫn có trong tệp nạp (mục mất thì
     báo lệch, không đề xuất).
-  - Người duyệt mới tắt.
 - Gộp bài: bài cũ giữ nguyên các bản ghi, trạng thái `da-gop-vao BH-<y>` để liên kết từ hồ sơ không đứt.
+
+## Đề nghị tắt · Giai đoạn 1
+
+- `tat BH-1 --bot <bot> [--ly-do "…"]` chỉ đọc. In bot, mã, nguyên tắc, lý do, số lần gặp cả nhóm,
+  chặn và tác động tới lõi. Trả 1 vì chưa tắt. Vẫn nhận `--duyet` và `--mang` của lệnh cũ nhưng báo
+  bỏ qua. Tên người, phiên, PR, chặn `may` hay `mem` đều không cấp quyền tắt. `chua` chỉ hoãn xét.
+- Dòng `trang-thai: tat` là dấu sửa tay. Bài vẫn được theo dõi, tính hạn mức và giữ ràng buộc
+  `an-toan` ở lõi. `kiem` trả 1 mỗi lượt. `xem` nêu mã, tệp và cảnh báo chờ xác nhận.
+  Bản kê hay cờ kiểm cũ không hợp thức hóa trạng thái này. `khoi-tao-lai` từ chối dựng khi còn dấu tắt.
+- Riêng dấu tắt là lỗi quyết định, không khóa ghi. Vẫn kiểm thay đổi khác như sửa `chan`, cắt liên kết
+  gộp, xóa lịch sử hoặc đưa bài an toàn khỏi lõi. `gap` mới hợp lệ đưa bài về `theo-doi`, dọn
+  thông tin tắt cũ và đếm lại cả nhóm. `bat` không thay thế `gap`.
+- **Chưa có giai đoạn 2.** Chỉ mở khả năng tắt khi có kênh xác nhận độc lập mà tác tử không ghi được,
+  chẳng hạn anh trả lời bằng tài khoản riêng trên dịch vụ khác. Phải đối chiếu quyết định đúng bot,
+  bài và phiên bản trước khi đổi trạng thái.
 
 ## Bất biến
 1. Mọi `gap` và `bat` có nguồn hợp lệ và trích đoạn khớp.
-2. Không xóa bản ghi, không xóa bài; tắt hay gộp là đổi trạng thái.
+2. Không xóa bản ghi, không xóa bài; chỉ đề nghị tắt, gộp giữ liên kết tới đích.
 3. Từ `gap` thứ 2: `chan` hợp lệ theo cấu trúc trên. `da-chan` chỉ với `may`.
 4. `BH-<số>` duy nhất toàn sổ. Lõi trong hạn mức. Sổ không chép quy tắc cấp máy, chỉ trỏ tới.
 5. Repo không có sổ thật.
@@ -84,12 +94,14 @@ Claude Code và Orca chỉ tự nạp `MEMORY.md`. Mục lục (việc 3) có m�
   - CI ngoại tuyến bằng nguồn giả.
 - Ghi:
   - ca sai: ghi trùng; xóa hay sửa một bản ghi `gap`/`bat`; vòng gộp;
-  - đối chứng không được trượt: chuyển bài lõi ↔ mảng; chạy `chan`, `tat`, `gop` rồi `kiem` vẫn mã 0;
+  - đối chứng không được trượt: chuyển bài lõi ↔ mảng; chạy `chan`, `gop` rồi `kiem` vẫn mã 0;
   - gộp `BH-a` (1 `gap`) vào `BH-b` (1 `gap`): `BH-b` đếm 2, nên phải có `chan`;
   - hai phiên `tao` cùng lúc không trùng mã.
 - `chan`: ca sai: rỗng; `chua` thiếu hạn; `da-chan` mà là `mem`; `may` trỏ tệp không có; `mem` trỏ mục không
   có; `hook` trỏ cụm không có.
 - Lõi: bài thứ 16 đang hiệu lực; `loi.md` 4.001 byte; đẩy bài `an-toan` ra mảng; ngoại lệ quá hạn.
+- `tat` luôn trả 1, không đổi byte nào của sổ hay bản kê. Thử cả nguồn có thật và chặn đã kiểm.
+  Sửa tay rồi kiểm nhiều lần, ghi bài khác, thử chuyển bài an toàn, dựng lại từ gói và ghi `gap` mới.
 - Luật 30 ngày:
   - `hook`: 31 ngày không `gap`/`bat`, cụm không khớp 31 ngày, nhịp tim hôm qua thì đề xuất;
   - đối chứng: 29 ngày; cụm vừa khớp 3 ngày trước; nhịp tim 8 ngày trước (báo hỏng); `phep-thu`;

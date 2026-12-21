@@ -5,7 +5,7 @@ Sổ ở `<bot>/memory/bai-hoc/`: lõi `loi.md` và các tệp mảng `<mang>.md
     ## BH-<số> [an-toan|thuong] <nguyên tắc một câu>
     - dau-hieu: <dấu hiệu sắp mắc>
     - ap-cho: <loại việc>
-    - trang-thai: theo-doi | da-chan | tat | da-gop-vao BH-<y>
+    - trang-thai: theo-doi | da-chan | da-gop-vao BH-<y>
     - chan: may phep-thu: <owner/repo>:<tệp>::<tên> | may ci: <owner/repo>:<workflow>:<bước> | may hook: <mã cụm>
             | may script: <đường dẫn> | mem luat-nap: <tệp>:<mục> | chua <lý do> (hạn xét: YYYY-MM-DD)
     - ngay-chan: YYYY-MM-DD
@@ -14,7 +14,7 @@ Sổ ở `<bot>/memory/bai-hoc/`: lõi `loi.md` và các tệp mảng `<mang>.md
     - bat BH-<số> YYYY-MM-DD «trích» — <nguồn>[ — câu «…»]
 
 Bản kê dòng (toàn sổ) chỉ băm dòng `## BH-…` (mã, nhóm, nguyên tắc) và các dòng `gap`/`bat`; các dòng
-vòng đời (trạng thái, chan, …) không băm nên `chan`, `tat`, `gop`, `chuyen` không bị báo sửa tại chỗ. Số lần lặp
+vòng đời (trạng thái, chan, …) không băm nên `chan`, `gop`, `chuyen` không bị báo sửa tại chỗ. Số lần lặp
 ĐẾM từ dòng `gap` (cộng cả bài đã gộp vào), không có ô số gõ tay.
 
     python -I -X utf8 cong-cu/bai_hoc.py tao --bot <thư mục bot> --nguyen-tac "…" --nhom thuong --dau-hieu "…"
@@ -22,10 +22,11 @@ vòng đời (trạng thái, chan, …) không băm nên `chan`, `tat`, `gop`, `
     … gap|bat BH-1 --bot … --trich "…" --ngay YYYY-MM-DD --nguon <nguồn> [--cau "…"]
     … chan BH-1 --bot … --gia-tri "may phep-thu: o/r:test_x.py::test_y" [--da-chan]
     … chuyen BH-1 --bot … --sang <loi|mang>     … gop BH-1 --vao BH-2 --bot … [--mang <tên>]
-    … tat BH-1 --bot … [--mang <tên>]           … ngoai-le BH-1 --den YYYY-MM-DD --bot …
+    … tat BH-1 --bot … [--ly-do "…"]           … ngoai-le BH-1 --den YYYY-MM-DD --bot …
     … xem [BH-1] --bot …                        … kiem --bot … [--kiem-mang]
 
-Mã thoát: 0 đạt (kể cả có đề xuất tắt), 1 vi phạm hay lỗi đọc, 2 sai đối số.
+Giai đoạn 1: tat chỉ in đề nghị, chưa có kênh xác nhận độc lập để tắt bài.
+Mã thoát: 0 đạt, 1 đề nghị chưa tắt, vi phạm hay lỗi đọc, 2 sai đối số.
 """
 import argparse
 import ast
@@ -41,7 +42,7 @@ GOC = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(GOC))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import nho_chung as nc  # noqa: E402
-from ho_so import Chung, _ban_ke_trong_goi, kiem_nguon_chot, kiem_nguon_khong_trich  # noqa: E402
+from ho_so import Chung, _ban_ke_trong_goi, kiem_nguon_chot  # noqa: E402
 
 LOI = "loi"
 TOI_DA_BAI_LOI, TOI_DA_BYTE_LOI = 15, 4000
@@ -77,7 +78,6 @@ MAU_CHAN = [
 class Bai:
     def __init__(self, so, nhom, nt, tep, dong):
         self.so, self.nhom, self.nt, self.tep, self.dong = int(so), nhom, nt, tep, dong
-        self.chan_da_kiem = False
         self.meta, self.ghi = {}, []  # ghi: [(match, dòng)]
 
     @property
@@ -85,11 +85,19 @@ class Bai:
         return f"BH-{self.so}"
 
     @property
+    def tat_tay(self):
+        return self.meta.get("trang-thai") == "tat"
+
+    def bao_tat_tay(self):
+        return f"{self.ma} ({self.tep}.md): bị tắt tay, chờ anh xác nhận"
+
+    @property
     def trang_thai(self):
-        return self.meta.get("trang-thai", "theo-doi")
+        # Dấu tat trong tệp chỉ để cảnh báo. Mọi luật, kể cả hạn mức lõi, vẫn tính bài này.
+        return "theo-doi" if self.tat_tay else self.meta.get("trang-thai", "theo-doi")
 
     def hieu_luc(self):
-        return not (self.trang_thai == "tat" or self.trang_thai.startswith("da-gop-vao"))
+        return not self.trang_thai.startswith("da-gop-vao")
 
 
 def _dich_gop_cuoi(bai, b):
@@ -282,7 +290,7 @@ def _phep_thu_chay(chu, ten):
                 x = x.func
             if isinstance(x, (ast.Attribute, ast.Name)):
                 ten_dau = x.attr if isinstance(x, ast.Attribute) else x.id
-                if ten_dau in {"skip", "skipif", "skipIf", "skipUnless", "xfail", "expectedFailure", "SkipTest"}:
+                if ten_dau in {"skip", "skipif", "skipIf", "skipUnless", "skipTest", "xfail", "expectedFailure", "SkipTest"}:
                     return True
         return False
 
@@ -406,38 +414,20 @@ def de_xuat_30_ngay(b, ch, hom_nay):
     return [f"{b.ma}: ĐỀ XUẤT TẮT (người duyệt quyết): {NGAY_IM} ngày không gap/bat, mục nạp còn"]
 
 
-def _kiem_duyet_tat(bai, b, ch, hom_nay):
-    """Xác minh trước khi tắt, khi đạt gap thứ hai sau tắt và khi kiểm cấu trúc."""
-    if b.nhom != "an-toan" and dem_gap(bai, b.ma) < 2:
-        return None
-    if b.meta.get("chan") and not b.chan_da_kiem:
-        loi, canh = kiem_chan(b, ch, hom_nay, _doc_anh_xa(ch.lam_viec))
-        b.chan_da_kiem = not loi and not canh
-    if b.chan_da_kiem:
-        return None
-    # Không có trích đoạn, không ân hạn phiên chưa thấy. PR/commit dùng bộ đệm khi kiểm ngoại tuyến.
-    loi, _ = kiem_nguon_khong_trich(b.meta.get("duyet-tat"), None, ch, hom_nay)
-    if loi:
-        return f"{b.ma}: chưa có chan hợp lệ, duyet-tat phải trỏ tới nguồn kiểm được: {loi}"
-
-
-def _nap_chan_da_kiem(bai, ban_ke):
-    # Sau khi tắt có thể gỡ hook/luật nạp. Chỉ tin lần kiểm đã lưu cho đúng vòng đời ấy.
-    for e in ban_ke.get("dong", []):
-        if e.get("chan_da_kiem") and e.get("ma") in bai and e["muc"] == "bai":
-            b = bai[e["ma"]]
-            if b.trang_thai == "tat" and b.meta.get("chan") and e.get("vong_doi") == _vong_doi(b):
-                b.chan_da_kiem = True
+def _lech_vong_doi(b, vd):
+    # Chỉ bỏ qua dấu tắt và thông tin tắt cũ. Không cho dấu này cắt chuỗi gộp
+    # hay che việc sửa chan, mốc chua đầu tiên hoặc ngoại lệ lõi.
+    khoa = VONG_DOI
+    if b.tat_tay and vd.get("trang-thai") in (None, "theo-doi", "da-chan", "tat"):
+        khoa = [k for k in khoa if k not in ("trang-thai", "ngay-tat", "duyet-tat")]
+    return any(b.meta.get(k) != vd.get(k) for k in khoa)
 
 
 def kiem_day_du(so, ch, hom_nay, nguon=True, luat=True):
     """Toàn bộ phép kiểm sổ. Trả ([lỗi], [cảnh báo]).
 
-    Hai nhóm lỗi. CẤU TRÚC (bản kê, định dạng, vòng đời sửa tay, vòng gộp, an-toan rời lõi): chỉ sửa tay mới gây ra,
-    luôn kiểm và chặn mọi lệnh ghi. LUẬT SỐNG (chan trỏ cơ chế có thật, từ gap 2 phải có chan, hạn xét, ngoại lệ, hạn
-    mức lõi): chỉ kiểm khi `luat=True` (lệnh kiem), không bao giờ chặn lệnh ghi, vì chính `chan`, `chuyen`, `gop`,
-    `tat`, `ngoai-le` là cách sửa (lỗi lặp: kiểm mù 15dc51d khóa chết, phản biện 7afeb56 lõi đầy). Luật sống chỉ áp
-    cho bài đang hiệu lực; bài tat vẫn phải qua kiểm duyệt tắt, kể cả khi dựng lại bản kê."""
+    CẤU TRÚC chặn ghi khi sai bản kê, định dạng, vòng gộp hoặc bài an toàn bị đưa khỏi lõi.
+    LUẬT SỐNG chỉ kiểm khi luat=True. Dấu tắt tay thuộc nhóm này để không khóa lệnh ghi sửa lỗi."""
     if so.so is None:
         return ([] if not so.du else ["thiếu bản kê"]), []
     loi, canh = [], []
@@ -453,13 +443,12 @@ def kiem_day_du(so, ch, hom_nay, nguon=True, luat=True):
     loi += nc.kiem_so(ban_ke, so.dong_bam(), CHO_PHEP_CHUYEN)
     bai, theo_tep, l2 = so.phan_tich()
     loi += l2
-    _nap_chan_da_kiem(bai, ban_ke)
     for e in ban_ke["dong"]:
         b = bai.get(e.get("ma")) if e["muc"] == "bai" else None
         if b is None:
             continue
         vd = e.get("vong_doi")
-        if isinstance(vd, dict) and any(b.meta.get(k) != vd.get(k) for k in VONG_DOI):
+        if isinstance(vd, dict) and _lech_vong_doi(b, vd):
             loi.append(f"{b.ma}: dòng vòng đời (trạng thái, chan…) khác bản kê: sửa tay ngoài công cụ")
         if e["tep"] == LOI and b.tep != LOI and b.nhom == "an-toan" and b.hieu_luc():
             loi.append(f"{b.ma}: bài an-toan đang hiệu lực bị đưa khỏi lõi")
@@ -468,15 +457,8 @@ def kiem_day_du(so, ch, hom_nay, nguon=True, luat=True):
     for b in bai.values():
         if not TRANG_THAI.fullmatch(b.trang_thai):
             loi.append(f"{b.ma}: trạng thái không hợp lệ: {b.trang_thai}")
-        if b.trang_thai == "tat" and not b.meta.get("duyet-tat"):
-            loi.append(f"{b.ma}: bài tat thiếu duyet-tat")
-        if b.trang_thai == "tat":
-            if loi_tat := _kiem_duyet_tat(bai, b, ch, hom_nay):
-                loi.append(loi_tat)
-            try:
-                nc.doc_ngay(b.meta.get("ngay-tat"), hom_nay)
-            except nc.LoiDoiSo:
-                loi.append(f"{b.ma}: bài tat thiếu hay sai ngay-tat")
+        if luat and b.tat_tay:
+            loi.append(b.bao_tat_tay())
         if "ngoai-le-den" in b.meta and not b.meta.get("duyet-ngoai-le"):
             loi.append(f"{b.ma}: ngoại lệ lõi thiếu duyet-ngoai-le")
         for k in ("ngay-chan", "ngay-chua-dau", "ngoai-le-den"):
@@ -519,9 +501,7 @@ def kiem_day_du(so, ch, hom_nay, nguon=True, luat=True):
                 canh += [f"{b.ma} {m['loai']}: {c}"] if c else []
         if b.meta.get("chan") is not None and phan_tich_chan(b.meta["chan"]) is None and luat:
             loi.append(f"{b.ma}: chan sai cấu trúc: {b.meta['chan'][:80]}")
-        if not (luat and b.hieu_luc()):
-            pass  # luật sống chỉ áp khi kiem, cho bài đang hiệu lực
-        else:
+        if luat and b.hieu_luc():
             l3, c3 = kiem_chan(b, ch, hom_nay, anh_xa)
             loi += [x for x in l3 if "sai cấu trúc" not in x]
             canh += c3
@@ -529,10 +509,8 @@ def kiem_day_du(so, ch, hom_nay, nguon=True, luat=True):
                 loi.append(f"{b.ma}: đã lặp {dem_gap(bai, b.ma)} lần (gap) mà chưa có chan hợp lệ")
             if "ngoai-le-den" in b.meta and b.tep == LOI and b.meta["ngoai-le-den"] < hom_nay.isoformat():
                 loi.append(f"{b.ma}: ngoại lệ lõi đã quá hạn {b.meta['ngoai-le-den']}")
-            canh += de_xuat_30_ngay(b, ch, hom_nay)
-        if b.trang_thai == "tat" and any(m["loai"] == "gap" and m["ngay"] > b.meta.get("ngay-tat", "9")
-                                         for m, _ in b.ghi):
-            canh.append(f"{b.ma}: đã tắt mà vẫn gặp lại sau ngày tắt: cân nhắc bật lại (tạo bài mới, gộp bài cũ vào)")
+            if not b.tat_tay:
+                canh += de_xuat_30_ngay(b, ch, hom_nay)
     if luat:
         loi += kiem_loi_han_muc(so, theo_tep, hom_nay)
     return loi, canh
@@ -546,8 +524,8 @@ def _trong_ngoai_le(b, hom_nay):
 
 
 def kiem_loi_han_muc(so, theo_tep, hom_nay):
-    """Lõi: tối đa 15 bài đang hiệu lực và tối đa 4000 byte (bài có ngoại lệ còn hạn không tính). Bài tat hay đã
-    gộp không được nằm ở lõi."""
+    """Lõi: tối đa 15 bài đang hiệu lực và tối đa 4000 byte (bài có ngoại lệ còn hạn không tính). Bài đã gộp phải rời lõi.
+    Bài bị tắt tay vẫn được tính như đang theo dõi."""
     loi = []
     ds = theo_tep.get(LOI, [])
     for b in ds:
@@ -584,8 +562,6 @@ def _ban_ke_moi(so, theo_tep):
         for b in ds:
             dong.append({"tep": tep, "bam": nc.bam_dong(b.dong), "muc": "bai", "ma": b.ma,
                          "vong_doi": _vong_doi(b)})
-            if b.chan_da_kiem:
-                dong[-1]["chan_da_kiem"] = True
             dong += [{"tep": tep, "bam": nc.bam_dong(d), "muc": m["loai"], "ma": b.ma} for m, d in b.ghi]
     return dong
 
@@ -622,7 +598,6 @@ def _mo_de_ghi(ch):
     elif so.du:
         raise nc.LoiNho("có tệp sổ mà thiếu bản kê: không coi là rỗng")
     bai, theo_tep, _ = so.phan_tich()
-    _nap_chan_da_kiem(bai, so.so or {})
     return so, bai, theo_tep
 
 
@@ -703,9 +678,10 @@ def lenh_ghi(ch, a):
         if loai_nguon == "hoi":
             ch.cho_luu.append((a.nguon, f"{nc.chuan(cau)}\n{nc.chuan(trich)}"))
         b.ghi.append((m, dong))
-        if b.trang_thai == "tat" and a.lenh == "gap":
-            if loi_tat := _kiem_duyet_tat(bai, b, ch_ghi, ch.hom_nay):
-                raise nc.LoiNho(loi_tat)
+        if a.lenh == "gap" and b.tat_tay:
+            b.meta["trang-thai"] = "theo-doi"
+            b.meta.pop("ngay-tat", None)
+            b.meta.pop("duyet-tat", None)
         _ghi(so, theo_tep, ch)
         n = dem_gap(bai, b.ma)
     print(f"đã ghi {a.lenh} cho {b.ma}; số lần lặp: {n}" + (" — từ lần 2 phải có chan hợp lệ" if n >= 2 and not
@@ -731,12 +707,15 @@ def lenh_chan(ch, a):
             b.meta["ngay-chua-dau"] = moc.isoformat()
         b.meta["chan"] = gt
         b.meta["ngay-chan"] = ch.hom_nay.isoformat()
-        b.meta["trang-thai"] = "da-chan" if a.da_chan else "theo-doi"
+        if not b.tat_tay:
+            b.meta["trang-thai"] = "da-chan" if a.da_chan else "theo-doi"
         loi, canh = kiem_chan(b, ch.ban_ghi(), ch.hom_nay, _doc_anh_xa(ch.lam_viec))  # lúc ghi: kho chưa ánh xạ thì kiểm qua gh
         if loi:
             raise nc.LoiNho("chan chưa trỏ cơ chế có thật: " + "; ".join(loi))
         _ghi(so, theo_tep, ch)
     print(f"đã đặt chan cho {b.ma}")
+    if b.tat_tay:
+        print(b.bao_tat_tay())
 
 
 def lenh_chuyen(ch, a):
@@ -769,6 +748,8 @@ def lenh_gop(ch, a):
         nguon, dich = _lay(bai, a.ma), _lay(bai, a.vao)
         if nguon is dich:
             raise nc.LoiDoiSo("không gộp bài vào chính nó")
+        if nguon.tat_tay:
+            raise nc.LoiNho(nguon.bao_tat_tay())
         if not nguon.hieu_luc():
             raise nc.LoiNho(f"{nguon.ma} đang {nguon.trang_thai}")
         if not dich.hieu_luc():  # chặn chuỗi A -> B -> C (Neon NHẸ b, lượt xác nhận 7d67c9d)
@@ -788,21 +769,25 @@ def lenh_gop(ch, a):
 
 
 def lenh_tat(ch, a):
-    with nc.giu_khoa(ch.lam_viec, So(ch.bot, ch.lam_viec).ten_so):
-        so, bai, theo_tep = _mo_de_ghi(ch)
-        b = _lay(bai, a.ma)
-        if not b.hieu_luc():
-            raise nc.LoiNho(f"{b.ma} đang {b.trang_thai}")
-        b.meta["duyet-tat"] = _chu("duyet", a.duyet)
-        if loi_tat := _kiem_duyet_tat(bai, b, ch.ban_ghi(), ch.hom_nay):
-            raise nc.LoiNho(loi_tat)
-        b.meta["trang-thai"] = "tat"
-        b.meta["ngay-tat"] = ch.hom_nay.isoformat()
-        for k in ("ngoai-le-den", "duyet-ngoai-le"):
-            b.meta.pop(k, None)
-        _ra_khoi_loi(theo_tep, b, a.mang)
-        _ghi(so, theo_tep, ch)
-    print(f"đã tắt {b.ma} (giữ nguyên mọi bản ghi)")
+    """Chỉ đọc. Không mở sổ để ghi, kể cả để hoàn tất lượt ghi dở."""
+    if a.duyet is not None:
+        print("--duyet bị bỏ qua, không cấp quyền tắt")
+    if a.mang is not None:
+        print("--mang bị bỏ qua, không chuyển bài")
+    so = So(ch.bot, ch.lam_viec).doc()
+    bai, _, loi = so.phan_tich()
+    if loi:
+        raise nc.LoiNho("; ".join(loi))
+    b = _lay(bai, a.ma)
+    print(f"ĐỀ NGHỊ TẮT · {so.bot.name} · {b.ma} ({b.tep}.md) · {b.nt}")
+    ly_do = " ".join((a.ly_do or "").split()) or "chưa nêu"
+    print(f"Lý do: {ly_do}")
+    print(f"Số lần gặp: {dem_gap(bai, b.ma)} · Chặn: {b.meta.get('chan', 'chưa có')}")
+    print("Tác động tới lõi: không đổi, " + ("bài vẫn ở lõi" if b.tep == LOI else "bài đang ở mảng"))
+    if b.tat_tay:
+        print(b.bao_tat_tay())
+    print("chưa tắt: cần anh xác nhận, kênh xác nhận độc lập chưa có")
+    return 1
 
 
 def lenh_ngoai_le(ch, a):
@@ -849,7 +834,6 @@ def lenh_khoi_tao_lai(ch, a):
         sao = _ban_ke_trong_goi(a.tu_goi, so.ten_so)
         if sao is None:
             raise nc.LoiNho(f"gói {a.tu_goi} không có bản kê {so.ten_so}: không dựng lại, xử lý tay")
-        _nap_chan_da_kiem(bai, sao)
         moi = _ban_ke_moi(so, theo_tep)
         con = collections.Counter((e["bam"], e["muc"]) for e in moi)
         thieu = []
@@ -903,13 +887,24 @@ def lenh_kiem(ch, a):
 
 
 def lenh_xem(ch, a):
-    so = So(ch.bot, ch.lam_viec).doc()
+    so = So(ch.bot, ch.lam_viec)
+    try:
+        so.doc()
+    except nc.LoiNho:
+        # Bản kê thiếu/hỏng sau khi đọc Markdown. Chỉ nêu vị trí cần xử lý, vẫn trả lỗi bản kê.
+        bai, _, _ = so.phan_tich()
+        for b in bai.values():
+            if b.tat_tay and (not a.ma or b.ma == a.ma):
+                print(b.bao_tat_tay())
+        raise
     bai, theo_tep, loi = so.phan_tich()
     for tep, ds in sorted(theo_tep.items()):
         for b in ds:
             if a.ma and b.ma != a.ma:
                 continue
             print(f"{b.dong}   ({tep}.md, {b.trang_thai}, lặp {dem_gap(bai, b.ma)})")
+            if b.tat_tay:
+                print(b.bao_tat_tay())
             for k in THU_TU_META[:2] + ["chan"]:
                 if k in b.meta:
                     print(f"  {k}: {b.meta[k]}")
@@ -920,8 +915,8 @@ def tao_parser():
     p = argparse.ArgumentParser(description="Sổ bài học (việc 5)")
     con = p.add_subparsers(dest="lenh", required=True)
 
-    def lenh(ten, ma=True):
-        q = con.add_parser(ten)
+    def lenh(ten, ma=True, **tuy_chon):
+        q = con.add_parser(ten, **tuy_chon)
         if ma:
             q.add_argument("ma")
         for x in ("--lam-viec", "--chi-muc", "--nguon-phien", "--hom-nay"):
@@ -947,10 +942,12 @@ def tao_parser():
     q = lenh("gop")
     q.add_argument("--vao", required=True)
     q.add_argument("--mang")
-    q = lenh("tat")
-    q.add_argument("--mang")
-    q.add_argument("--duyet", required=True, help="người duyệt hoặc nguồn (phien:, hoi:, kho#PR, kho@SHA). "
-                   "Bài an-toan hoặc từ gap 2 thiếu chan hợp lệ cần nguồn")
+    q = lenh("tat", help="chỉ in đề nghị tắt (mã 1)",
+             description="Giai đoạn 1 chỉ in đề nghị, không ghi sổ, trả mã 1. Giai đoạn 2 cần kênh "
+                         "xác nhận độc lập mà tác tử không ghi được, hiện chưa có.")
+    q.add_argument("--ly-do", help="lý do đề nghị tắt")
+    q.add_argument("--mang", help="cờ cũ, bị bỏ qua")
+    q.add_argument("--duyet", help="cờ cũ, bị bỏ qua")
     q = lenh("ngoai-le")
     q.add_argument("--den", required=True)
     q.add_argument("--duyet", required=True, help="chủ máy duyệt ngoại lệ, kèm nguồn")
