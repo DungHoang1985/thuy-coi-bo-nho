@@ -60,7 +60,11 @@ def nap(p, kiem=False):
 
 
 def do(chu, bang):
-    dau = chu.encode()[:8192].decode("utf-8", "ignore")
+    raw = chu.encode()
+    dau = raw[:8192].decode("utf-8", "ignore")
+    # Không coi chỗ cắt giữa từ là ranh giới từ.
+    if len(raw) > 8192 and re.match(r"\w", chu[len(dau):]):
+        dau = re.sub(r"\w+$", "", dau)
     giu = []
     khoi = None
     for dong in dau.splitlines():

@@ -15,6 +15,7 @@ GOC = pathlib.Path(__file__).resolve().parent.parent
 
 # (tệp, đoạn gốc, đoạn đột biến, -k chọn ca thường[, tệp phép thử; mặc định test_sua_kiem_mu.py])
 DOT_BIEN = [
+    ("cong-cu/nhac.py", "if len(raw) > 8192 and", "if False and", "test_cat_giua_tu", "test_hook.py"),
     ("cong-cu/hook_nhac.py", "len(raw) > 65536", "False", "test_im", "test_hook.py"),
     ("cong-cu/nhac.py", "len(prompt.encode()) > 50 * 1024", "False", "test_im", "test_hook.py"),
     ("cong-cu/nhac.py", "or loc.la_tin_may(prompt)", "or False", "test_im", "test_hook.py"),

@@ -18,8 +18,9 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
   vẫn đúng. Chọn JSON hookSpecificOutput.hookEventName theo sự kiện và hookSpecificOutput.additionalContext
   dạng chuỗi để kiểm được bằng máy. [SessionStart](https://code.claude.com/docs/en/hooks#sessionstart-decision-control)
   cũng hỗ trợ cách này. Bỏ decision, không trả mã 2 vì [mã 2 chặn lời](https://code.claude.com/docs/en/hooks#exit-code-2).
-  [Timeout](https://code.claude.com/docs/en/hooks#hook-timeout) mặc định cho command là 600 giây,
-  đặt 2 giây, đồng bộ. Quá hạn thì Claude Code bỏ đầu ra. Dùng command và args tách rời để giữ đường dẫn.
+  [Timeout](https://code.claude.com/docs/en/hooks#timeouts) mặc định của UserPromptSubmit là 30 giây,
+  ngoại lệ so với 600 giây của command thông thường. Đặt 2 giây, đồng bộ. Quá hạn thì Claude Code
+  bỏ đầu ra. Dùng command và args tách rời để giữ đường dẫn.
 - 4a mặc định chỉ nhắc giờ. 4b cần --phan-xa và bảng thật đã kiểm, chỉ ghi nhịp sau khi dò thành công.
   SessionStart độc lập theo quyết định bổ sung của Thủy Còi. Vị trí dự kiến và lệnh trong thiết kế.
   Chưa cài, chưa thử nạp trong bot. Sau kiểm mù Thủy Còi xin duyệt trước khi áp.
@@ -27,7 +28,7 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
   mất 82,1 ms (4a), thêm --phan-xa --bang với bảng thử hai cụm mất 81,1 ms. --thu-lich-su --mau 0
   trên 200 lượt gần nhất có 0 lượt khớp với bảng thử đầu và 19 (9,5%) với bảng thử thứ hai.
   Chưa có bảng thật. Không suy tỷ lệ nhầm từ tỷ lệ chèn. Đo lại, chấm mẫu, chỉ bật 4b nếu nhầm ≤5% và được duyệt.
-- CI thêm 43 ca cố ý sai và 27 đột biến. Kỹ năng đã dùng gồm orchestration và thuy-coi-bo-nho-tra-hoi-thoai.
+- CI thêm 44 ca cố ý sai và 28 đột biến. Kỹ năng đã dùng gồm orchestration và thuy-coi-bo-nho-tra-hoi-thoai.
 
 ## Trạng thái
 

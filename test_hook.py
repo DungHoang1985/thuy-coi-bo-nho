@@ -101,6 +101,11 @@ def test_khop(tmp_path, s, ds, doi):
     doi(ma == ds and (len(ds) < 4 or tep == ["d:/A.md", "D:/b.md", "D:/e.md"]))
 
 
+def test_cat_giua_tu(tmp_path, doi):
+    s = "a\n" * 4091 + "ban ve depx"
+    doi(nhac.do(s, nhac.nap(bang(tmp_path))) == ([], []))
+
+
 @pytest.mark.parametrize("muc", [("từ bé", "D:/b"), ("giấy trắng", "G:/b"),
                                  ("giấy trắng", "//may/thu/b"), ("giấy trắng", "b"),
                                  ("ban ve dep", "D:/b"), ("giấy trắng", "D:/b\nc")])

@@ -14,7 +14,7 @@ Hook mới đứng cạnh, không thay hook đó. Bật làm hai bước: 4a tr�
   hay lỗi bất kỳ thì thoát mã 0 và KHÔNG in gì.
   - Lý do: chưa lọc được tin máy thì không được chèn.
   - Đổi lại: lời dán rất dài không có dòng giờ (chấp nhận).
-- Ra: văn bản thuần trên `stdout`, mã 0. Không bao giờ thoát mã 2 (mã chặn lượt).
+- Ra: JSON trên `stdout`, mã 0. Không bao giờ thoát mã 2 (mã chặn lượt).
 - Lệnh trong cấu hình dùng đường dẫn TUYỆT ĐỐI: `"<python.exe>" -I -X utf8 "<repo>/cong-cu/hook_nhac.py"`,
   `timeout` 2 giây.
 
