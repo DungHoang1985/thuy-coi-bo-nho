@@ -1,7 +1,7 @@
 """Mục lục nhớ (việc 3). Chỉ chuyển nguyên dòng theo kế hoạch ngoài kho.
 
 tach tạo bản chụp và nháp. kiem có --nhap kiểm trước khi áp, không có thì kiểm
-các tệp đã áp theo chứng từ ở <lam-viec>/goi-nho. co chỉ đo MEMORY.md.
+các tệp đã áp theo chứng từ ở <lam-viec>/chung-tu. co chỉ đo MEMORY.md.
 lap cần duyệt riêng. Không dùng Orca cho bản sao thử.
 """
 import argparse
@@ -158,10 +158,49 @@ def _da_ghi_khop(dich, du, ten):
     can(dich.is_file() and nc.doc_tep(dich)[1] == nc.bam(du), f"trùng tên đã có: {ten}")
 
 
+def _noi_dung(d):
+    truoc, dau, nguon = d.rpartition(" · from: ")
+    return truoc if dau and truoc.strip() and nguon.strip() else d
+
+
+def _so_orca(thuc, dich, truoc=False):
+    for d in thuc:
+        if TRO.fullmatch(d):
+            can(len(d.encode()) <= 300, "dòng trỏ kể cả hậu tố vượt 300 byte")
+    if truoc:
+        return thuc == dich
+    return [_noi_dung(d) for d in thuc] == [_noi_dung(d) for d in dich]
+
+
+def _luot(lv, that):
+    return lv / "chung-tu" / (nc.bam(os.fsencode(str(that))) + ".txt")
+
+
+def _luu(lv, that, sao, goc, bang):
+    sha = nc.bam(goc)
+    dich = lv / "chung-tu" / sha / (sao.stem + ".json")
+    nc.ghi_an_toan(dich, bang, None)
+    moc = _luot(lv, that)
+    nc.ghi_an_toan(moc, f"{sao.stem} {sha} {nc.bam(bang)}".encode(), nc.doc_tep(moc)[1])
+
+
+def _doc_luot(lv, that):
+    moc = _luot(lv, that)
+    can(moc.is_file(), "thiếu chứng từ lượt áp cho thư mục này")
+    m = re.fullmatch(r"(MEMORY-[0-9]{8}-[0-9]{6}-[0-9]{6}) ([a-f0-9]{64}) ([a-f0-9]{64})", doc(moc).decode())
+    can(m, "mốc chứng từ lượt áp không hợp lệ")
+    ten, sha, ma_bang = m.groups()
+    goc = doc(lv / "sao-luu" / (ten + ".md"))
+    bang = doc(lv / "chung-tu" / sha / (ten + ".json"))
+    can(nc.bam(goc) == sha, "băm bản sao lưu khác chứng từ lượt áp")
+    can(nc.bam(bang) == ma_bang, "băm bảng ánh xạ khác chứng từ lượt áp")
+    return goc, bang
+
+
 def kiem(that, ho_so, truoc):
     """Tệp mới đọc đúng nơi, liên kết sẵn có đọc ở bot. Sau áp chỉ đọc đầu ra tại bot."""
-    goc = doc(ho_so / GOC)
-    mau, chuyen = dung(goc, json.loads(doc(ho_so / BANG)))
+    goc, bang = (doc(ho_so / GOC), doc(ho_so / BANG)) if truoc else _doc_luot(ho_so, that)
+    mau, chuyen = dung(goc, json.loads(bang))
     can((that / LOI).is_file(), "chưa áp sổ bài học lên bot thật: thiếu " + LOI)
     tep = {}
     for ten in mau:
@@ -176,15 +215,18 @@ def kiem(that, ho_so, truoc):
     goc_dem = collections.Counter(nc.chuan(x) for x in ma_dong(goc).values())
     for ten, du in tep.items():
         thuc = list(ma_dong(du).values())
-        can(thuc == list(ma_dong(mau[ten]).values()), f"{ten}: thiếu, thừa, đổi chữ, sai thứ tự hoặc sai đích")
-        dem.update(nc.chuan(x) for x in thuc)
+        dich = list(ma_dong(mau[ten]).values())
+        khop = _so_orca(thuc, dich, truoc) if ten == CHINH else thuc == dich
+        can(khop, f"{ten}: thiếu, thừa, đổi chữ, sai thứ tự hoặc sai đích")
+        # Đếm theo dòng vừa đối chiếu, giữ cả hậu tố gốc nếu Orca đã thay nguồn.
+        dem.update(nc.chuan(x) for x in dich)
     can(all(dem[d] == n for d, n in goc_dem.items()), "bội số dòng gốc đã thay đổi")
     for du in tep.values():
         for d in ma_dong(du).values():
             for link in re.findall(r"\]\((memory/[^)]*)\)", d):
                 duong(link)
                 can(link in tep or (that / link).is_file(), f"liên kết hỏng: {link}")
-    return goc, tep, chuyen
+    return goc, tep, chuyen, bang
 
 
 def _con_nguyen(p, cu):
@@ -253,7 +295,7 @@ def lap(a, that, nhap, lv):
         can(that == (BOTS / a.bot).resolve(), "tên bot không khớp thư mục thật")
     nc.ngoai_drive(that)
     an_toan.kiem_lien_ket(p)
-    goc, tep, chuyen = kiem(that, nhap, True)
+    goc, tep, chuyen, bang = kiem(that, nhap, True)
     _con_nguyen(p, goc)
     # Orca bỏ mọi dòng trùng. Không bao giờ dựa vào việc viết lại để cứu bản giữ.
     bo = collections.Counter(chuyen.values())
@@ -263,6 +305,7 @@ def lap(a, that, nhap, lv):
         _kiem_bot_orca(ten_orca)
     sao = lv / "sao-luu" / f"MEMORY-{datetime.now(VN):%Y%m%d-%H%M%S-%f}.md"
     _tao_moi(nhap / GOC, sao, goc)
+    _luu(lv, that, sao, goc, bang)
     print(f"Sao lưu: {sao}")
     for ten, du in tep.items():
         if ten != CHINH:
@@ -273,6 +316,7 @@ def lap(a, that, nhap, lv):
                 _tao_moi(nhap / ten, dich, du)
 
     hien = goc
+    con = list(ma_dong(goc).values())
     for fact in bo:
         _con_nguyen(p, hien)
         if a.mo_phong:
@@ -280,15 +324,16 @@ def lap(a, that, nhap, lv):
         else:
             _forget(ten_orca, fact)
         sau = doc(p)
-        con = [d for d in _con_lai(hien, fact) if d.strip()]
-        can(list(ma_dong(sau).values()) == con, "sau forget có dòng khác bị mất, đổi hoặc thêm, dừng ngay")
+        con = [d for d in con if d != fact]
+        can(_so_orca(list(ma_dong(sau).values()), con),
+            "sau forget có dòng khác bị mất, đổi hoặc thêm, dừng ngay")
         hien = sau
     for ten in tep:
         if ten != CHINH:
             can(doc(that / ten) == tep[ten], f"chủ đề bị đổi: {ten}")
     can((that / LOI).is_file(), "đã mất tệp lõi")
     nc.ghi_an_toan(p, tep[CHINH], nc.bam(hien))
-    kiem(that, nhap, False)
+    kiem(that, lv, False)
     print(("Mô phỏng" if a.mo_phong else "Áp") + f" đạt: {len(tep[CHINH])} byte")
 
 
@@ -328,7 +373,7 @@ def main(argv=None):
         lv = (a.lam_viec or Path(CauHinh().lam_viec)).resolve()
         nhap = (a.nhap or lv / "goi-nho").resolve()
         if a.lenh == "kiem":
-            _, tep, chuyen = kiem(that, nhap, a.nhap is not None)
+            _, tep, chuyen, _ = kiem(that, nhap if a.nhap else lv, a.nhap is not None)
             print(f"Đạt: {len(tep[CHINH])} byte, chuyển {len(chuyen)} dòng, {len(tep)-1} chủ đề")
             return 0
         # Bản sao thử được đặt trong goi-nho/thu-... nhưng không được dùng chung cây chủ đề.

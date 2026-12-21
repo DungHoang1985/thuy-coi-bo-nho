@@ -215,6 +215,63 @@ def test_dung_moc():
     g.kiem_co(b"# " + b"a" * 14998, A)
 
 
+def test_chung_tu_luot(ban, sai):
+    assert ban.tach() == 0
+    ban.p.write_bytes(CU + b"\nMoi")
+    ban.ke(KE)
+    moi = ban.lv / "moi"
+    assert ban.chay("tach", "--nhap", moi, "--ke-hoach", ban.plan) == 0
+    assert ban.chay("lap", "--mo-phong", "--nhap", moi) == 0
+    assert (ban.chay("kiem") == 0) != sai
+
+
+@pytest.mark.parametrize("doi", ["sao", "bang"])
+def test_bam_luot(ban, capsys, doi, sai):
+    assert ban.tach() == ban.chay("lap", "--mo-phong") == 0
+    if doi == "sao":
+        p, = (ban.lv / "sao-luu").glob("*.md")
+        p.write_bytes(CU + b"\n")
+    else:
+        p, = (ban.lv / "chung-tu" / g.nc.bam(CU)).glob("*.json")
+        p.write_bytes(p.read_bytes() + b" ")
+    assert (ban.chay("kiem") == 1 and "khác chứng từ lượt áp" in capsys.readouterr().err) != sai
+
+
+@pytest.mark.parametrize("duoi", [" · from: Mẫu", " · khác: Mẫu", " · from: ", " · from: A · from: B"])
+def test_hau_to(bot, duoi, sai):
+    def gia(cmd, **kw):
+        if cmd[:3] == ["orca", "bot", "list"]:
+            return _ket_qua_list(["mau"])
+        g._gia(bot.p, cmd[-1])
+        if cmd[-1] == MUA:
+            bot.p.write_bytes(bot.p.read_bytes().replace("# Sân".encode(), ("# Sân" + duoi).encode()))
+
+    bot.orca.side_effect = gia
+    assert (bot.ap() == (0 if duoi == " · from: Mẫu" else 1)) != sai
+
+
+def test_doi_chu_giu_lai(bot, sai):
+    def gia(cmd, **kw):
+        if cmd[:3] == ["orca", "bot", "list"]:
+            return _ket_qua_list(["mau"])
+        g._gia(bot.p, cmd[-1])
+        bot.p.write_bytes(bot.p.read_bytes().replace("# Sân".encode(), "# Sàn · from: Mẫu".encode()))
+
+    bot.orca.side_effect = gia
+    assert (bot.ap() == 1 and bot.orca.call_count == 2) != sai
+
+
+def test_tran_hau_to(ban, sai):
+    assert ban.tach() == ban.chay("lap", "--mo-phong") == 0
+    du = ban.p.read_bytes()
+    tro = next(d for d in du.splitlines() if A.encode() in d)
+    day = (tro + " · from: Mẫu".encode()).ljust(300, b"x")
+    ban.p.write_bytes(du.replace(tro, day))
+    assert ban.chay("kiem") == 0
+    ban.p.write_bytes(du.replace(tro, day + b"x"))
+    assert (ban.chay("kiem") == 1) != sai
+
+
 def test_mo_phong(ban, sai):
     assert ban.tach() == 0
     assert ban.chay("lap", "--mo-phong") == 0
