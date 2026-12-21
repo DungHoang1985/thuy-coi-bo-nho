@@ -1,0 +1,227 @@
+"""Dữ liệu tự đặt, chỉ chạy với thư mục tạm."""
+import json
+import os
+import subprocess
+import sys
+import unicodedata
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+THU = Path(__file__).resolve().parent / "cong-cu"
+sys.path.insert(0, str(THU))
+import cai_hook as cai
+import hook_dau_phien as dau
+import nhac
+
+SID = "00000000-0000-4000-8000-000000000001"
+GIO = datetime(2026, 1, 5, 12, 4, tzinfo=nhac.VN)
+TIN = dict(prompt="Hãy mở bản vẽ", session_id=SID, cwd="D:/thu", hook_event_name="UserPromptSubmit")
+BANG = {"a": ("bản vẽ đẹp", "D:/a.md"), "b": ("giấy trắng", "D:/b.md"),
+        "c": ("đường thẳng màu xanh", "d:/A.md"), "d": ("màu xanh", "D:/d.md"),
+        "e": ("hình tròn", "D:/e.md")}
+
+
+@pytest.fixture(autouse=True)
+def tam(tmp_path, monkeypatch):
+    monkeypatch.setenv("BO_NHO_LAM_VIEC", str(tmp_path))
+    monkeypatch.setenv("BO_NHO_DRIVE", str(tmp_path.parent / "drive-gia"))
+
+
+def bang(p, ds=BANG):
+    p = p / "phan-xa.json"
+    p.write_text(json.dumps({"cum": {k: dict(chu=s, tep=t) for k, (s, t) in ds.items()}}), "utf-8")
+    return p
+
+
+def chay(raw, *args, ten="hook_nhac.py"):
+    return subprocess.run([sys.executable, "-I", "-B", "-X", "utf8", str(THU / ten), *args],
+                          input=raw, capture_output=True, timeout=5)
+
+
+def json_tin(**kw):
+    return json.dumps(TIN | kw, ensure_ascii=False).encode()
+
+
+@pytest.fixture(params=[False, pytest.param(True, id="sai-co-y", marks=pytest.mark.xfail(
+    strict=True, raises=AssertionError, reason="ca cố ý sai"))])
+def doi(request):
+    def so(dieu):
+        assert bool(dieu) != request.param
+    return so
+
+
+@pytest.mark.parametrize("raw", [b"", b"{", b"\xff", b"x" * (3 << 20), json_tin(prompt="á" * 30720),
+                                 json_tin(cwd="x" * 66000), json_tin(prompt=" "), json_tin(prompt=123),
+                                 json_tin(hook_event_name="Stop"), json_tin(session_id=None),
+                                 json_tin(prompt="[phien-cache] tự động"), json_tin(prompt="=== TASK ===\nabc"),
+                                 json_tin(prompt="[Agent mail]\nSubject: thử\nabc"),
+                                 json_tin()[:-1] + b', "prompt":"abc"}'], ids=[str(i) for i in range(14)])
+def test_im(raw, tmp_path, doi):
+    r = chay(raw)
+    doi(r.returncode == 0 and r.stdout == r.stderr == b"" and not list(tmp_path.iterdir()))
+
+
+def test_gio(tmp_path, doi):
+    def gio(sid, phut):
+        return nhac.xu_ly(TIN | dict(session_id=sid), False, GIO + timedelta(minutes=phut))
+    a = gio(SID, 0)
+    b = gio(SID[:-1] + "2", 2)
+    c = gio(SID, 5)
+    d = gio(SID, -1)
+    e = gio("../la", 0)
+    doi("Thứ Hai, 05/01/2026 12:04" in a and "trưa" in a and "5 phút" in c and
+        all("cách" not in x for x in (a, b, d, e)) and not (tmp_path / "la.txt").exists()
+        and not (tmp_path / "hook-thong-ke").exists())
+
+
+def test_don(tmp_path, doi):
+    thu = tmp_path / "hook-luot"
+    thu.mkdir()
+    p = thu / (SID[:-1] + "2.txt")
+    p.touch()
+    os.utime(p, (1, 1))
+    nhac.xu_ly(TIN, False, GIO)
+    mat = not p.exists()
+    p.touch()
+    os.utime(p, (1, 1))
+    nhac.xu_ly(TIN, False, GIO)
+    doi(mat and p.exists())
+
+
+@pytest.mark.parametrize("s,ds", [
+    ("giay trang", []), ("giấy trắngx", []), ("xgiấy trắng", []),
+    (unicodedata.normalize("NFD", "GIẤY TRẮNG"), ["b"]),
+    ("ban ve dep", ["a"]), ("~~~\ngiấy trắng\n~~~", []), ("x" * 2000 + " giấy trắng", []),
+    ("a\n" * 4096 + "giấy trắng", []),
+    ("bản vẽ đẹp giấy trắng đường thẳng màu xanh hình tròn", ["c", "a", "b", "e", "d"])])
+def test_khop(tmp_path, s, ds, doi):
+    ma, tep = nhac.do(s, nhac.nap(bang(tmp_path)))
+    doi(ma == ds and (len(ds) < 4 or tep == ["d:/A.md", "D:/b.md", "D:/e.md"]))
+
+
+@pytest.mark.parametrize("muc", [("từ bé", "D:/b"), ("giấy trắng", "G:/b"),
+                                 ("giấy trắng", "//may/thu/b"), ("giấy trắng", "b"),
+                                 ("ban ve dep", "D:/b"), ("giấy trắng", "D:/b\nc")])
+def test_loai_bang(tmp_path, muc, doi):
+    try:
+        nhac.nap(bang(tmp_path, {"a": BANG["a"], "b": muc}))
+    except ValueError:
+        doi(True)
+    else:
+        doi(False)
+
+
+def test_dich_thieu(tmp_path, monkeypatch, doi):
+    p = bang(tmp_path)
+    monkeypatch.setattr(Path, "is_file", lambda self: False)
+    assert nhac.nap(p)
+    try:
+        nhac.nap(p, True)
+    except ValueError:
+        doi(True)
+    else:
+        doi(False)
+
+
+def test_nhip(tmp_path, doi):
+    bang(tmp_path)
+    tk = tmp_path / "hook-thong-ke"
+    p = tk / "_chay.txt"
+    nhac.xu_ly(TIN, True, GIO)
+    assert p.read_bytes() == b"2026-01-05"
+    os.utime(p, (1, 1))
+    nhac.xu_ly(TIN | dict(prompt="giấy trắng"), True, GIO)
+    doi(p.stat().st_mtime == 1 and (tk / "b.txt").read_bytes() == b"2026-01-05")
+
+
+def test_hong(tmp_path, doi):
+    bang(tmp_path).write_bytes(b"{")
+    r = chay(json_tin(), "--phan-xa")
+    doi(r.returncode == 0 and not r.stdout and not (tmp_path / "hook-thong-ke").exists())
+
+
+def test_ra(tmp_path, doi):
+    bang(tmp_path)
+    r = chay(json_tin(prompt="giấy trắng"), "--phan-xa")
+    o = json.loads(r.stdout)["hookSpecificOutput"]
+    doi(r.returncode == 0 and o["hookEventName"] == "UserPromptSubmit"
+        and o["additionalContext"].endswith("\nD:/b.md"))
+
+
+def test_50k(tmp_path):
+    bang(tmp_path)
+    cai.do_lanh(tmp_path / "phan-xa.json")
+
+
+@pytest.mark.parametrize("goc", [{}, {"hooks": {}}, {"hooks": {"UserPromptSubmit": []}},
+                                 {"x": 1, "hooks": {"UserPromptSubmit": [{"hooks": [{"command": "orca"}]}]}}])
+def test_cai(tmp_path, goc, doi):
+    p = tmp_path / "settings.local.json"
+    du = json.dumps(goc).encode()
+    p.write_bytes(du)
+    bak = cai.sua(tmp_path, p, True)
+    assert cai.sua(tmp_path, p, True) is None
+    ds = json.loads(p.read_bytes())["hooks"]["UserPromptSubmit"]
+    assert ds == goc.get("hooks", {}).get("UserPromptSubmit", []) + [cai.nhom(False)]
+    bak2 = cai.sua(tmp_path, p, False)
+    doi(json.loads(p.read_bytes()) == goc and bak != bak2 and bak.read_bytes() == du)
+
+
+def test_chung(tmp_path, doi):
+    p = tmp_path / "settings.json"
+    try:
+        cai.sua(tmp_path, p, True)
+    except ValueError:
+        pass
+    doi(not p.exists())
+
+
+def test_bak(tmp_path, monkeypatch, doi):
+    monkeypatch.setattr(cai.uuid, "uuid4", lambda: type("U", (), {"hex": "abc"}))
+    monkeypatch.setattr(cai, "datetime", type("T", (), {"now": lambda tz: GIO}))
+    p = tmp_path / "settings.local.json"
+    bak = cai.sao_luu(tmp_path, p, b"a")
+    try:
+        cai.sao_luu(tmp_path, p, b"b")
+    except FileExistsError:
+        pass
+    doi(bak.read_bytes() == b"a")
+
+
+def test_dau(tmp_path, doi):
+    thu = tmp_path / "memory"
+    thu.mkdir()
+    (thu / "viec-dang-do.md").write_text("Việc " * 2000, "utf8")
+    (thu / "ban-giao-01.md").write_text("# Đọc trước tiên\ncũ", "utf8")
+    (thu / "ban-giao-02.md").write_text("bỏ\n## A (ĐỌC TRƯỚC TIÊN)\nmới\n### B\n" + "ế" * 4000, "utf8")
+    o = TIN | dict(hook_event_name="SessionStart", cwd=str(tmp_path))
+    chu = dau.noi_dung(o, tmp_path)
+    doi(len(chu.encode()) <= 6000 and chu.count("đã cắt") == 2 and "mới" in chu and "cũ" not in chu
+        and "bỏ" not in chu and not dau.noi_dung(TIN | dict(cwd=str(tmp_path)), tmp_path)
+        and not dau.noi_dung(o | dict(cwd="khac"), tmp_path)
+        and dau.doc_truoc("## Đọc trước tiên\nA\n## B\nC").strip() == "A")
+
+
+def test_session(tmp_path, doi):
+    bot = tmp_path / ".orca" / "bots" / "thuy-coi-2"
+    thu = bot / "memory"
+    thu.mkdir(parents=True)
+    raw = json_tin(cwd=str(bot), hook_event_name="SessionStart")
+
+    def goi():
+        return subprocess.run([sys.executable, "-I", "-B", "-X", "utf8", str(THU / "hook_dau_phien.py")],
+                              input=raw, capture_output=True, timeout=5,
+                              env=dict(os.environ, HOME=str(tmp_path), USERPROFILE=str(tmp_path)))
+
+    thieu = goi()
+    (thu / "viec-dang-do.md").write_bytes(b"A")
+    p = thu / "ban-giao-01.md"
+    p.write_bytes(b"\xff")
+    hong = goi()
+    p.write_text("## Đọc trước tiên\nB", "utf8")
+    r = goi()
+    doi(all(x.returncode == 0 and not x.stderr and not x.stdout for x in (thieu, hong))
+        and r.returncode == 0 and json.loads(r.stdout)["hookSpecificOutput"] ==
+        dict(hookEventName="SessionStart", additionalContext="Việc đang dở\nA\nĐọc trước tiên\nB"))

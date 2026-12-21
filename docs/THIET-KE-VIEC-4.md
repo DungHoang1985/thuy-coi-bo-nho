@@ -89,6 +89,29 @@ Hook mới đứng cạnh, không thay hook đó. Bật làm hai bước: 4a tr�
     tay.
   - 4b bật khi khớp nhầm không quá 5% trên mẫu chấm và chủ máy duyệt.
 
+## Bổ sung do Thủy Còi quyết ngày 21/12
+- Riêng SessionStart chạy lệnh độc lập `python -I -X utf8 "<repo>/cong-cu/hook_dau_phien.py"`
+  (đường dẫn tuyệt đối, đồng bộ, timeout 2 giây). Chỉ nhận cwd tuyệt đối đúng nhà bot thuy-coi-2
+  dưới `~/.orca/bots`. Đọc `memory/viec-dang-do.md` và phần tiêu đề chứa «đọc trước tiên» của
+  `memory/ban-giao-*.md` cuối theo tên ngày giờ. Chia đều 6.000 byte UTF-8, tính cả nhãn và chú thích cắt.
+  Thiếu một nguồn, không rõ mục hoặc lỗi thì im lặng mã 0. Thủy Còi tự cài sau duyệt.
+- Cả hai sự kiện dùng JSON hookSpecificOutput với hookEventName và additionalContext.
+- Kiểm tra chỉ đọc ngày 21/12 thấy hai tiến trình Claude do Orca runtime mở trực tiếp đều ở thư mục bot,
+  có --settings, không đặt CLAUDE_CONFIG_DIR. Chọn settings.local.json của từng bot, kiểm lại khi cài.
+
+## Vận hành sau khi được duyệt
+- Chạy `python -I -X utf8 cong-cu/cai_hook.py` kèm một thao tác bên dưới. Công cụ cài chỉ quản lý UserPromptSubmit.
+- `--cai --bot <tên>` cho 4a. `--go --bot <tên>` để gỡ. Chỉ khi đã xác minh cần cài chung
+  mới thay --bot bằng --cau-hinh-chung. Nếu chưa có tệp, sao lưu đối tượng trống. Giữ tệp JSON bên cạnh
+  bản sao để phân biệt khóa rỗng có sẵn khi gỡ. Cài từ bản mã ổn định, không dùng thư mục tạm của PR.
+- Ví dụ cấu trúc `<lam_viec>/phan-xa.json` dùng dữ liệu tự đặt
+  `{"cum":{"ban-ve":{"chu":"bản vẽ đẹp","tep":"D:/mau/ban-ve.md"}}}`.
+  Tối đa 512 cụm và 256 KiB, đích tuyệt đối trên C hoặc D. Bỏ khối mã có hàng rào, dòng thụt bốn dấu cách,
+  vùng pasted_content và dòng hơn 1.024 byte. Dò trong 8 KiB, xếp theo số ký tự cụm chuẩn hóa.
+- Chạy `--kiem-bang`, `--do-lanh --phan-xa`, `--thu-lich-su --so 200 --mau 20`. Mẫu có lời riêng,
+  chỉ chấm tại máy, không đưa lên kho. Có thể thêm `--bang <tệp thử>` khi đo. Sau duyệt,
+  `--cai --bot <tên> --phan-xa` đổi 4a sang 4b. Bỏ --phan-xa khi cài lại để về 4a.
+
 ## Không làm
-- Không chèn nội dung tệp; không gọi mạng hay AI; không thêm hook sự kiện khác; không sửa hook Orca.
+- UserPromptSubmit không chèn nội dung tệp. Không gọi mạng hay AI, không sửa hook Orca.
 - Không cài khi chưa kiểm chứng nơi cài và chưa có `.bak`.
