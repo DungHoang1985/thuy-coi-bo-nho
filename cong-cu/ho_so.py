@@ -204,13 +204,13 @@ def kiem_nguon_chot(m, ch, hom_nay):
             return f"không còn tệp phiên {d['khoa']} và chưa có bản xác minh lúc ghi", None
         return kq, None
     if ch.kiem_mang:
-        loi = nc.kiem_mang(loai, d, m["trich"], ch.chay_gh)
+        loi = nc.kiem_mang(loai, d, m["trich"], ch.chay_gh, getattr(ch, "chi_nguoi_dung", True))
         if loi is None:
-            ch.cho_luu.append((m["nguon"], m["trich"]))  # lưu sau khi ghi xong (hay cuối lệnh kiem)
+            ch.cho_luu.append((m["nguon"], m["trich"], getattr(ch, "chi_nguoi_dung", True)))  # lưu sau khi ghi xong
         return loi, None
     if not nc.du_dai(m["trich"]):
         return "trích đoạn quá ngắn", None
-    if nc.da_xac_minh(ch.lam_viec, m["nguon"], m["trich"]):
+    if nc.da_xac_minh(ch.lam_viec, m["nguon"], m["trich"], getattr(ch, "chi_nguoi_dung", True)):
         return None, None
     return f"nguồn {m['nguon']}: trích đoạn chưa xác minh hay khác băm đã lưu (chạy lại với --kiem-mang)", None
 
@@ -630,7 +630,7 @@ class Chung:
     """Tham số chung của một lần chạy."""
 
     def __init__(self, a, chay_gh=None):
-        ghi = a.lenh not in ("kiem", "xem")
+        ghi = a.lenh not in ("kiem", "xem", "tat")
         if ghi and (a.chi_muc or a.nguon_phien or a.hom_nay) and os.environ.get("BO_NHO_THU") != "1":
             raise nc.LoiDoiSo("--chi-muc, --nguon-phien, --hom-nay chỉ dùng cho phép thử (BO_NHO_THU=1) ở lệnh ghi")
         self.dang_ghi = False

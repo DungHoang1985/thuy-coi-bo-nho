@@ -214,6 +214,8 @@ def kiem_so(so, tep_hien, cho_phep_chuyen):
             thieu = n - thuc.get(nhan, collections.Counter())[h]
             for e in muc_cua[(nhan, h)][:max(thieu, 0)]:
                 dich = cho_phep_chuyen.get(e["muc"])
+                if dich == "*":  # mục chuyển được sang bất kỳ tệp nào khác của cùng bản kê (sổ bài học)
+                    dich = next((t for t in sorted(du) if t != nhan and du[t][h] > 0), None)
                 if dich and dich != nhan and du.get(dich, collections.Counter())[h] > 0:
                     du[dich][h] -= 1  # chuyển nguyên văn sang tệp đích, mục cho phép
                     continue
@@ -575,10 +577,13 @@ def doc_nguon_xac_minh(lam_viec):
     return o["muc"], h
 
 
-def da_xac_minh(lam_viec, nguon, trich):
-    """Ngoại tuyến: (nguồn, sha256 trích đoạn đã chuẩn hóa) có trong bộ đệm đã xác minh không."""
+def da_xac_minh(lam_viec, nguon, trich, chi_nguoi_dung=True):
+    """Ngoại tuyến: (nguồn, sha256 trích đoạn đã chuẩn hóa) có trong bộ đệm đã xác minh không. `chi_nguoi_dung`:
+    chỉ nhận mục được xác minh là lời NGƯỜI DÙNG (lọc dấu tác tử); mục do sổ bài học lưu (nhận cả đoạn tác tử viết)
+    không làm bằng chứng cho hồ sơ. Mục cũ thiếu cờ là của hồ sơ (coi như lời người dùng)."""
     h = bam(chuan(trich))
     return any(isinstance(m, dict) and m.get("nguon") == nguon and m.get("sha256") == h
+               and (not chi_nguoi_dung or m.get("nguoi_dung", True) is True)
                for m in doc_nguon_xac_minh(lam_viec)[0])
 
 
@@ -587,29 +592,31 @@ def luu_xac_minh(lam_viec, nguon, trich):
 
 
 def luu_xac_minh_nhieu(lam_viec, cap):
-    """Thêm các (nguồn, trích đoạn, sha256) vào bộ đệm, trong khóa riêng. Chỉ thêm. Người gọi chỉ lưu SAU khi dòng
-    dựa vào nguồn đó đã ghi xong (không để mục mồ côi)."""
+    """Thêm các (nguồn, trích đoạn[, là lời người dùng]) kèm sha256 vào bộ đệm, trong khóa riêng. Chỉ thêm. Người gọi
+    chỉ lưu SAU khi dòng dựa vào nguồn đó đã ghi xong (không để mục mồ côi). Mỗi mục ghi chế độ xác minh
+    (`nguoi_dung`) để mục của sổ bài học không bị hồ sơ dùng làm bằng chứng lời người dùng."""
     if not cap:
         return
     with giu_khoa(lam_viec, "nguon-da-xac-minh"):
         muc, h = doc_nguon_xac_minh(lam_viec)
-        co = {(m.get("nguon"), m.get("sha256")) for m in muc if isinstance(m, dict)}
+        co = {(m.get("nguon"), m.get("sha256"), m.get("nguoi_dung", True)) for m in muc if isinstance(m, dict)}
         moi = list(muc)
-        for nguon, trich in cap:
-            t = chuan(trich)
-            if (nguon, bam(t)) not in co:
-                co.add((nguon, bam(t)))
-                moi.append({"nguon": nguon, "trich": t, "sha256": bam(t)})
+        for nguon, trich, *nd in cap:
+            t, nd = chuan(trich), (nd[0] if nd else True)
+            if (nguon, bam(t), nd) not in co:
+                co.add((nguon, bam(t), nd))
+                moi.append({"nguon": nguon, "trich": t, "sha256": bam(t), "nguoi_dung": nd})
         if len(moi) != len(muc):
             ghi_an_toan(duong_nguon_xac_minh(lam_viec), _json_bytes({"phien_ban": 1, "muc": moi}), h)
 
 
-def kiem_mang(loai, d, trich, chay=_chay_gh):
-    """Kiểm trực tuyến trích đoạn có trong PR/issue hay commit. Trả lỗi | None."""
+def kiem_mang(loai, d, trich, chay=_chay_gh, bo_tac_tu=True):
+    """Kiểm trực tuyến trích đoạn có trong PR/issue hay commit. Trả lỗi | None. `bo_tac_tu`: bỏ đoạn mang dấu tác
+    tử (nguồn của lời NGƯỜI DÙNG); sổ bài học tắt cờ này vì bản ghi lỗi thường do bên soát (tác tử) viết."""
     t = chuan(trich)
     if not du_dai(t):
         return f"trích đoạn quá ngắn (cần ít nhất {TU_TOI_THIEU} từ và {KY_TU_TOI_THIEU} ký tự): «{t}»"
-    van = [x for x in van_ban_mang(loai, d, chay) if not DAU_TAC_TU.search(x)]  # đoạn tác tử viết thì không tính
+    van = [x for x in van_ban_mang(loai, d, chay) if not (bo_tac_tu and DAU_TAC_TU.search(x))]
     if any(co_trich(chuan(x), t) for x in van):
         return None
     return "trích đoạn không có trong nguồn trên GitHub"
