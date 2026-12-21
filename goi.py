@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS thay(goc TEXT, khoa TEXT, size INTEGER, mtime_ns INTE
 CREATE TABLE IF NOT EXISTS lich(goc TEXT, prompt TEXT, PRIMARY KEY(goc, prompt));
 CREATE TABLE IF NOT EXISTS cho(goc TEXT, khoa TEXT, n INTEGER, sha TEXT, ten TEXT, size INTEGER, mt INTEGER,
     tao INTEGER, luc INTEGER, PRIMARY KEY(goc,khoa,n,sha));
+CREATE TABLE IF NOT EXISTS xac_nhan(goc TEXT, luc_ns INTEGER, loai TEXT, khoa TEXT, sha TEXT, ly_do TEXT);
 CREATE TABLE IF NOT EXISTS kho(goc TEXT PRIMARY KEY, thieu INTEGER);
 CREATE TABLE IF NOT EXISTS ton(goc TEXT, khoa TEXT, size INTEGER, mt INTEGER, PRIMARY KEY(goc,khoa));
 CREATE TABLE IF NOT EXISTS nen_cut(goc TEXT, khoa TEXT, n INTEGER, sha TEXT, PRIMARY KEY(goc,khoa,n,sha));
@@ -977,7 +978,9 @@ class Kho:
             elif size > n:
                 dc["duoi" if k in con else "mat_duoi_dang_ghi"].append(k)
         if nguon:
-            dc["nguon_vang"] = sorted(thay.keys() - con)
+            da_nhan = set(dm._q("SELECT khoa,sha FROM xac_nhan WHERE goc=? AND loai='vang'")) \
+                if dm.co_bang("xac_nhan") else set()
+            dc["nguon_vang"] = sorted(k for k in thay.keys() - con if (k, thay[k][3]) not in da_nhan)
         dc["hoan_hop_le"] = []
         if dm.co_bang("cho"):
             # Tệp chờ không còn hàng nào trỏ tới (mọi gốc): lượt chép chỉ thu hồi khi danh mục đáng tin.
@@ -993,6 +996,28 @@ class Kho:
                         dc["hoan_hop_le"].append(k)
         dc["day_du"] = not any(dc[k] for k in BAO_DONG)
         return dc
+
+
+def xac_nhan(nguon, drive, lam_viec, khoa, ly_do):
+    """Trong hai khóa của dong-bo. khoa=None khi chủ kho đã đối chiếu lịch sử độc lập."""
+    if not ly_do.strip() or not (Path(lam_viec) / TEN_DANH_MUC).is_file():
+        raise ValueError("Cần lý do và danh mục đã nhận gói")
+    with closing(DanhMuc(Path(lam_viec) / TEN_DANH_MUC, drive)) as dm, dm.db:
+        kho = Kho(dm, drive)
+        dc = kho.doi_chieu(dm, nguon, {})
+        if any(dc[t] for t in BAO_DONG if t not in ("danh_muc_trong", "nguon_vang")):
+            raise ValueError("Còn báo động khác, chưa thể xác nhận")
+        if khoa is None:
+            if not kho.tot or dm._q("SELECT thieu FROM kho WHERE goc=?") != [(1,)]:
+                raise ValueError("Cần kho có gói đã kiểm và đang thiếu lịch sử")
+            dm.db.execute("UPDATE kho SET thieu=0 WHERE goc=?", (dm.goc,))
+            loai, sha = "lich_su", json.dumps(sorted(kho.tot))
+        else:
+            if khoa not in dc["nguon_vang"] or dc["danh_muc_trong"]:
+                raise ValueError("Cần nguồn đang vắng và danh mục đáng tin")
+            loai, sha = "vang", dm.thay()[khoa][3]
+        dm.db.execute("INSERT INTO xac_nhan VALUES(?,?,?,?,?,?)",
+                      (dm.goc, time.time_ns(), loai, khoa, sha, ly_do))
 
 
 def _doc_kho(drive, lam_viec, nguon=(), hoan=None, da_doc=None):

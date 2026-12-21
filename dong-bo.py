@@ -87,7 +87,17 @@ def main(argv=None):
     ap.add_argument("--ra")
     ap.add_argument("--kiem-giu-phien", type=int, nargs="?", const=cau_hinh_claude.MUC_MONG_MUON,
                     metavar="SO_NGAY")
+    nhom = ap.add_mutually_exclusive_group()
+    nhom.add_argument("--xac-nhan-vang", metavar="KHOA")
+    nhom.add_argument("--da-doi-chieu-lich-su", action="store_true")
+    ap.add_argument("--ly-do")
     a = ap.parse_args(argv)
+    a.xac_nhan = a.xac_nhan_vang is not None or a.da_doi_chieu_lich_su
+    if a.xac_nhan and (not a.ly_do or a.kiem or a.chep or a.chi_muc or a.khoi_phuc is not None
+                       or a.dung_lai_chi_muc or a.kiem_giu_phien is not None):
+        ap.error("Xác nhận cần --ly-do và chạy riêng")
+    if a.ly_do is not None and not a.xac_nhan:
+        ap.error("--ly-do cần lệnh xác nhận")
     ch = CauHinh()
     loi_tach = an_toan.kiem_tach_roi(ch.drive, ch.lam_viec, goc_drive=ch.drive.parent)
     if loi_tach:  # mọi thao tác ghi cục bộ (chỉ mục, danh mục, trang-thai.json) sẽ đụng tệp trên Drive
@@ -97,13 +107,13 @@ def main(argv=None):
         kq = cau_hinh_claude.kiem_thoi_han(ch.settings_claude, a.kiem_giu_phien)
         bao(("CẢNH BÁO: " + kq["canh_bao"]) if kq["canh_bao"] else f"cleanupPeriodDays = {kq['gia_tri']}: đủ")
         return 0 if kq["dat"] else 1
-    if (a.kiem or a.khoi_phuc or a.dung_lai_chi_muc) and not ch.drive.parent.exists():
+    if (a.xac_nhan or a.kiem or a.khoi_phuc or a.dung_lai_chi_muc) and not ch.drive.parent.exists():
         bao(f"LỖI: không thấy {ch.drive.parent} (Google Drive chưa chạy?)")
         return 2
     try:
         with ExitStack() as phien:
             khoa = ["dong-bo.khoa"]
-            if a.kiem or a.khoi_phuc or a.dung_lai_chi_muc:
+            if a.xac_nhan or a.kiem or a.khoi_phuc or a.dung_lai_chi_muc:
                 khoa.append("goi.khoa")
             for ten in khoa:
                 giu = khoa_mot_ban(ch.lam_viec / ten)
@@ -118,6 +128,14 @@ def main(argv=None):
 
 
 def _chay(ch, a, phien):
+    if a.xac_nhan:
+        try:
+            goi.xac_nhan(ch.nguon, ch.drive, ch.lam_viec, a.xac_nhan_vang, a.ly_do)
+        except ValueError as e:
+            bao(str(e))
+            return 1
+        bao("Đã ghi nhật ký xác nhận")
+        a.kiem = True
     if a.khoi_phuc:
         if not a.ra:
             bao("LỖI: cần --ra <tệp MỚI>")

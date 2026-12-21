@@ -45,9 +45,42 @@ def quet(goc):
     return loi
 
 
+def git(*args):
+    return subprocess.run(["git", *args], check=True, capture_output=True).stdout
+
+
+def truoc_day(dong, remote):
+    """Quét cây của từng commit sắp công bố, kể cả nội dung đã xóa ở đầu nhánh."""
+    da_quet = set()
+    loi = []
+    for d in dong:
+        _, moi, _, cu = d.split()
+        if not moi.strip("0"):
+            continue
+        tru = ["^" + cu] if cu.strip("0") else ["--not", "--remotes=" + remote]
+        for ma in git("rev-list", moi, *tru).decode().splitlines():
+            for muc in git("ls-tree", "-rz", ma).split(b"\0")[:-1]:
+                meta, ten = muc.split(b"\t", 1)
+                t = ten.decode("utf-8", "replace")
+                _, loai, oid = meta.decode().split()
+                if (t, oid) in da_quet:
+                    continue
+                da_quet.add((t, oid))
+                if TEP_CAM.search(t):
+                    loi.append(f"{ma[:10]} {t}: tệp dữ liệu")
+                elif loai == "blob":
+                    for i, s in enumerate(git("cat-file", "blob", oid).decode("utf-8", "replace").splitlines(), 1):
+                        if MAU.search(s):
+                            loi.append(f"{ma[:10]} {t}:{i}")
+    return loi
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
-    loi = quet(argv[0] if argv else Path(__file__).resolve().parents[1])
+    if argv[:1] == ["--pre-push"]:
+        loi = truoc_day(sys.stdin, argv[1])
+    else:
+        loi = quet(argv[0] if argv else Path(__file__).resolve().parents[1])
     print("\n".join(loi) or "sạch")
     return 1 if loi else 0
 
