@@ -234,8 +234,14 @@ Giữ nguyên các mã ngoài kế hoạch. Chuyển cả nhóm dòng giống h�
 ```
 
 `tach` lần hai tạo nháp mặc định trong `<lam>/goi-nho`. Khi có `--nhap`, `kiem` kiểm các đầu ra nháp và giải
-liên kết có sẵn ở bot. Sau khi áp, bỏ `--nhap` để kiểm đầu ra tại bot theo bản chụp và bảng ánh xạ lưu ở
-`<lam>/goi-nho`. Nếu dùng nháp tùy chọn cho `lap`, chọn đường dẫn dạng `<lam>/goi-nho` để kiểm lại sau đó.
+liên kết có sẵn ở bot. Sau khi áp, bỏ `--nhap` và giữ nguyên `--lam-viec`, `--that` kể cả khi dùng nháp tùy chọn.
+`lap` lưu bảng ánh xạ theo băm gốc ở `<lam>/chung-tu`. Sau khi ghi xong, công cụ đọc lại bản sao và bảng
+của lượt đang chạy để kiểm đầu ra. Chỉ khi đạt mới thay mốc lượt áp riêng của thư mục đích.
+Nếu dừng giữa chừng, mốc cũ vẫn còn. Mốc đó không bảo đảm các tệp ở bot còn nguyên.
+`kiem` đối chiếu băm bảng và bản sao trong `<lam>/sao-luu` với mốc đó. Thiếu hoặc lệch thì dừng.
+Khi so dòng trong MEMORY.md sau `forget` và sau áp, chỉ bỏ một hậu tố ` · from: …` mới nối vào cuối dòng.
+Phần nguồn có sẵn trong bản gốc phải còn nguyên.
+Giới hạn 300 byte của dòng trỏ tính cả hậu tố.
 
 **Áp thật cần duyệt riêng.** Áp sổ bài học trước, lập lại kế hoạch từ bản hiện hành, kiểm nháp và thử câu hỏi.
 Chỉ sau khi duyệt, chạy `lap` với `--that` trỏ đúng thư mục bot, cùng `--lam-viec`, `--bot <slug thư mục>` và

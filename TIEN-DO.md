@@ -88,6 +88,17 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 
 ## Nợ giai đoạn
 
+### PR #10 · soát bổ sung tại `0ff4728` ngày 22/12/2026
+
+- **VỪA · nguồn Orca.** Đã bảo vệ phần nguồn có sẵn trong dòng gốc. Hậu tố mới nối vẫn nhận mọi
+  nguồn có chữ ngoài khoảng trắng. Xác minh định dạng, giới hạn và cách Orca ghi nguồn trước khi
+  siết quy tắc để tránh bỏ qua nội dung giả dạng nguồn hoặc loại nhầm nguồn hợp lệ.
+- **NHẸ · nhận diện đích.** Mốc dùng băm đường dẫn đã `resolve()`. Mô phỏng bị chặn trong cây bot.
+  Nếu cần phân biệt các lần tái sử dụng cùng đường dẫn, xem xét lưu và kiểm thêm định danh bot,
+  chế độ áp và cách chuyển đổi mốc cũ.
+
+### PR #6
+
 Việc 3, PR #6 tại `a3e5f04`. Duet DUYỆT, Neon CHƯA DUYỆT. Tổng cộng 0 NẶNG, 4 VỪA, 6 NHẸ.
 Thủy Còi quyết định chỉ ghi nợ trong lượt này, kiểm lại diff và CI trên SHA mới trước khi quyết định gộp.
 Các dòng dưới đây tham chiếu `cong-cu/goi_nho.py` tại SHA đã soát, trừ khi ghi tệp khác.
@@ -100,6 +111,9 @@ Các dòng dưới đây tham chiếu `cong-cu/goi_nho.py` tại SHA đã soát,
    Đưa kiểm nhóm vào `dung` cho cả ba lệnh, xét cả chuỗi gốc và dạng chuẩn hóa khoảng trắng, NFC/NFD.
 3. **NHẸ · Duet · dòng 192–194.** Orca có thể hiểu giá trị `--fact` mở đầu bằng `-` là cờ.
    Xác minh cách truyền `--fact=<nguyên dòng>` trên bot thử, kiểm lại các dòng còn lại.
+   PR #8 (`2bdf475`, dòng 224) xác nhận nợ NHẸ này vẫn mở.
+   **NHẸ mới · Duet · PR #8, dòng 213–216.** Khi tên chỉ khác NFC/NFD hoặc khoảng trắng Unicode,
+   báo rõ khác dạng Unicode và yêu cầu chép đúng tên từ danh sách Orca. Giữ so khớp nguyên tên khi gọi.
 4. **NHẸ · Duet · dòng 228–245.** Lỗi giữa lượt để lại chủ đề đã tạo và bộ nhớ thay đổi một phần.
    Ghi nhật ký riêng từng dòng đã `forget` thành công trong thư mục làm việc, báo tiến độ khi dừng để đối chiếu.
 
