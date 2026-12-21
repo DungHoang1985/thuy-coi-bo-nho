@@ -207,8 +207,8 @@ DOT_BIEN = [
     ("cong-cu/bai_hoc.py", '    if a.da_chan and p[0] != "may":', "    if False:", "da_chan_ma_la_mem", "test_bai_hoc.py"),
     ("cong-cu/bai_hoc.py", "            if date.fromisoformat(k[\"ngay\"]) < hom_nay:", "            if False:",
      "chan_chua_qua_han", "test_bai_hoc.py"),
-    ("cong-cu/bai_hoc.py", "        elif not re.search(can, chu):", "        elif False:", "chan_may_khong_co",
-     "test_bai_hoc.py"),
+    ("cong-cu/bai_hoc.py", '        elif not re.search(rf"(?m)^\\s*-?\\s*name:\\s*[\'\\"]?{re.escape(k[\'buoc\'].strip())}[\'\\"]?\\s*$", chu):',
+     '        elif False:', "chan_may_khong_co", "test_bai_hoc.py"),
     ("cong-cu/bai_hoc.py", '        elif len(muc) < 8 or muc not in [x.strip() for x in chu.splitlines()]:', "        elif False:", "chan_mem_muc_khong_co",
      "test_bai_hoc.py"),
     ("cong-cu/bai_hoc.py", '            if not isinstance(cum, (dict, list)) or k["cum"] not in cum:', "            if False:",
@@ -255,8 +255,8 @@ DOT_BIEN = [
      "chan_doi_pho", "test_bai_hoc.py"),
     ("cong-cu/bai_hoc.py", "if not p.is_absolute() or p.suffix.lower() not in DUOI_SCRIPT:", "if False:",
      "chan_doi_pho or chan_script_khong_phai_script", "test_bai_hoc.py"),
-    ("cong-cu/bai_hoc.py", 'if p[0] == "chua" and nc.doc_ngay(p[2]["ngay"], date.max) > ch.hom_nay + timedelta(HAN_XET_TOI_DA):',
-     "if False:", "chan_doi_pho", "test_bai_hoc.py"),
+    ("cong-cu/bai_hoc.py", '            if p[0] == "chua" and (nc.doc_ngay(p[2]["ngay"], date.max) - moc).days > HAN_XET_TOI_DA:',
+     '            if False:', "chan_doi_pho or chan_chua_gia_han", "test_bai_hoc.py"),
     ("cong-cu/bai_hoc.py", '    if m and not nguon.startswith(("phien:", "hoi:")):', "    if False:",
      "trung_nguon_chuan_hoa", "test_bai_hoc.py"),
     ("nho_chung.py", 'and (not chi_nguoi_dung or m.get("nguoi_dung", True) is True)', "and True",
@@ -265,7 +265,7 @@ DOT_BIEN = [
      "gap_sau_khi_tat", "test_bai_hoc.py"),
     ("cong-cu/chep_nho.py", ' or (ten.startswith("bai-hoc--") and ten != f"bai-hoc--{bot.name}.json"))', " or False)",
      "chep_nho_bo_so_bot_khac", "test_bai_hoc.py"),
-    ("cong-cu/bai_hoc.py", 'q.add_argument("--duyet", required=True, help="ai duyệt', 'q.add_argument("--duyet", required=False, help="ai duyệt',
+    ("cong-cu/bai_hoc.py", 'q.add_argument("--duyet", required=True, help="người duyệt hoặc nguồn', 'q.add_argument("--duyet", required=False, help="người duyệt hoặc nguồn',
      "tat_can_nguoi_duyet", "test_bai_hoc.py"),
     # ---- việc 5, sửa theo kiểm mù 15dc51d (Neon, Helium)
     ("cong-cu/bai_hoc.py", "        if not (luat and b.hieu_luc()):", "        if not luat:",
@@ -284,8 +284,8 @@ DOT_BIEN = [
      '        if False:\n            raise nc.LoiNho("sổ hiện tại thiếu', "khoi_tao_lai_so_tu_choi", "test_bai_hoc.py"),
     ("cong-cu/bai_hoc.py", '    if ".." in Path(duong).parts or Path(duong).is_absolute() or ":" in duong or "\\\\" in duong:', "    if False:", "chan_phep_thu_doi_pho",
      "test_bai_hoc.py"),
-    ("cong-cu/bai_hoc.py", 'rf"(?m)^[ \\t]*(?:async[ \\t]+)?def[ \\t]+{re.escape(k[\'ten\'])}[ \\t]*\\("',
-     'rf"def {re.escape(k[\'ten\'])}"', "chan_phep_thu_doi_pho", "test_bai_hoc.py"),
+    ("cong-cu/bai_hoc.py", '            if not _phep_thu_chay(chu, k["ten"]):',
+     '            if False:', "chan_phep_thu_doi_pho or chan_phep_thu_bo_qua or chan_may_khong_co", "test_bai_hoc.py"),
     ("cong-cu/bai_hoc.py", '            loi.append(f"{b.ma}: chưa có bảng phản xạ', '            canh.append(f"{b.ma}: chưa có bảng phản xạ',
      "chan_hook_chua_co_bang", "test_bai_hoc.py"),
     ("cong-cu/bai_hoc.py", 're.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", s[0]) else None',
@@ -314,6 +314,31 @@ DOT_BIEN = [
     ("cong-cu/bai_hoc.py", '                nc.doc_ngay(b.meta.get("ngay-tat"), hom_nay)',
      '                nc.doc_ngay(b.meta.get("ngay-tat"), date.max)',
      "tat_thieu_hay_hong_ngay_tat", "test_bai_hoc.py"),
+    # ---- việc 5, Duet 3a10ff0
+    ("cong-cu/bai_hoc.py", 'if loi_tat := _kiem_duyet_tat(bai, b, ch.ban_ghi(), ch.hom_nay):',
+     'if False:', "tat_hai_gap_can_nguon or tat_an_toan_can_nguon", "test_bai_hoc.py"),
+    ("cong-cu/bai_hoc.py", 'if loi_tat := _kiem_duyet_tat(bai, b, ch, hom_nay):',
+     'if False:', "tat_sua_tay_kiem_cau_truc", "test_bai_hoc.py"),
+    ("cong-cu/bai_hoc.py", 'if loi_tat := _kiem_duyet_tat(bai, b, ch_ghi, ch.hom_nay):',
+     'if False:', "tat_roi_moi_gap_hai", "test_bai_hoc.py"),
+    ("cong-cu/bai_hoc.py", 'if b.nhom != "an-toan" and dem_gap(bai, b.ma) < 2:',
+     'if dem_gap(bai, b.ma) < 2:', "tat_an_toan_can_nguon", "test_bai_hoc.py"),
+    ("cong-cu/bai_hoc.py", 'b.chan_da_kiem = not loi and not canh',
+     'b.chan_da_kiem = True', "tat_chan_da_mat", "test_bai_hoc.py"),
+    ("cong-cu/bai_hoc.py", 'dong[-1]["chan_da_kiem"] = True',
+     'pass', "tat_chan_da_kiem_duoc_go", "test_bai_hoc.py"),
+    ("cong-cu/bai_hoc.py", 'loi, _ = kiem_nguon_khong_trich(b.meta.get("duyet-tat"), None, ch, hom_nay)',
+     'loi = None', "tat_hai_gap_can_nguon", "test_bai_hoc.py"),
+    ("cong-cu/bai_hoc.py", 'moc = _moc_chua(b, ch.hom_nay)',
+     'moc = ch.hom_nay', "chan_chua_gia_han", "test_bai_hoc.py"),
+    ("cong-cu/bai_hoc.py", '            if (date.fromisoformat(k["ngay"]) - _moc_chua(b, hom_nay)).days > HAN_XET_TOI_DA:',
+     '            if False:', "chan_chua_kiem_moc", "test_bai_hoc.py"),
+    ("cong-cu/bai_hoc.py", 'if any(map(bo_qua, x.decorator_list)) or any(bo_qua(d, than=True) for d in x.body):',
+     'if False:', "chan_phep_thu_bo_qua", "test_bai_hoc.py"),
+    ("cong-cu/bai_hoc.py", 'return any(not (isinstance(d, ast.Pass)',
+     'return True or any(not (isinstance(d, ast.Pass)', "chan_phep_thu_bo_qua", "test_bai_hoc.py"),
+    ("cong-cu/ho_so.py", 'ch.cho_luu.append((nguon, ""))', 'pass',
+     "tat_nguon_pr_kiem_ngoai_tuyen", "test_bai_hoc.py"),
 ]
 
 
@@ -343,7 +368,9 @@ def main():
                 return 2
             dich.write_text(goc.replace(cu, moi), "utf-8")  # chỉ bản sao trong thư mục tạm
             try:
-                r = subprocess.run([sys.executable, "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider",
+                # Hai đột biến cùng cỡ ghi trong một giây có thể dùng nhầm .pyc của nhau
+                # (nguon_pr_dau_tac_tu và trich_cat_giua_tu đều bớt 57 byte). Bản sao ban đầu chỉ có .py.
+                r = subprocess.run([sys.executable, "-B", "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider",
                                     *(tep_thu or ["test_sua_kiem_mu.py"]), "-k", f"({k}) and not sai"],
                                    cwd=tam, capture_output=True, text=True, encoding="utf-8", timeout=300)
                 bat = r.returncode == 1 and " failed" in r.stdout  # 1: có ca trượt (2+ là lỗi thu thập, không tính)

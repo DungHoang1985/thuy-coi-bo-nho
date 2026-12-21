@@ -343,6 +343,10 @@ def test_tep_tam_bi_giu_khong_chan_chup(k, monkeypatch, sai):
 # ---- Helium (kiểm mù độc lập 0218cab)
 def test_het_cho_tep_lon_van_chup_tep_nho(k, monkeypatch, sai):
     """[1] Hết chỗ cho tệp lớn: tệp nhỏ phía sau vẫn được chụp và đưa lên (continue, không break)."""
+    # os.walk không bảo đảm thứ tự. Nếu gặp tệp nhỏ trước, break cũng cho cùng kết quả.
+    liet_ke = chi_muc.liet_ke
+    monkeypatch.setattr(chi_muc, "liet_ke", lambda *a, **kw: sorted(
+        liet_ke(*a, **kw), key=lambda x: -x[2].st_size))
     dat(k.p, b"x" * (100 * 1024 - 1) + b"\n", T0)
     dat(k.q, b"y\n", T0)
     k.lv.mkdir(parents=True, exist_ok=True)

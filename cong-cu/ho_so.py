@@ -220,25 +220,29 @@ def _trich_hoi(cau, pa):
 
 
 def kiem_nguon_khac(muc, m, ch, hom_nay):
-    """Nguồn không kèm trích đoạn (Đã bác, Lỗi đã mắc): đúng dạng; phien: phải có thật hay còn ân hạn."""
+    return kiem_nguon_khong_trich(m["nguon"], m.groupdict().get("ngay"), ch, hom_nay)
+
+
+def kiem_nguon_khong_trich(nguon, ngay, ch, hom_nay):
+    """Nguồn không kèm trích đoạn (Đã bác, Lỗi đã mắc, duyệt tắt bài): đúng dạng; phien: phải có thật hay còn ân hạn."""
     try:
-        loai, d = nc.phan_tich_nguon(m["nguon"])
+        loai, d = nc.phan_tich_nguon(nguon)
     except nc.LoiDoiSo as e:
         return str(e), None
     if loai in ("phien", "hoi"):
         try:
-            ngay = nc.doc_ngay(m["ngay"], hom_nay) if m.re.groupindex.get("ngay") else None
+            ngay = nc.doc_ngay(ngay, hom_nay) if ngay is not None else None
         except nc.LoiDoiSo as e:
             return str(e), None
         return nc.phien_co_that(d["khoa"], ngay, ch.chi_muc, ch.nguon_phien, hom_nay, an_han=not ch.dang_ghi)
     if ch.kiem_mang:  # PR, commit: có thật trên GitHub
         loi = nc.ton_tai_mang(loai, d, ch.chay_gh)
         if loi is None:
-            ch.cho_luu.append((m["nguon"], ""))
+            ch.cho_luu.append((nguon, ""))
         return loi, None
-    if nc.da_xac_minh(ch.lam_viec, m["nguon"], ""):
+    if nc.da_xac_minh(ch.lam_viec, nguon, ""):
         return None, None
-    return f"nguồn {m['nguon']} chưa xác minh tồn tại (chạy lại với --kiem-mang)", None
+    return f"nguồn {nguon} chưa xác minh tồn tại (chạy lại với --kiem-mang)", None
 
 
 def kiem_day_du(ho, ch, hom_nay, nguon=True):

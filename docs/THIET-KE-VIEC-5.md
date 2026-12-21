@@ -19,10 +19,13 @@ Claude Code và Orca chỉ tự nạp `MEMORY.md`. Mục lục (việc 3) có m�
 - `may`: một trong `phep-thu: <owner/repo>:<tệp>::<tên>`, `ci: <owner/repo>:<workflow>:<bước>`, `hook: <mã cụm>`,
   `script: <đường dẫn>`.
   - Ánh xạ `<owner/repo>` ra thư mục cục bộ đặt ở `<lam_viec>/anh-xa-kho.json` (ổ D, không vào repo).
+  - Với `phep-thu`, phân tích cú pháp Python để loại hàm rỗng, chỉ có `pass` hoặc có dấu `skip`/`xfail`.
   - Kho có ánh xạ thì `kiem` xác nhận tệp và tên tồn tại. Kho chưa có ánh xạ thì chỉ kiểm khi có `--kiem-mang`.
   - `hook:` thì `kiem` xác nhận mã cụm có trong bảng phản xạ, khi bảng đã có.
 - `mem`: `luat-nap: <tệp>:<mục>` (dòng trong tệp nạp mọi phiên). `kiem` xác nhận tệp và mục tồn tại.
 - `chua`: `<lý do> (hạn xét: YYYY-MM-DD)`. Trạng thái phải là `theo-doi`; quá hạn thì `kiem` mã 1.
+  Hạn tối đa 60 ngày từ `ngay-chua-dau`, kể cả khi đổi loại chặn rồi quay lại. Với sổ cũ còn `chua`,
+  dùng `ngay-chan` làm mốc.
 - `da-chan` chỉ hợp lệ với `may`.
 
 ## Ghi và đếm
@@ -43,6 +46,10 @@ Claude Code và Orca chỉ tự nạp `MEMORY.md`. Mục lục (việc 3) có m�
   - bài nhóm `an-toan` (mất dữ liệu, riêng tư, ghi đè) không bị đẩy ra. Cần thì xin chủ máy ngoại lệ, ghi trên
     bài `ngoai-le-den: YYYY-MM-DD`; quá hạn thì `kiem` mã 1;
   - bài `tat` hay `da-gop-vao` được chuyển khỏi `loi.md` sang tệp mảng, giữ nguyên mọi `gap` và `bat`.
+- Bài nhóm `an-toan` hoặc đã có ít nhất hai `gap` mà thiếu `chan` hợp lệ phải có nguồn kiểm được
+  trong `tat --duyet` (phiên, câu hỏi, PR/issue hoặc commit). Kiểm sự tồn tại như nguồn không kèm trích
+  đoạn của hồ sơ. Kiểm cả khi đọc cấu trúc, dựng lại bản kê và ghi thêm `gap` cho bài đã tắt.
+  Bản kê lưu kết quả kiểm `chan` lúc tắt để sau đó vẫn có thể gỡ hook hay luật nạp.
 - Luật 30 ngày chỉ áp cho bài có `chan` là `mem` hay `hook` (tốn ngữ cảnh hay gây nhiễu). Miễn cho `phep-thu` và
   `ci`: CI im lặng nghĩa là mã đang đúng.
   - `hook:<mã cụm>`: đề xuất tắt khi đủ ba điều kiện: 30 ngày không có `gap` lẫn `bat` trong sổ; `<mã cụm>.txt`
