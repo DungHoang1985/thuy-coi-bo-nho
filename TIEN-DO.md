@@ -1,12 +1,50 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 16:30 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 22:37 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
 Kỹ năng nên gọi: update-config (việc 4), thuy-coi-bo-nho-chay-luot, thuy-coi-bo-nho-tra-hoi-thoai, orchestration (giao việc, kiểm mù),
 orca-cli, skill-creator (sửa skill), lap-pdx-skill (đề xuất skill dùng chung), security-review (trước khi đẩy
 thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
+
+## Việc 4 ngày 21/12/2026
+
+- Duet DUYỆT `0826d3c` (0 nặng, 1 vừa, 3 nhẹ). Vừa đã bổ sung trong test_hook.py và dot_bien.py
+  cho băm bản sao, nhóm lạ và trùng, ghi chen cấu hình, NUL và mã phiên trống. Cùng sửa nhẹ 1,
+  thêm tổng cộng 9 ca cố ý sai và 8 đột biến (mốc 524 và 239).
+- Nhẹ 1 đã sửa trong nhac.py. Mốc hỏng được thay theo băm cũ, khóa bận hay lỗi ghi vẫn có giờ
+  sau khi đầu vào đã qua lọc, không báo khoảng cách. Nhẹ 3 đã ghi các bước sao lưu và gỡ tay
+  SessionStart trong docs/THIET-KE-VIEC-4.md.
+- Nợ nhẹ 2 ở cai_hook.py. Khi đổi Python hoặc chuyển repo, --go dừng nếu nhóm khác mẫu lúc chạy.
+  Giữ chốt từ chối nhóm lạ để tránh gỡ nhầm. Trước khi chuyển nên gỡ bằng bản cài cũ.
+  Còn thiết kế bước hiển thị và xác nhận đúng nhóm theo băm khi đường dẫn cũ không còn.
+
+- Đối chiếu [Hooks reference](https://code.claude.com/docs/en/hooks#userpromptsubmit-input)
+  ngày 21/12. «For command hooks, input arrives on stdin.» JSON gồm session_id, cwd, hook_event_name,
+  prompt và có thể có trường khác. Giới hạn 64 KiB đầu vào và 50 KiB lời là lựa chọn của dự án.
+- [Đầu ra](https://code.claude.com/docs/en/hooks#userpromptsubmit-decision-control) ghi
+  «There are two ways to add context to the conversation on exit code 0». Văn bản thuần trong thiết kế
+  vẫn đúng. Chọn JSON hookSpecificOutput.hookEventName theo sự kiện và hookSpecificOutput.additionalContext
+  dạng chuỗi để kiểm được bằng máy. [SessionStart](https://code.claude.com/docs/en/hooks#sessionstart-decision-control)
+  cũng hỗ trợ cách này. Bỏ decision, không trả mã 2 vì [mã 2 chặn lời](https://code.claude.com/docs/en/hooks#exit-code-2).
+  [Timeout](https://code.claude.com/docs/en/hooks#timeouts) mặc định của UserPromptSubmit là 30 giây,
+  ngoại lệ so với 600 giây của command thông thường. Đặt 2 giây, đồng bộ. Quá hạn thì Claude Code
+  bỏ đầu ra. Dùng command và args tách rời để giữ đường dẫn.
+- 4a mặc định chỉ nhắc giờ. 4b cần --phan-xa và bảng thật đã kiểm, chỉ ghi nhịp sau khi dò thành công.
+  SessionStart độc lập theo quyết định bổ sung của Thủy Còi. Vị trí dự kiến và lệnh trong thiết kế.
+  Chưa cài, chưa thử nạp trong bot. Sau kiểm mù Thủy Còi xin duyệt trước khi áp.
+- Đo tuần tự qua cho_may.py, nạp loc 13,1 ms. Lệnh cai_hook.py --do-lanh với 50 KiB từ tiến trình mới
+  mất 82,1 ms (4a), thêm --phan-xa --bang với bảng thử hai cụm mất 81,1 ms. --thu-lich-su --mau 0
+  trên 200 lượt gần nhất có 0 lượt khớp với bảng thử đầu và 19 (9,5%) với bảng thử thứ hai.
+  Chưa có bảng thật. Không suy tỷ lệ nhầm từ tỷ lệ chèn. Đo lại, chấm mẫu, chỉ bật 4b nếu nhầm ≤5% và được duyệt.
+- CI thêm 44 ca cố ý sai và 28 đột biến. Kỹ năng đã dùng gồm orchestration và thuy-coi-bo-nho-tra-hoi-thoai.
+- Bổ sung bốn tệp vào phép quét Drive. Đột biến bỏ giới hạn 64 KiB từng sống vì JSON bị cắt dở,
+  nay dùng JSON hợp lệ đệm trắng tới 65.537 byte. Windows CI từng mất 311,7 ms gồm khởi động.
+  Một lượt khác gồm ghi trạng thái mất 622 ms dù chưa tính khởi động. CI đo lọc và dò 50 KiB dưới
+  300 ms, thử toàn lượt dưới 2 giây theo cấu hình. Lệnh --do-lanh vẫn kiểm cả khởi động dưới 300 ms
+  trên máy cài (đo lại 4b với bảng thử thứ hai được 79,0 ms). Đổi mẫu đo sang 6.400 dòng để
+  không bị loại cả đoạn dài, kết quả 4a 118,2 ms và 4b 125,9 ms.
 
 ## Trạng thái
 
@@ -15,7 +53,7 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 | 1. Giữ + chỉ mục hội thoại | SẴN SÀNG GỘP về mã: PR nháp #1, nhánh `sua-kiem-mu-antigravity`. Neon DUYỆT `9cfa319`, Helium DUYỆT `8173ad7` (xác nhận hẹp lần 2), CI xanh. Chạy thật 21/12 đạt: đổi 0, mất 0, lạ 0, mã 0, `day_du=True`. Gộp do chủ máy hoặc Thủy Còi quyết. |
 | 2. Hồ sơ theo việc | Mã ĐÃ GỘP (PR #3, `edd6c31`; Neon + Helium DUYỆT `5335786`). Chạy thật 21/12: 2 hồ sơ thật, gói nhớ lên Drive đọc lại khớp, thử 10 câu 10/10 (tự đặt câu, chưa phải thử mù). CHƯA có lịch chạy: chờ Thủy Còi tạo automation (lệnh ở mục «Chạy thật việc 2»). |
 | 3. Gọt tệp nhớ chính ≤ 25.000 byte | PR nháp #6, `viec-3-memory-gon`. Hai phiên thử độc lập đạt 20/20 cả hai bản. CI xanh tại `a3e5f04` (471 ca cố ý sai, bắt 203/203 đột biến). Xem Nợ giai đoạn trước khi áp. Bộ nhớ đã đổi sau khi chụp. Sau kiểm toán, áp sổ bài học trước, chụp lại và lập kế hoạch mới theo README, thử lại trước khi xin duyệt áp thật. Chưa đặt lịch `co`. |
-| 4. Hook UserPromptSubmit | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-4.md` + `docs/THIET-KE-CHUNG-2-5.md` |
+| 4. Hook UserPromptSubmit và SessionStart | Đã viết, chờ CI và kiểm mù. Chưa cài. Xem mục việc 4 dưới đây. |
 | 5. Sổ bài học | Đã gộp PR #5 (`5ab09b6`). Giai đoạn 1, `tat` chỉ in đề nghị (mã 1), bài tắt tay vẫn tính như đang theo dõi. Giai đoạn 2 chờ kênh xác nhận độc lập. Chưa áp lên bot thật. |
 
 ## Nợ giai đoạn

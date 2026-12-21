@@ -308,6 +308,11 @@ def loc_noi_dung(chu, noi, cwd="", worker=False):
     return "[dán] " + dan[:2000], None
 
 
+def la_tin_may(prompt):
+    """Hook dùng cùng bộ gỡ bọc và luật nội dung với chỉ mục."""
+    return la_loi_giao_worker(prompt) or loc_noi_dung(prompt, "cli")[0] is None
+
+
 def _chu_cua(noi_dung):
     if isinstance(noi_dung, str):
         return noi_dung
