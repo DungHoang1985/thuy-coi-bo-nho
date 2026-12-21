@@ -1,6 +1,8 @@
 """Mọi đường dẫn là bản sao tạm. Chặn subprocess cả khi chạy mã đột biến."""
 import hashlib
 import json
+import os
+import stat
 import sys
 from pathlib import Path
 from unittest.mock import Mock
@@ -315,14 +317,27 @@ def test_ten_orca_unicode(bot, sai):
                     for d in (MUA, NANG)]) != sai
 
 
-@pytest.mark.parametrize("truong_hop", ["khac-ten", "mac-dinh-lech", "ok-false", "json-hong", "loi-lenh"])
-def test_ten_orca_khong_ton_tai(bot, truong_hop, sai):
+@pytest.mark.parametrize("truong_hop", [
+    "khac-ten", "mac-dinh-lech", "ok-false", "json-hong", "loi-lenh", "qua-gio",
+    "result-la-mang", "bots-la-chuoi", "phan-tu-la-chuoi",
+])
+def test_ten_orca_khong_ton_tai(bot, capsys, truong_hop, sai):
     def gia(cmd, **kw):
         if cmd[:3] == ["orca", "bot", "list"]:
             if truong_hop == "loi-lenh":
                 raise g.subprocess.CalledProcessError(1, cmd)
+            if truong_hop == "qua-gio":
+                raise g.subprocess.TimeoutExpired(cmd, 30)
             if truong_hop == "json-hong":
                 return g.subprocess.CompletedProcess(cmd, 0, stdout=b"{khong phai json", stderr=b"")
+            if truong_hop == "result-la-mang":
+                return g.subprocess.CompletedProcess(cmd, 0, stdout=b'{"ok": true, "result": []}', stderr=b"")
+            if truong_hop == "bots-la-chuoi":
+                raw = json.dumps({"ok": True, "result": {"bots": "Trợ Lý Mẫu"}}).encode()
+                return g.subprocess.CompletedProcess(cmd, 0, stdout=raw, stderr=b"")
+            if truong_hop == "phan-tu-la-chuoi":
+                raw = json.dumps({"ok": True, "result": {"bots": ["Trợ Lý Mẫu"]}}).encode()
+                return g.subprocess.CompletedProcess(cmd, 0, stdout=raw, stderr=b"")
             if truong_hop == "ok-false":
                 return _ket_qua_list(["Trợ Lý Mẫu"], ok=False)
             return _ket_qua_list(["Trợ Lý Mẫu"])
@@ -330,21 +345,85 @@ def test_ten_orca_khong_ton_tai(bot, truong_hop, sai):
 
     bot.orca.side_effect = gia
     args = ("--ten-orca", "Trợ Lý Khác") if truong_hop == "khac-ten" else ()
-    if truong_hop in ("ok-false", "json-hong", "loi-lenh"):
+    if truong_hop not in ("khac-ten", "mac-dinh-lech"):
         args = ("--ten-orca", "Trợ Lý Mẫu")
     rc = bot.ap(*args)
-    assert (rc == 1 and bot.orca.call_count == 1
+    err = capsys.readouterr().err
+    bao_dung = True
+    if truong_hop in ("loi-lenh", "qua-gio"):
+        bao_dung = "chưa ghi gì" in err and "forget" not in err
+    assert (rc == 1 and bao_dung and bot.orca.call_count == 1
             and not (bot.lv / "sao-luu").exists()
             and not (bot.bot / A).exists() and not (bot.bot / B).exists()
             and bot.p.read_bytes() == CU) != sai
 
 
-@pytest.mark.parametrize("ten", ["", "   ", " Trợ Lý", "Trợ Lý ", "--flag", "A\nB", "A\x00B"])
+@pytest.mark.parametrize("ten", [
+    "", "   ", " Trợ Lý", "Trợ Lý ", "--flag", "A\nB", "A\x00B",
+    "A\u0085B", "A\u2028B", "A\u202eB", "A\u200bB",
+])
 def test_ten_orca_khong_hop_le(bot, ten, sai):
     rc = bot.ap(f"--ten-orca={ten}")
     assert (rc == 2 and not bot.orca.called
             and not (bot.lv / "sao-luu").exists()
             and not (bot.bot / A).exists() and bot.p.read_bytes() == CU) != sai
+
+
+def _dat_lien_ket(loai, dich, nguon_du, tmp_path, monkeypatch):
+    ngoai = tmp_path / "ngoai-bot.md"
+    ngoai.write_bytes(nguon_du)
+    if loai == "cung":
+        os.link(ngoai, dich)
+        return
+    muc = ngoai if loai == "mem" else tmp_path / "khong-ton-tai.md"
+    try:
+        os.symlink(muc, dich)
+    except OSError:
+        if loai == "mem":
+            dich.write_bytes(nguon_du)
+        lstat_goc = os.lstat
+        lexists_goc = os.path.lexists
+        st_gia = os.stat_result((stat.S_IFLNK | 0o777, 0, 0, 1, 0, 0, 0, 0, 0, 0))
+        muc_chuan = os.path.normcase(os.path.abspath(str(dich)))
+
+        def lstat_gia(p, *a, **kw):
+            if os.path.normcase(os.path.abspath(str(p))) == muc_chuan:
+                return st_gia
+            return lstat_goc(p, *a, **kw)
+
+        def lexists_gia(p):
+            if os.path.normcase(os.path.abspath(str(p))) == muc_chuan:
+                return True
+            return lexists_goc(p)
+
+        monkeypatch.setattr(os, "lstat", lstat_gia)
+        monkeypatch.setattr(os.path, "lexists", lexists_gia)
+
+
+@pytest.mark.parametrize("loai", ["cung", "mem", "treo"])
+def test_chu_de_lien_ket(bot, tmp_path, monkeypatch, loai, sai):
+    _dat_lien_ket(loai, bot.bot / A, (bot.n / A).read_bytes(), tmp_path, monkeypatch)
+    rc_kiem = bot.kiem()
+    rc_lap = bot.ap("--ten-orca", "Trợ Lý Mẫu")
+    assert (rc_kiem == 1 and rc_lap == 1 and not bot.orca.called
+            and not (bot.lv / "sao-luu").exists()
+            and not (bot.bot / B).exists()
+            and bot.p.read_bytes() == CU) != sai
+
+
+@pytest.mark.parametrize("loai", ["cung", "treo"])
+def test_lap_chan_lien_ket_giua_luot(bot, tmp_path, monkeypatch, loai, sai):
+    def gia(cmd, **kw):
+        if cmd[:3] == ["orca", "bot", "list"]:
+            _dat_lien_ket(loai, bot.bot / A, (bot.n / A).read_bytes(), tmp_path, monkeypatch)
+            return _ket_qua_list(["Trợ Lý Mẫu"])
+        raise AssertionError("không được gọi forget khi chủ đề là liên kết")
+
+    bot.orca.side_effect = gia
+    rc = bot.ap("--ten-orca", "Trợ Lý Mẫu")
+    assert (rc == 1 and bot.orca.call_count == 1
+            and not (bot.bot / B).exists()
+            and bot.p.read_bytes() == CU) != sai
 
 
 def test_lap_lai_chu_de_khop_bam(bot, sai):

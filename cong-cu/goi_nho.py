@@ -7,9 +7,11 @@ lap cần duyệt riêng. Không dùng Orca cho bản sao thử.
 import argparse
 import collections
 import json
+import os
 import re
 import subprocess
 import sys
+import unicodedata
 from datetime import datetime
 from pathlib import Path
 
@@ -163,7 +165,7 @@ def kiem(that, ho_so, truoc):
     can((that / LOI).is_file(), "chưa áp sổ bài học lên bot thật: thiếu " + LOI)
     tep = {}
     for ten in mau:
-        if truoc and ten != CHINH and ((that / ten).exists() or (that / ten).is_symlink()):
+        if truoc and ten != CHINH and os.path.lexists(that / ten):
             _da_ghi_khop(that / ten, mau[ten], ten)
         p = ho_so / (NHAP if ten == CHINH else ten) if truoc else that / ten
         tep[ten] = doc(p)
@@ -197,13 +199,16 @@ def _con_nguyen(p, cu):
 def _kiem_ten_orca(ten):
     if not isinstance(ten, str) or not ten.strip() or ten != ten.strip() or ten.startswith("-"):
         raise nc.LoiDoiSo("tên Orca không hợp lệ")
-    if any(ord(c) < 32 or ord(c) == 127 for c in ten):
+    if any(unicodedata.category(c)[0] == "C" or unicodedata.category(c) in ("Zl", "Zp") for c in ten):
         raise nc.LoiDoiSo("tên Orca không được chứa ký tự điều khiển")
     return ten
 
 
 def _kiem_bot_orca(ten_orca):
-    r = subprocess.run(["orca", "bot", "list", "--json"], check=True, capture_output=True, timeout=30)
+    try:
+        r = subprocess.run(["orca", "bot", "list", "--json"], check=True, capture_output=True, timeout=30)
+    except subprocess.SubprocessError as e:
+        raise nc.LoiNho("không gọi được orca bot list, chưa ghi gì") from e
     raw = r.stdout.decode("utf-8-sig") if isinstance(r.stdout, (bytes, bytearray)) else (r.stdout or "")
     try:
         du = json.loads(raw)
@@ -262,7 +267,7 @@ def lap(a, that, nhap, lv):
     for ten, du in tep.items():
         if ten != CHINH:
             dich = that / ten
-            if dich.exists() or dich.is_symlink():
+            if os.path.lexists(dich):
                 _da_ghi_khop(dich, du, ten)
             else:
                 _tao_moi(nhap / ten, dich, du)

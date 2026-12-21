@@ -241,6 +241,8 @@ liên kết có sẵn ở bot. Sau khi áp, bỏ `--nhap` để kiểm đầu ra
 Chỉ sau khi duyệt, chạy `lap` với `--that` trỏ đúng thư mục bot, cùng `--lam-viec`, `--bot <slug thư mục>` và
 `--xac-nhan`; nếu tên hiển thị trong Orca khác slug (chẳng hạn có dấu tiếng Việt hay khoảng trắng), truyền thêm
 `--ten-orca "<tên hiển thị>"`. Công cụ kiểm tra tên hiển thị trên `orca bot list --json` trước khi ghi.
+Chạy lại `lap` chỉ tiếp tục được khi chưa `forget` xong dòng nào (tệp chủ đề đã tạo có SHA-256 khớp bản nháp);
+nếu `forget` đã đổi một phần `MEMORY.md`, công cụ dừng để đối chiếu tay với `<lam>/sao-luu`.
 Nếu lỗi giữa lượt, dừng và đối chiếu `<lam>/sao-luu`, các chủ đề đã tạo và phần còn lại ở bot trước khi
 làm tiếp. Giữ bản sao lưu và chứng từ. Không xóa hay khôi phục thủ công dòng trong bộ nhớ bot.
 
