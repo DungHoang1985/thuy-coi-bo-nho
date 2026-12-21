@@ -40,6 +40,7 @@ Thư tác tử: «[Agent mail…]» kèm «Subject:» / «──── From:» t
 Lịch Orca (so nội dung với prompt lịch, ở chi_muc.py) chỉ áp cho tin không có bằng chứng người gõ
   (bang_chung_nguoi): claude-desktop có origin=human, hoặc tin kênh Telegram thì giữ dù trùng chữ.
 """
+import os
 import re
 
 PHIEN_BAN_LUAT = 12
@@ -108,10 +109,19 @@ def la_loi_giao_worker(chu):
 _CAU_THU = re.compile(r"^Một cộng một bằng mấy\?$")
 _MOI_TRUONG_THU = re.compile(r"(?i)[/\\](Temp|ket-qua-thu|thu-lam-am|[\w.-]*phien-cache[\w.-]*)([/\\]|$)")
 _LENH_GIT_BASH = re.compile(r"^C:/Program Files/Git/[\w-]+$")  # "/clear" bị Git Bash đổi thành đường dẫn
-_LICH = re.compile(
-    r"^(<scheduled-task|Làm (đúng theo hướng dẫn|Đợt \d+) trong (tệp )?(automations/|C:[/\\]Users[/\\]Admin[/\\]\.orca)|"
-    r"Look around: find what is waiting)"
-)
+
+
+def _mau_lich(nha):
+    # Chỉ nhận lịch của đúng hồ sơ đang chạy, kể cả tên có ký tự đặc biệt.
+    goc = nha.replace("\\", "/").rstrip("/") + "/.orca"
+    orca = r"[/\\]".join(re.escape(x) for x in goc.split("/"))
+    return re.compile(
+        r"^(<scheduled-task|Làm (đúng theo hướng dẫn|Đợt \d+) trong (tệp )?(automations/|"
+        rf"(?i:{orca})(?=[/\\]|$))|Look around: find what is waiting)"
+    )
+
+
+_LICH = _mau_lich(os.path.expanduser("~"))
 _HEN_GIO = re.compile(r"^\[Orca: it is \d{4}-\d\d-\d\dT[^\]]*the time you were asked to act at", re.M)
 _CHAY_LICH = re.compile(r"^\[Orca sent this automation run", re.M)
 _NHAC = re.compile(r"<system-reminder>.*?</system-reminder>", re.S)

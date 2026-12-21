@@ -549,6 +549,9 @@ DOT_BIEN = [
     ("cong-cu/goi_nho.py", 'tep[CHINH], nc.bam(hien)',
      'tep[CHINH], None', "test_mo_phong", "test_goi_nho.py"),
     # Kiểm toán lõi tại f745cb0
+    ("loc.py", "re.escape(x) for x in goc.split", "x for x in goc.split",
+     "lich_ho_so", "test_chi_muc_loi.py"),
+    ("cong-cu/kiem_rieng_tu.py", " or MAU.search(gon)", "", "tai_khoan_regex", "test_rieng_tu.py"),
     ("cong-cu/goi_nho.py", "if buoc == len(bo) and hien == dich:", "if False:",
      "tiep_sau_ghi_cuoi", "test_goi_nho.py"),
     ("chi_muc.py", "o = _sach_unicode(o)", "pass", "utf16_le", "test_chi_muc_loi.py"),

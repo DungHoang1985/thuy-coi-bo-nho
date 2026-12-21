@@ -1,6 +1,6 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 04:26 ngày 22/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 04:51 ngày 22/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
@@ -19,6 +19,8 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 - VỪA 5 thêm mốc chờ, lap --tiep, kiểm chủ đề mồ côi và thử lại khi tệp cuối bận.
 - Nợ đích đối chiếu tên và ID bot.json với danh sách Orca, chặn tên nhập nhằng.
 - VỪA 6 chặn ghi trong toàn gốc Drive ở cả ghi chung và chép nhớ.
+- Phần riêng tư của loc.py thay tên máy viết cứng bằng thư mục nhà lúc chạy. Máy quét nhận
+  thêm đường dẫn dùng lớp ký tự và dấu chấm thoát trong biểu thức chính quy. Không đổi lịch sử Git.
 
 Đã thử hẹp trên dữ liệu giả. Chờ CI và Duet kiểm mù đúng SHA. Chưa áp thật. Nợ định dạng
 hậu tố nguồn và thử --fact= trên Orca thật vẫn còn. Các điểm kiểm toán khác thuộc phần riêng.

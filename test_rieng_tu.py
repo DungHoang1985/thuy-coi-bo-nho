@@ -93,3 +93,10 @@ def test_mau_gia_khong_bao(tmp_path):
 @pytest.mark.parametrize("sai", [False, pytest.param(True, marks=sai_co_y, id="sai-co-y")])
 def test_mau_tu_dat_khong_bao(tmp_path, ten, noi_dung, sai):
     assert (_repo(tmp_path, ten, noi_dung) == []) != sai
+
+
+@pytest.mark.parametrize("dau", [r"[/\\]", r"[\\/]"])
+@pytest.mark.parametrize("sai", [False, pytest.param(True, marks=sai_co_y, id="sai-co-y")])
+def test_tai_khoan_regex(tmp_path, dau, sai):
+    mau = dau.join(["Q:", "Users", "TenGia", r"\.orca"])
+    assert (_repo(tmp_path, "mau.py", mau) == ["mau.py:1"]) != sai

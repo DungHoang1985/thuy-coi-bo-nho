@@ -35,7 +35,7 @@ jobs:
           import sys, xml.etree.ElementTree as ET
           ca = [s for s in ET.parse("kq-pytest.xml").iter("skipped") if "ca cố ý sai" in (s.get("message") or "")]
           print("ca cố ý sai đã trượt đúng:", len(ca))
-          # 624 ca trước kiểm toán và 26 ca lõi. Linux thêm tên tệp chứa LF.
-          TOI_THIEU = 650 if sys.platform == "win32" else 651
+          # 624 ca trước kiểm toán và 26 ca lõi và 4 ca riêng tư. Linux thêm tên tệp chứa LF.
+          TOI_THIEU = 654 if sys.platform == "win32" else 655
           if len(ca) < TOI_THIEU:
               sys.exit(f"Chỉ còn {len(ca)} ca cố ý sai, cần ít nhất {TOI_THIEU}")

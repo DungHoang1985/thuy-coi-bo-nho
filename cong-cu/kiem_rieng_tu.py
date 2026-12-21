@@ -40,7 +40,9 @@ def quet(goc):
     for t in tep:
         if t.endswith(DUOI_CHU):
             for i, dong in enumerate((goc / t).read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-                if MAU.search(dong):
+                # Đường dẫn viết trong regex có thể dùng lớp ký tự thay dấu phân cách.
+                gon = dong.replace(r"[/\\]", "/").replace(r"[\\/]", "/").replace(r"\.", ".")
+                if MAU.search(dong) or MAU.search(gon):
                     loi.append(f"{t}:{i}")
     return loi
 

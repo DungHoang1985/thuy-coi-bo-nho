@@ -28,3 +28,13 @@ def test_utf16_le(tmp_path, uid, sai):
 def test_tieu_de_worker(noi, chu, sai):
     assert (loc.loc_noi_dung(chu, noi) == (chu, None)
             and loc.loc_noi_dung(chu, noi, worker=True)[0] is None) != sai
+
+
+@pytest.mark.parametrize("dau", ["/", "\\"])
+def test_lich_ho_so(monkeypatch, dau, sai):
+    nha = "Q:/Thu/" + "Mẫu (1)+"
+    monkeypatch.setattr(loc, "_LICH", loc._mau_lich(nha))
+    chu = "Làm Đợt 3 trong tệp " + (nha + "/.orca/automations/thu.md").replace("/", dau)
+    assert (loc.loc_noi_dung(chu, "cli") == (None, "lich")
+            and loc.loc_noi_dung(chu.replace("Mẫu", "Khác"), "cli")[0]
+            and loc.loc_noi_dung(chu.replace(".orca", ".orca-tam"), "cli")[0] is not None) != sai
