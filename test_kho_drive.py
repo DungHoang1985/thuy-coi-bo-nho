@@ -252,7 +252,7 @@ def _manifest_sai_sha(k):
     pm.write_text(json.dumps(dict(json.loads(pm.read_text("utf-8")), sha256="0" * 64)), "utf-8")
 
 
-def test_manifest_ngoai_sai_van_khoi_phuc_theo_ban_trong(k):
+def test_manifest_ngoai_lech_van_khoi_phuc_theo_ban_trong(k):
     _manifest_sai_sha(k)
     assert goi.khoi_phuc(k.drive, "s.jsonl", str(k.tmp / "ra"))[0] == 4 and (k.tmp / "ra").read_bytes() == b"A1\n"
     assert kiem(k)["manifest_loi"]
