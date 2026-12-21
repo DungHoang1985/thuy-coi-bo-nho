@@ -852,3 +852,22 @@ def test_thu_lai_ghi_cuoi(ban, monkeypatch, sai):
 
     monkeypatch.setattr(g.nc, "ghi_an_toan", ban_ghi)
     assert (ban.chay("lap", "--mo-phong") == 0 and len(lan) == 2 and lan[0] == lan[1]) != sai
+
+
+def test_tiep_sau_ghi_cuoi(ban, monkeypatch, sai):
+    assert ban.tach() == 0
+    moc = g._luot(ban.lv, ban.bot)
+    ghi = g.nc.ghi_an_toan
+
+    def ngat(p, du, bam):
+        if p == moc:
+            raise OSError("ngắt trước khi chốt mốc")
+        ghi(p, du, bam)
+
+    monkeypatch.setattr(g.nc, "ghi_an_toan", ngat)
+    assert ban.chay("lap", "--mo-phong") == 1
+    assert ban.p.read_bytes() == (ban.n / g.NHAP).read_bytes()
+    monkeypatch.setattr(g.nc, "ghi_an_toan", ghi)
+    gia = Mock(side_effect=AssertionError("đã ghi bản cuối"))
+    monkeypatch.setattr(g, "_gia", gia)
+    assert (ban.chay("lap", "--mo-phong", "--tiep") == ban.chay("kiem") == 0 and not gia.called) != sai

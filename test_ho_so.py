@@ -1106,7 +1106,9 @@ def test_chung_tu_nguoi_go(m, tep, dan, sai):
 def test_cam_ghi_cung_goc_drive(nho, monkeypatch, chep, sai):
     bot, drive, _ = nho
     lv = drive.parent / "khac"
-    monkeypatch.setenv("BO_NHO_DRIVE", str(drive))
+    # Truyền Drive riêng cho chep để chốt ghi chung không che lỗi thiếu goc_drive.
+    mac_dinh = bot / "gia" / "kho" if chep else drive
+    monkeypatch.setenv("BO_NHO_DRIVE", str(mac_dinh))
     try:
         if chep:
             chep_nho.chep(bot, drive, lv, du_trong_drive=0)
