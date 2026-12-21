@@ -105,7 +105,7 @@ def do_lanh(bang):
         if bang:
             with (Path(tam) / "phan-xa.json").open("xb") as f:
                 f.write(bang.read_bytes())
-        o = dict(session_id=str(uuid.uuid4()), cwd=tam, hook_event_name=SU_KIEN, prompt="a " * 25600)
+        o = dict(session_id=str(uuid.uuid4()), cwd=tam, hook_event_name=SU_KIEN, prompt="abc def\n" * 6400)
         raw = json.dumps(o).encode()
         lenh = nhom(bool(bang))["hooks"][0]
         t = time.perf_counter()

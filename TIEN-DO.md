@@ -31,8 +31,10 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 - CI thêm 44 ca cố ý sai và 28 đột biến. Kỹ năng đã dùng gồm orchestration và thuy-coi-bo-nho-tra-hoi-thoai.
 - Bổ sung bốn tệp vào phép quét Drive. Đột biến bỏ giới hạn 64 KiB từng sống vì JSON bị cắt dở,
   nay dùng JSON hợp lệ đệm trắng tới 65.537 byte. Windows CI từng mất 311,7 ms gồm khởi động.
-  CI đo xử lý 50 KiB trong tiến trình dưới 300 ms. Lệnh --do-lanh vẫn kiểm cả khởi động dưới 300 ms
-  trên máy cài (đo lại 4b với bảng thử thứ hai được 79,0 ms).
+  Một lượt khác gồm ghi trạng thái mất 622 ms dù chưa tính khởi động. CI đo lọc và dò 50 KiB dưới
+  300 ms, thử toàn lượt dưới 2 giây theo cấu hình. Lệnh --do-lanh vẫn kiểm cả khởi động dưới 300 ms
+  trên máy cài (đo lại 4b với bảng thử thứ hai được 79,0 ms). Đổi mẫu đo sang 6.400 dòng để
+  không bị loại cả đoạn dài, kết quả 4a 118,2 ms và 4b 125,9 ms.
 
 ## Trạng thái
 

@@ -157,13 +157,18 @@ def test_ra(tmp_path, doi):
 
 
 def test_50k(tmp_path):
-    bang(tmp_path)
-    # Trên runner dùng chung đo xử lý đủ một lượt. Khởi động lạnh đo riêng bằng --do-lanh trên máy cài.
-    raw = json_tin(prompt="giấy trắng\n".encode().ljust(50 * 1024).decode())
+    ds = nhac.nap(bang(tmp_path))
+    # Đo riêng lọc và dò 50 KiB, không tính fsync của ổ runner. Toàn lượt có cả khởi động bên dưới.
+    raw = json_tin(prompt="giấy trắng\n".encode().ljust(50 * 1024, b"x").decode())
     t = time.perf_counter()
-    chu = nhac.xu_ly(nhac.doc_json(raw), True)
+    chu = nhac.loi_nguoi(nhac.doc_json(raw)["prompt"])
+    ma, tep = nhac.do(chu, ds)
     assert time.perf_counter() - t < 0.300
-    assert chu.endswith("\nD:/b.md")
+    assert ma == ["b"] and tep == ["D:/b.md"]
+    t = time.perf_counter()
+    r = chay(raw, "--phan-xa")
+    assert time.perf_counter() - t < 2
+    assert json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"].endswith("\nD:/b.md")
 
 
 @pytest.mark.parametrize("goc", [{}, {"hooks": {}}, {"hooks": {"UserPromptSubmit": []}},
