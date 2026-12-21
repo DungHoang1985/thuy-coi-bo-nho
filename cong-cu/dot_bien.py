@@ -15,6 +15,19 @@ GOC = pathlib.Path(__file__).resolve().parent.parent
 
 # (tệp, đoạn gốc, đoạn đột biến, -k chọn ca thường[, tệp phép thử; mặc định test_sua_kiem_mu.py])
 DOT_BIEN = [
+    ('an_toan.py', 'if not TEN_TAM.fullmatch(os.path.basename(str(p))):', 'if False:', 'chan_xoa', 'test_kiem_toan.py'),
+    ('an_toan.py', 'if tam in xong or not TEN_TAM.fullmatch(os.path.basename(tam)):', 'if False:', 'chan_don', 'test_kiem_toan.py'),
+    ('an_toan.py', 'if (bam2, n2) != (bam, n):', 'if False:', 'doc_lai_dich', 'test_kiem_toan.py'),
+    ('an_toan.py', 'if (truoc.st_size, truoc.st_mtime_ns) != (sau.st_size, sau.st_mtime_ns) or n != truoc.st_size:', 'if False:', 'bam_dang_doi', 'test_kiem_toan.py'),
+    ('tra.py', 'if cuoi < dau:', 'if False:', 'ngay_nguoc', 'test_kiem_toan.py'),
+    ('chung.py', 'if unicodedata.category(c) != "Mn"', '', 'dau_to_hop', 'test_kiem_toan.py'),
+    ('goi.py', 'if khoa not in dc["nguon_vang"] or dc["danh_muc_trong"]:', 'if False:', 'nhan_vang', 'test_kho_drive.py'),
+    ('goi.py', 'if not kho.tot or dm._q', 'if not kho.tot and dm._q', 'nhan_lich_su_kho', 'test_kho_drive.py'),
+    ('test_kho_drive.py', 'if f.attr in _PHUONG_THUC', 'if True', 'quet_bat_duoc_thao_tac_pha', 'test_kho_drive.py'),
+    ('cong-cu/kiem_tang_them.py', ' - sau.keys() - tam', ' - sau.keys()', 'don_hop_le', 'test_kiem_toan.py'),
+    ('cong-cu/kiem_rieng_tu.py', 'elif loai == "blob":', 'elif False:', 'lich_su_day', 'test_kiem_toan.py'),
+    ('cong-cu/cai_hook.py', 'dich = ch.settings_claude', 'dich = None', 'main_cau_hinh', 'test_kiem_toan.py'),
+    ('cong-cu/dot_bien.py', 'if moc.' 'returncode:', 'if False:', 'moc_do', 'test_kiem_toan.py'),
     ("cong-cu/cai_hook.py", "if not re.fullmatch(", "if False and not re.fullmatch(", "go_tu_choi", "test_hook.py"),
     ("cong-cu/cai_hook.py", "Path(python).is_absolute()", "True", "go_tu_choi", "test_hook.py"),
     ("cong-cu/cai_hook.py", "Path(script).is_absolute()", "True", "go_tu_choi", "test_hook.py"),
@@ -549,6 +562,8 @@ DOT_BIEN = [
     ("cong-cu/goi_nho.py", 'tep[CHINH], nc.bam(hien)',
      'tep[CHINH], None', "test_mo_phong", "test_goi_nho.py"),
     # Kiểm toán lõi tại f745cb0
+    ("cong-cu/kiem_rieng_tu.py", "if co_du_lieu_rieng(s):", "if MAU.search(s):",
+     "lich_su_day", "test_kiem_toan.py"),
     ("loc.py", "re.escape(x) for x in goc.split", "x for x in goc.split",
      "lich_ho_so", "test_chi_muc_loi.py"),
     ("cong-cu/kiem_rieng_tu.py", " or MAU.search(gon)", "", "tai_khoan_regex", "test_rieng_tu.py"),
@@ -587,6 +602,18 @@ def main():
         (tam / "cong-cu").mkdir()
         for p in [*GOC.glob("*.py"), *GOC.glob("cong-cu/*.py")]:
             shutil.copyfile(p, tam / p.relative_to(GOC))  # bản sao trong thư mục tạm
+        # Cùng thư mục, bộ lọc và tùy chọn với các lượt sau. Gộp bộ lọc theo tệp.
+        nhom = {}
+        for _, _, _, k, *tep_thu in DOT_BIEN:
+            nhom.setdefault((tep_thu or ["test_sua_kiem_mu.py"])[0], set()).add(f"({k})")
+        for tep, bo_loc in nhom.items():
+            loc = " or ".join(sorted(bo_loc))
+            moc = subprocess.run([sys.executable, "-B", "-X", "utf8", "-m", "pytest", "-q", "-p", "no:cacheprovider",
+                                  tep, "-k", f"({loc}) and not sai"], cwd=tam, capture_output=True,
+                                 text=True, encoding="utf-8", timeout=300)
+            if moc.returncode:
+                print(f"Mốc gốc lỗi ở {tep}", moc.stdout[-1500:], moc.stderr[-500:])
+                return 2
         song = 0
         for tep, cu, moi, k, *tep_thu in DOT_BIEN:
             dich = tam / tep

@@ -174,7 +174,8 @@ khi bản lưu cũ trong `hoi-thoai/` vắng, hỏng hay cụt.
 
 ## Giữ phiên Claude trên máy
 
-Công cụ KHÔNG ghi `~/.claude/settings.json`. `--kiem-giu-phien [N]` (mã ở `cau_hinh_claude.py`) chỉ đọc
+Riêng lệnh cài hoặc gỡ của `cai_hook.py` với `--cau-hinh-chung` ghi `~/.claude/settings.json`
+sau khi sao lưu vào `sao-luu/` và kiểm băm. `--kiem-giu-phien [N]` (mã ở `cau_hinh_claude.py`) chỉ đọc
 `cleanupPeriodDays`: thiếu, không phải số nguyên (kể cả `true`) hay nhỏ hơn N thì in cảnh báo, mã ra 1.
 Lượt đồng bộ thường cũng kiểm và ghi cảnh báo vào `trang-thai.json` (`canh_bao_giu_phien`). Sửa thì sửa tay.
 
@@ -296,3 +297,30 @@ Giới hạn đã biết:
   anh và của Thủy Còi giống hệt nhau về cấu trúc, nên chỉ chặn được theo mẫu đầu tin (xem đầu `loc.py`).
 - Câu anh trả lời hộp hỏi `AskUserQuestion` nằm trong kết quả công cụ nên bị lọc.
 - Đoạn anh dán trong Orca không có thẻ đánh dấu nên được tính như lời gõ.
+
+## Xác nhận sau khi kiểm kho
+
+Chạy `python dong-bo.py --kiem` trước. Hai lệnh sau chạy riêng và ghi thời gian, gốc kho,
+đối tượng và lý do vào bảng `xac_nhan` trong danh mục cục bộ. Nếu còn lỗi khác ngoài
+hai loại dưới đây, xử lý lỗi trước. Mã trả về phản ánh lần kiểm lại sau xác nhận.
+
+- Khi mất danh mục, ưu tiên khôi phục bản sao. Nếu phải tạo lại, chạy `--chep` để nhận
+  gói rồi tự đối chiếu toàn bộ lịch sử với nguồn độc lập. Chỉ khi chắc chắn đủ mới chạy
+  `python dong-bo.py --da-doi-chieu-lich-su --ly-do "căn cứ đối chiếu"`. Lệnh ghi nhận
+  xác nhận của chủ kho và danh sách tên gói đã kiểm. Máy không thể phát hiện gói đã
+  mất cả trên Drive lẫn trong danh mục mới nếu không còn dấu vết.
+- Với `nguon_vang`, dùng `python dong-bo.py --xac-nhan-vang KHOA --ly-do "lý do lưu trữ"`
+  cho từng khóa báo vắng sau khi kiểm tra. Chỉ áp dụng cho bản có cùng băm đã lưu.
+  Mất gói, thiếu phần đuôi hay phiên bản mới vẫn báo.
+
+## Quét riêng tư trước khi đẩy
+
+Tùy chọn bật bằng `git config --local core.hooksPath .githooks` khi chưa dùng thư mục
+hook riêng. Nếu đã có hook, tích hợp lệnh trong `.githooks/pre-push` vào hook hiện tại
+và cấp cùng dữ liệu đầu vào của Git cho cả hai. Cần Python trên PATH. Gỡ thiết lập
+vừa bật bằng `git config --local --unset core.hooksPath`.
+
+Hook duyệt từng commit mới trong khoảng Git sắp đẩy, kể cả tệp đã xóa ở commit sau.
+Với nhánh mới, hook bỏ qua lịch sử đã biết qua các nhánh theo dõi của remote đó.
+Hook kiểm tên và mẫu nội dung, không kiểm thông tin tác giả. Vẫn tự đọc diff và dùng
+email noreply trước khi commit. CI tiếp tục quét sau khi đẩy.

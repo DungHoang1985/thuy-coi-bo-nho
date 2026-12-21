@@ -342,7 +342,7 @@ def _dang_do(moc):
         return None, bam
     cho, _, du = du.partition(b"\n")
     buoc, _, bot = du.partition(b"\n")
-    can(buoc.isdigit(), "mốc chờ hỏng")
+    can(re.fullmatch(rb"[0-9]+", buoc), "mốc chờ hỏng")
     if cho == nc.doc_tep(moc)[0]:
         return None, bam
     return (cho, int(buoc), bot), bam
