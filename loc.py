@@ -40,9 +40,10 @@ Thư tác tử: «[Agent mail…]» kèm «Subject:» / «──── From:» t
 Lịch Orca (so nội dung với prompt lịch, ở chi_muc.py) chỉ áp cho tin không có bằng chứng người gõ
   (bang_chung_nguoi): claude-desktop có origin=human, hoặc tin kênh Telegram thì giữ dù trùng chữ.
 """
+import os
 import re
 
-PHIEN_BAN_LUAT = 11
+PHIEN_BAN_LUAT = 12
 
 _DAU_KHOI = (
     "[Orca:", "[Orca rules update", "[Your ", "[You have ", "[Since your last message",
@@ -78,8 +79,10 @@ _GIAO_VIEC = re.compile(
 # chỉ áp cho terminal (cli/codex): đầu lời giao việc dạng tiêu đề, không có tên bot
 _TAC_TU_GO = re.compile(
     r"^Hạn mức (Codex|Claude) đã đặt lại|"
-    r"^(Kiểm mù( HẸP)? PR #|SOÁT PR #|XÁC NHẬN HẸP|Xác nhận hẹp |Review( vòng \d+)? PR #)|"
     r"^[^\n]{0,120}Đọc và làm theo [^\n]{0,80}thuy-coi[/\\]giao-viec"
+)
+_TIEU_DE_WORKER = re.compile(
+    r"^(Kiểm mù( HẸP)? PR #|SOÁT PR #|XÁC NHẬN HẸP|Xác nhận hẹp |Review( vòng \d+)? PR #)"
 )
 # áp cho MỌI nguồn như nhau: tên bot mở đầu (một ký tự lạ đứng trước: lặp phím của orca terminal send)
 _TEN_BOT_DAU = re.compile(r"^.?(Thủy Còi|Điều phối)\b")
@@ -106,10 +109,19 @@ def la_loi_giao_worker(chu):
 _CAU_THU = re.compile(r"^Một cộng một bằng mấy\?$")
 _MOI_TRUONG_THU = re.compile(r"(?i)[/\\](Temp|ket-qua-thu|thu-lam-am|[\w.-]*phien-cache[\w.-]*)([/\\]|$)")
 _LENH_GIT_BASH = re.compile(r"^C:/Program Files/Git/[\w-]+$")  # "/clear" bị Git Bash đổi thành đường dẫn
-_LICH = re.compile(
-    r"^(<scheduled-task|Làm (đúng theo hướng dẫn|Đợt \d+) trong (tệp )?(automations/|C:[/\\]Users[/\\]Admin[/\\]\.orca)|"
-    r"Look around: find what is waiting)"
-)
+
+
+def _mau_lich(nha):
+    # Chỉ nhận lịch của đúng hồ sơ đang chạy, kể cả tên có ký tự đặc biệt.
+    goc = nha.replace("\\", "/").rstrip("/") + "/.orca"
+    orca = r"[/\\]".join(re.escape(x) for x in goc.split("/"))
+    return re.compile(
+        r"^(<scheduled-task|Làm (đúng theo hướng dẫn|Đợt \d+) trong (tệp )?(automations/|"
+        rf"(?i:{orca})(?=[/\\]|$))|Look around: find what is waiting)"
+    )
+
+
+_LICH = _mau_lich(os.path.expanduser("~"))
 _HEN_GIO = re.compile(r"^\[Orca: it is \d{4}-\d\d-\d\dT[^\]]*the time you were asked to act at", re.M)
 _CHAY_LICH = re.compile(r"^\[Orca sent this automation run", re.M)
 _NHAC = re.compile(r"<system-reminder>.*?</system-reminder>", re.S)
@@ -256,7 +268,7 @@ def _luat_may(chu, noi, cwd="", worker=False):
         return "giao_viec"
     if _LENH_GIT_BASH.match(chu):
         return "lenh"
-    if noi in ("cli", "codex") and _TAC_TU_GO.match(chu):
+    if noi in ("cli", "codex") and (_TAC_TU_GO.match(chu) or (worker and _TIEU_DE_WORKER.match(chu))):
         return "giao_viec"
     if _CAU_THU.match(chu) and _MOI_TRUONG_THU.search(cwd or ""):
         return "phien_thu"

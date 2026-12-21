@@ -99,10 +99,11 @@ def test_lich_su_day(monkeypatch, nguoc):
             return b"moi\ntrung"
         if lenh == "ls-tree":
             return b"100644 blob " + args[-1].encode() + b"\tghi.md\0"
-        return b"gh" + b"p_" + b"a" * 25 if args[-1] == "trung" else b""
+        mau = rb"[/\\]".join([b"Q:", b"Users", b"TenGia", rb"\.orca"])
+        return b"gh" + b"p_" + b"a" * 25 + b"\n" + mau if args[-1] == "trung" else b""
 
     monkeypatch.setattr(kiem_rieng_tu, "git", git)
-    assert (kiem_rieng_tu.truoc_day(["a moi b cu"], "origin") == ["trung ghi.md:1"]) != nguoc
+    assert (kiem_rieng_tu.truoc_day(["a moi b cu"], "origin") == ["trung ghi.md:1", "trung ghi.md:2"]) != nguoc
 
 
 def test_main_cau_hinh(tmp_path, monkeypatch, nguoc):

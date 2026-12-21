@@ -1764,12 +1764,12 @@ _HAM = set("""
 Bai Chung DangDoi DanhMuc FileExistsError HoSo KetQuaGoi Kho LoiChep LoiDauRa LoiDoiSo LoiDoiTen LoiLienKet
 LoiNho OSError So SystemExit ThieuZstd ValueError _DinhDanh _DocBam _DocGioiHan _bam_dau _bam_tep _ban_ke_moi
 _ban_ke_trong_goi _bo_mo_dau _bo_than_tran _cac_dong _chay _chu _chu_codex _chu_cua _chu_cua_codex _chu_tu_do
-_chuyen _co_cum _con_lai _con_nguyen _cong_bo _da_ghi_khop _dang_ghi_hop_le _dau_tep _dau_trung _dich_gop_cuoi
+_chuyen _co_cum _con_lai _con_nguyen _cong_bo _da_ghi_khop _dang_do _dang_ghi_hop_le _dau_tep _dau_trung _dich_gop_cuoi
 _do _doc _doc_anh_xa _doc_kho _doc_luot _doc_muc _doi_ten_khong_de _don_lam _don_tam_sot _dong_goi _dong_orca
 _dong_tar _dua_len _dung_kieu _duong_cu _forget _gh_json _ghi _ghi_manifest _ghi_trang_thai _gia _gio_cuoi
 _giu_nguon _gom_cay _gom_tep _gon _gop _het_dong_cuoi _het_than _het_thu _hop_le _json _json_bytes
 _khoa_an_toan _khoi_bai _kiem_bot_orca _kiem_goi _kiem_tar _kiem_ten_orca _kiem_zst _la_lien_ket _lay
-_lech_vong_doi _loi_anh_tren_item _loi_doc_phien _loi_orca _loi_tu_phien _luat_may _luot _luu_bang _ma _ma_ke
+_lech_vong_doi _loi_anh_tren_item _loi_doc_phien _loi_orca _loi_tu_phien _luat_may _luot _luu_bang _ma _ma_ke _mau_lich
 _mo_chi_muc _mo_coi_da_co _mo_de_ghi _mo_dong _moc_chua _moi_ban _mong _nam_duoi _ngay_tep _nguon_gap
 _nguyen_van _nhan_lich_cu _nhat_ky _noi_dung _noi_dung_kho _noi_dung_tep _phep_thu_chay _ra_khoi_loi _so_tam
 _tao_moi _ten_ho_so _ten_hop_le _tep_moi _them_dong _tho _thu_hoi_mo_coi _thu_muc_lam _thuc _tim_hoi
@@ -1812,9 +1812,10 @@ re.fullmatch re.match re.search re.split re.sub repr reversed round sao_luu set 
 sorted stat.S_ISLNK str sua sum super sys.executable.lower sys.exit sys.path.insert sys.stdin.buffer.read
 sys.stdout.buffer.flush sys.stdout.buffer.write tac_tu_ky_ten tach tam_duoc_don tao_parser tarfile.TarInfo
 tempfile.TemporaryDirectory tempfile.mkdtemp ten_bi_loai ten_la ten_manifest tep_la_tren_drive tep_phien that
-theo_ngay thong_tin tieu_de tieu_de_luu tim time.monotonic time.perf_counter time.time time.time_ns trich
+theo_ngay thong_tin tieu_de tieu_de_luu tim time.monotonic time.perf_counter time.sleep time.time time.time_ns trich
 truoc_day tuple type types.SimpleNamespace unicodedata.category unicodedata.normalize utc uuid.uuid4
 van_ban_mang xac_minh zip
+_sach_unicode _tiep co_du_lieu_rieng
 """.split())
 _PHUONG_THUC = set("""
 __init__ __new__ _ghi _nhap_cu _q add add_argument add_mutually_exclusive_group add_parser add_subparsers

@@ -32,7 +32,7 @@ TEN = "du-an-thu--viec-mot"
 
 
 def _tin_cl(chu, uid, ts="2026-06-14T03:00:00Z"):
-    return json.dumps({"type": "user", "entrypoint": "cli", "uuid": uid, "timestamp": ts,
+    return json.dumps({"type": "user", "entrypoint": "claude-desktop", "origin": {"kind": "human"}, "uuid": uid, "timestamp": ts,
                        "message": {"role": "user", "content": chu}}, ensure_ascii=False) + "\n"
 
 
@@ -48,8 +48,8 @@ class Moi:
         self.phien = tmp / "phien"
         db = chi_muc.mo_db(str(self.db))
         db.executemany("INSERT INTO tin(uuid,khoa,ts,goc,kd,nguon) VALUES(?,?,?,?,?,?)", [
-            ("a1", K1, "2026-06-14T03:00:00Z", CAU_1, "", ""),
-            ("a2", K2, "2026-06-14T04:00:00Z", CAU_2, "", "")])
+            ("a1", K1, "2026-06-14T03:00:00Z", CAU_1, "", chi_muc.NGUOI),
+            ("a2", K2, "2026-06-14T04:00:00Z", CAU_2, "", chi_muc.NGUOI)])
         db.commit()
         db.close()
         self.gh = {}
@@ -442,9 +442,9 @@ def test_khoi_tao_lai_can_xac_nhan(m, sai):
 
 
 def _sao_luu(m):
-    (m.tmp / "drive").mkdir(exist_ok=True)
-    chep_nho.chep(m.bot, m.tmp / "drive", m.lv, du_trong_drive=0, bay_gio=datetime(2026, 6, 15, 1, 0, 0))
-    return str(_goi_nho(m.tmp / "drive")[0])
+    (m.tmp / "dong-bo" / "drive").mkdir(parents=True, exist_ok=True)
+    chep_nho.chep(m.bot, m.tmp / "dong-bo" / "drive", m.lv, du_trong_drive=0, bay_gio=datetime(2026, 6, 15, 1, 0, 0))
+    return str(_goi_nho(m.tmp / "dong-bo" / "drive")[0])
 
 
 def test_khoi_tao_lai_ban_ke_con_tot(m, sai):
@@ -670,8 +670,8 @@ def nho(tmp_path):
     (lv / "so-dong").mkdir(parents=True)
     (lv / "so-dong" / "x.json").write_text("{}", encoding="utf-8")
     (lv / nc.TEN_NGUON_XAC_MINH).write_text('{"muc": []}', encoding="utf-8")
-    (tmp_path / "drive").mkdir()
-    return bot, tmp_path / "drive", lv
+    (tmp_path / "dong-bo" / "drive").mkdir(parents=True)
+    return bot, tmp_path / "dong-bo" / "drive", lv
 
 
 def _goi_nho(drive):
@@ -1084,3 +1084,37 @@ def test_chep_nho_nha_khoa_ho_so_khi_tai_len(nho, monkeypatch, sai):
     monkeypatch.setattr(chep_nho.an_toan, "tao_moi", tai_len)
     chep_nho.chep(bot, drive, lv, du_trong_drive=0)
     assert (ghi_duoc == [True]) != sai
+
+
+@pytest.mark.parametrize("tep", [False, True])
+@pytest.mark.parametrize("dan", [False, True])
+def test_chung_tu_nguoi_go(m, tep, dan, sai):
+    m.tao()
+    if tep:
+        tin = json.loads(_tin_cl(f"<pasted_content>{CAU_1}</pasted_content>" if dan else CAU_1, "gia"))
+        if not dan:
+            tin.update(entrypoint="cli", origin=None)
+        m.phien_tep(K_MOI, json.dumps(tin) + "\n")
+    else:
+        with chi_muc.mo_db(str(m.db)) as db:
+            db.execute("UPDATE tin SET goc=?,nguon=? WHERE khoa=?",
+                       ("[dán] " + CAU_1 if dan else CAU_1, chi_muc.NGUOI if dan else "", K1))
+    assert (_chot(m, nguon="phien:" + (K_MOI if tep else K1)) == 1) != sai
+
+
+@pytest.mark.parametrize("chep", [True, False])
+def test_cam_ghi_cung_goc_drive(nho, monkeypatch, chep, sai):
+    bot, drive, _ = nho
+    lv = drive.parent / "khac"
+    # Truyền Drive riêng cho chep để chốt ghi chung không che lỗi thiếu goc_drive.
+    mac_dinh = bot / "gia" / "kho" if chep else drive
+    monkeypatch.setenv("BO_NHO_DRIVE", str(mac_dinh))
+    try:
+        if chep:
+            chep_nho.chep(bot, drive, lv, du_trong_drive=0)
+        else:
+            nc.ngoai_drive(lv)
+        chan = False
+    except nc.LoiNho as e:
+        chan = "lồng nhau" in str(e)
+    assert (chan and not lv.exists()) != sai

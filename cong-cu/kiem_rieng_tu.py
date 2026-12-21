@@ -32,6 +32,12 @@ MAU = re.compile("|".join([
 DUOI_CHU = (".py", ".md", ".yml", ".yaml", ".txt", ".json", ".toml", ".cfg", ".ini")
 
 
+def co_du_lieu_rieng(dong):
+    # Đường dẫn viết trong regex có thể dùng lớp ký tự thay dấu phân cách.
+    gon = dong.replace(r"[/\\]", "/").replace(r"[\\/]", "/").replace(r"\.", ".")
+    return MAU.search(dong) or MAU.search(gon)
+
+
 def quet(goc):
     goc = Path(goc)
     tep = subprocess.run(["git", "-C", str(goc), "ls-files", "-z"], capture_output=True,
@@ -40,7 +46,7 @@ def quet(goc):
     for t in tep:
         if t.endswith(DUOI_CHU):
             for i, dong in enumerate((goc / t).read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-                if MAU.search(dong):
+                if co_du_lieu_rieng(dong):
                     loi.append(f"{t}:{i}")
     return loi
 
@@ -70,7 +76,7 @@ def truoc_day(dong, remote):
                     loi.append(f"{ma[:10]} {t}: tệp dữ liệu")
                 elif loai == "blob":
                     for i, s in enumerate(git("cat-file", "blob", oid).decode("utf-8", "replace").splitlines(), 1):
-                        if MAU.search(s):
+                        if co_du_lieu_rieng(s):
                             loi.append(f"{ma[:10]} {t}:{i}")
     return loi
 

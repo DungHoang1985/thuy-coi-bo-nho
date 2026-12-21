@@ -30,7 +30,7 @@ class Moi:
         self.db = self.lv / "chi-muc.db"
         db = chi_muc.mo_db(str(self.db))
         db.executemany("INSERT INTO tin(uuid,khoa,ts,goc,kd,nguon) VALUES(?,?,?,?,?,?)",
-                       [(f"t{i}", K[i], "2026-06-01T03:00:00Z", CAU[i], "", "") for i in range(6)])
+                       [(f"t{i}", K[i], "2026-06-01T03:00:00Z", CAU[i], "", chi_muc.NGUOI) for i in range(6)])
         db.commit()
         db.close()
         self.gh = {}
@@ -552,9 +552,9 @@ def test_ghi_vao_bai_da_gop(m, sai):
 # ---- Neon VỪA 2: khoi-tao-lai cho sổ
 def _goi_so(m):
     import chep_nho
-    (m.tmp / "drive").mkdir(exist_ok=True)
-    chep_nho.chep(m.bot, m.tmp / "drive", m.lv, du_trong_drive=0)
-    return str(sorted((m.tmp / "drive" / "nho" / "bot-thu").glob("nho-*.tar.zst"))[0])
+    (m.tmp / "dong-bo" / "drive").mkdir(parents=True, exist_ok=True)
+    chep_nho.chep(m.bot, m.tmp / "dong-bo" / "drive", m.lv, du_trong_drive=0)
+    return str(sorted((m.tmp / "dong-bo" / "drive" / "nho" / "bot-thu").glob("nho-*.tar.zst"))[0])
 
 
 def test_khoi_tao_lai_so(m):

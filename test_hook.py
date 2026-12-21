@@ -27,7 +27,7 @@ BANG = {"a": ("bản vẽ đẹp", "D:/a.md"), "b": ("giấy trắng", "D:/b.md"
 @pytest.fixture(autouse=True)
 def tam(tmp_path, monkeypatch):
     monkeypatch.setenv("BO_NHO_LAM_VIEC", str(tmp_path))
-    monkeypatch.setenv("BO_NHO_DRIVE", str(tmp_path.parent / "drive-gia"))
+    monkeypatch.setenv("BO_NHO_DRIVE", str(tmp_path.parent / "drive-gia" / "kho"))
 
 
 def bang(p, ds=BANG):
