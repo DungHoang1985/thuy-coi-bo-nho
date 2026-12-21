@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import unicodedata
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -53,7 +54,7 @@ def doi(request):
 
 
 @pytest.mark.parametrize("raw", [b"", b"{", b"\xff", b"x" * (3 << 20), json_tin(prompt="á" * 30720),
-                                 json_tin(cwd="x" * 66000), json_tin(prompt=" "), json_tin(prompt=123),
+                                 json_tin().ljust(65537), json_tin(prompt=" "), json_tin(prompt=123),
                                  json_tin(hook_event_name="Stop"), json_tin(session_id=None),
                                  json_tin(prompt="[phien-cache] tự động"), json_tin(prompt="=== TASK ===\nabc"),
                                  json_tin(prompt="[Agent mail]\nSubject: thử\nabc"),
@@ -157,7 +158,12 @@ def test_ra(tmp_path, doi):
 
 def test_50k(tmp_path):
     bang(tmp_path)
-    cai.do_lanh(tmp_path / "phan-xa.json")
+    # Trên runner dùng chung đo xử lý đủ một lượt. Khởi động lạnh đo riêng bằng --do-lanh trên máy cài.
+    raw = json_tin(prompt="giấy trắng\n".encode().ljust(50 * 1024).decode())
+    t = time.perf_counter()
+    chu = nhac.xu_ly(nhac.doc_json(raw), True)
+    assert time.perf_counter() - t < 0.300
+    assert chu.endswith("\nD:/b.md")
 
 
 @pytest.mark.parametrize("goc", [{}, {"hooks": {}}, {"hooks": {"UserPromptSubmit": []}},
