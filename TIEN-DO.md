@@ -1,12 +1,27 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 03:22 ngày 22/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 04:26 ngày 22/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
 Kỹ năng nên gọi: update-config (việc 4), thuy-coi-bo-nho-chay-luot, thuy-coi-bo-nho-tra-hoi-thoai, orchestration (giao việc, kiểm mù),
 orca-cli, skill-creator (sửa skill), lap-pdx-skill (đề xuất skill dùng chung), security-review (trước khi đẩy
 thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
+
+## Kiểm toán lõi từ f745cb0 ngày 22/12/2026
+
+Đối chiếu mã xác nhận cả sáu phát hiện. Nhánh tra-no-kiem-toan-loi xử lý các điểm sau.
+
+- VỪA 3 thay nửa UTF-16 lẻ bằng U+FFFD khi đọc JSON, giữ nguyên tệp gốc.
+- VỪA 2 chỉ lọc tiêu đề soát trong phiên worker. Luật 12 sẽ quét lại khi đủ bản.
+- VỪA 4 nguồn phien phải có dấu người dùng theo bộ lọc và không phải đoạn dán, cả ở SQLite
+  lẫn tệp gốc. Tin CLI, Orca, Codex thiếu dấu này vẫn tra được nhưng không đủ chứng minh quyết định.
+- VỪA 5 thêm mốc chờ, lap --tiep, kiểm chủ đề mồ côi và thử lại khi tệp cuối bận.
+- Nợ đích đối chiếu tên và ID bot.json với danh sách Orca, chặn tên nhập nhằng.
+- VỪA 6 chặn ghi trong toàn gốc Drive ở cả ghi chung và chép nhớ.
+
+Đã thử hẹp trên dữ liệu giả. Chờ CI và Duet kiểm mù đúng SHA. Chưa áp thật. Nợ định dạng
+hậu tố nguồn và thử --fact= trên Orca thật vẫn còn. Các điểm kiểm toán khác thuộc phần riêng.
 
 ## Trả nợ nhẹ trên nhánh tra-no-nhe ngày 22/12/2026
 

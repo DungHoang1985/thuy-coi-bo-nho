@@ -12,6 +12,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 import unicodedata
 from datetime import datetime
 from pathlib import Path
@@ -225,11 +226,16 @@ def kiem(that, ho_so, truoc, cho=None):
         can(thuc == dich, f"{ten}: thiếu, thừa, đổi chữ, sai thứ tự hoặc sai đích")
         dem.update(nc.chuan(x) for x in thuc)
     can(all(dem[d] == n for d, n in goc_dem.items()), "bội số dòng gốc đã thay đổi")
+    lien_ket = set()
     for du in tep.values():
         for d in ma_dong(du).values():
             for link in re.findall(r"\]\((memory/[^)]*)\)", d):
                 duong(link)
+                lien_ket.add(link)
                 can(link in tep or (that / link).is_file(), f"liên kết hỏng: {link}")
+    for p in (that / "memory").iterdir():
+        if p.is_file() and p.suffix.lower() == ".md":
+            can("memory/" + p.name in lien_ket, f"chủ đề mồ côi: {p.name}")
     return goc, tep, chuyen, bang
 
 
@@ -264,7 +270,7 @@ def _loi_orca(e):
     return type(e).__name__
 
 
-def _kiem_bot_orca(ten_orca):
+def _kiem_bot_orca(ten_orca, that):
     try:
         r = subprocess.run(["orca", "bot", "list", "--json"], check=True, capture_output=True, timeout=30)
     except (OSError, subprocess.SubprocessError) as e:
@@ -276,8 +282,16 @@ def _kiem_bot_orca(ten_orca):
         raise nc.LoiNho("không đọc được danh sách bot Orca") from e
     bots = (du.get("result", {}).get("bots")
             if isinstance(du, dict) and du.get("ok") is True and isinstance(du.get("result"), dict) else None)
-    if isinstance(bots, list) and any(isinstance(b, dict) and b.get("name") == ten_orca for b in bots):
-        return
+    if isinstance(bots, list):
+        trung = [b for b in bots if isinstance(b, dict) and isinstance(b.get("name"), str)
+                 and nc.chuan(b["name"]).casefold() == nc.chuan(ten_orca).casefold()]
+        if len(trung) == 1 and trung[0]["name"] == ten_orca:
+            meta = json.loads(doc(that / "bot.json"))
+            ma = trung[0].get("id")
+            can(isinstance(meta, dict) and isinstance(ma, str) and ma.strip()
+                and meta.get("id") == ma and meta.get("name") == ten_orca,
+                "bot Orca không khớp bot.json trong thư mục đích")
+            return ma
     if isinstance(bots, list) and any(isinstance(item, dict) and isinstance(item.get("name"), str)
                                       and nc.chuan(item["name"]) == nc.chuan(ten_orca) for item in bots):
         raise nc.LoiNho("Tên khác dạng Unicode hoặc khoảng trắng. Chép đúng tên từ orca bot list, chưa ghi gì")
@@ -294,6 +308,8 @@ def _forget(ten_orca, fact):
 def _nhat_ky(sao, i, tong, ma):
     """Một tệp mỗi lệnh. Mã dòng trỏ vào bản sao, kể cả nhóm trùng."""
     p = sao.with_suffix(f".forget-{i}.json")
+    if p.exists():  # giữ nguyên nhật ký lần gọi bị ngắt
+        p = sao.with_suffix(f".forget-{i}-{time.time_ns()}.json")
     buoc = f"forget {i}/{tong}"
     print(f"{buoc}: {p.name}", file=sys.stderr, flush=True)
     cho = json.dumps(dict(dong=ma, tong=tong, xong=False)).encode()
@@ -320,6 +336,35 @@ def _tao_moi(nguon, dich, du):
     an_toan.tao_moi(nguon, nc.bam(du), len(du), dich)
 
 
+def _dang_do(moc):
+    du, bam = nc.doc_tep(moc.with_suffix(".cho"))
+    if du is None:
+        return None, bam
+    cho, _, du = du.partition(b"\n")
+    buoc, _, bot = du.partition(b"\n")
+    can(buoc.isdigit(), "mốc chờ hỏng")
+    if cho == nc.doc_tep(moc)[0]:
+        return None, bam
+    return (cho, int(buoc), bot), bam
+
+
+def _tiep(p, goc, dich, bo, buoc):
+    """Mốc ghi trước lệnh i. Máy có thể dừng ngay trước hoặc ngay sau lệnh."""
+    hien = doc(p)
+    can(0 <= buoc <= len(bo), "sai bước trong mốc chờ")
+    if buoc == len(bo) and hien == dich:
+        return hien, [], []
+    ds = list(bo)
+    for da_xong in (buoc, buoc - 1):
+        if da_xong < 0:
+            continue
+        da_bo = set(ds[:da_xong])
+        con = [d for d in ma_dong(goc).values() if d not in da_bo]
+        if _dong_orca(list(ma_dong(hien).values()), con) == con:
+            return hien, con, ds[da_xong:]
+    raise nc.LoiNho("MEMORY.md khác trạng thái cho phép của lượt dở")
+
+
 def lap(a, that, nhap, lv):
     p = that / CHINH
     ten_orca = None
@@ -335,7 +380,17 @@ def lap(a, that, nhap, lv):
     nc.ngoai_drive(that)
     an_toan.kiem_lien_ket(p)
     goc, tep, chuyen, bang = kiem(that, nhap, True)
-    _con_nguyen(p, goc)
+    moc = _luot(lv, that)
+    bam_cu = nc.doc_tep(moc)[1]
+    dang_do, bam_cho = _dang_do(moc)
+    if a.tiep:
+        can(dang_do, "không có lượt dở")
+        cho, buoc, bot_cu = dang_do
+        can(_doc_luot(lv, that, cho) == (goc, bang), "nháp khác lượt dở")
+        sao = lv / "sao-luu" / (cho.split()[0].decode() + ".md")
+    else:
+        can(not dang_do, "có lượt dở, dùng lap --tiep với nháp cũ")
+        _con_nguyen(p, goc)
     # Orca bỏ mọi dòng trùng. Không bao giờ dựa vào việc viết lại để cứu bản giữ.
     bo = collections.Counter(chuyen.values())
     luot = {d: (i, []) for i, d in enumerate(bo, 1)}
@@ -344,12 +399,19 @@ def lap(a, that, nhap, lv):
     cu = collections.Counter(ma_dong(goc).values())
     can(all(bo[x] == cu[x] for x in bo), "phải chuyển cả nhóm dòng trùng hoặc giữ tất cả")
     if not a.mo_phong:
-        _kiem_bot_orca(ten_orca)
-    sao = lv / "sao-luu" / f"MEMORY-{datetime.now(VN):%Y%m%d-%H%M%S-%f}.md"
-    _tao_moi(nhap / GOC, sao, goc)
-    moc = _luot(lv, that)
-    bam_cu = nc.doc_tep(moc)[1]
-    cho = _luu_bang(lv, sao, goc, bang)
+        ma_bot = _kiem_bot_orca(ten_orca, that)
+    bot = b"" if a.mo_phong else ma_bot.encode()
+    if a.tiep:
+        can(bot_cu == bot, "bot khác lượt dở")
+        hien, con, viec = _tiep(p, goc, tep[CHINH], bo, buoc)
+    else:
+        hien, con, viec = goc, list(ma_dong(goc).values()), list(bo)
+        sao = lv / "sao-luu" / f"MEMORY-{datetime.now(VN):%Y%m%d-%H%M%S-%f}.md"
+        _tao_moi(nhap / GOC, sao, goc)
+        cho = _luu_bang(lv, sao, goc, bang)
+        dau = cho + b"\n0\n" + bot
+        nc.ghi_an_toan(moc.with_suffix(".cho"), dau, bam_cho)
+        bam_cho = nc.bam(dau)
     print(f"Sao lưu: {sao}")
     for ten, du in tep.items():
         if ten != CHINH:
@@ -359,14 +421,15 @@ def lap(a, that, nhap, lv):
             else:
                 _tao_moi(nhap / ten, dich, du)
 
-    hien = goc
-    con = list(ma_dong(goc).values())
-    for fact in bo:
+    for fact in viec:
+        i, ma = luot[fact]
+        dau = cho + b"\n" + str(i).encode() + b"\n" + bot
+        nc.ghi_an_toan(moc.with_suffix(".cho"), dau, bam_cho)
+        bam_cho = nc.bam(dau)
         _con_nguyen(p, hien)
         if a.mo_phong:
             _gia(p, fact)
         else:
-            i, ma = luot[fact]
             with _nhat_ky(sao, i, len(bo), ma):
                 _forget(ten_orca, fact)
         sau = doc(p)
@@ -378,7 +441,15 @@ def lap(a, that, nhap, lv):
         if ten != CHINH:
             can(doc(that / ten) == tep[ten], f"chủ đề bị đổi: {ten}")
     can((that / LOI).is_file(), "đã mất tệp lõi")
-    nc.ghi_an_toan(p, tep[CHINH], nc.bam(hien))
+    if hien != tep[CHINH]:
+        for lan in range(3):
+            try:
+                nc.ghi_an_toan(p, tep[CHINH], nc.bam(hien))
+                break
+            except (PermissionError, nc.LoiNho) as e:
+                if lan == 2 or not isinstance(e.__cause__ or e, PermissionError):
+                    raise
+                time.sleep(0.2)
     kiem(that, lv, False, cho)
     nc.ghi_an_toan(moc, cho, bam_cu)
     print(("Mô phỏng" if a.mo_phong else "Áp") + f" đạt: {len(tep[CHINH])} byte")
@@ -404,6 +475,7 @@ def parser():
         if ten == "tach":
             q.add_argument("--ke-hoach", type=Path, help="JSON các nhóm chuyển, mặc định giữ nguyên tất cả")
         if ten == "lap":
+            q.add_argument("--tiep", action="store_true", help="tiếp tục đúng lượt dở với cùng nháp")
             q.add_argument("--mo-phong", action="store_true", help="chỉ dùng bản sao, không gọi Orca")
             q.add_argument("--bot", help="tên thư mục bot [a-z0-9-]")
             q.add_argument("--ten-orca", help="tên hiển thị bot trong Orca (mặc định bằng --bot)")
@@ -421,6 +493,8 @@ def main(argv=None):
         nhap = (a.nhap or lv / "goi-nho").resolve()
         if a.lenh == "kiem":
             _, tep, chuyen, _ = kiem(that, nhap if a.nhap else lv, a.nhap is not None)
+            if not a.nhap:
+                can(not _dang_do(_luot(lv, that))[0], "còn lượt dở, dùng lap --tiep")
             print(f"Đạt: {len(tep[CHINH])} byte, chuyển {len(chuyen)} dòng, {len(tep)-1} chủ đề")
             return 0
         # Bản sao thử được đặt trong goi-nho/thu-... nhưng không được dùng chung cây chủ đề.

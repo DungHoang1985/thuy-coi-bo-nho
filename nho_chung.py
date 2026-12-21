@@ -91,7 +91,8 @@ def giu_khoa(lam_viec, ten):
 def ngoai_drive(thu_muc):
     """Mọi ghi của việc 2–5 (tệp nhớ, bản kê, khóa, bộ đệm) là sửa tại chỗ nên KHÔNG được nằm trong Drive (Drive
     chỉ thêm). Chặn tại cửa ghi chung thay vì ở từng lệnh gọi. Lồng nhau thì LoiNho."""
-    loi = an_toan.kiem_tach_roi(CauHinh().drive, thu_muc)
+    drive = CauHinh().drive
+    loi = an_toan.kiem_tach_roi(drive, thu_muc, goc_drive=drive.parent)
     if loi:
         raise LoiNho(f"từ chối ghi: {loi}")
 
@@ -376,7 +377,10 @@ def co_trich(g, t):
 def _xet_tin(cac_chu, t, ra):
     """Cập nhật ra['khop'] / ra['lech_dau'] với các lời người dùng `cac_chu`."""
     kd = tach_tu(t)
-    for goc in cac_chu:
+    from chi_muc import NGUOI
+    for goc, nguon in cac_chu:
+        if nguon != NGUOI or goc.lstrip().startswith("[dán]"):
+            continue
         g = chuan(goc)
         if co_trich(g, t):
             ra["khop"] = True
@@ -398,7 +402,7 @@ def _loi_tu_phien(khoa, nguon_phien):
         return None
     doc = chi_muc.doc_claude if khoa.startswith("claude/") else chi_muc.doc_codex
     try:
-        return [x[2] for x in doc(p, khoa.endswith(".zst"))[4]]
+        return [x[2:4] for x in doc(p, khoa.endswith(".zst"))[4]]
     except _loi_doc_phien() as e:
         raise LoiNho(f"không đọc được tệp phiên {khoa}: {e}") from e
 
@@ -417,10 +421,10 @@ def kiem_trich_phien(khoa, trich, ngay, chi_muc_db=None, nguon_phien=None, hom_n
     db = _mo_chi_muc(chi_muc_db)
     if db is not None:
         try:
-            cur = db.execute("SELECT goc FROM tin WHERE khoa=?", (khoa,))  # con trỏ từng dòng
-            for (goc,) in cur:
+            cur = db.execute("SELECT goc,nguon FROM tin WHERE khoa=?", (khoa,))  # con trỏ từng dòng
+            for tin in cur:
                 co_phien = True
-                _xet_tin([goc], t, ra)
+                _xet_tin([tin], t, ra)
                 if ra["khop"]:
                     return None, None
         except sqlite3.Error as e:

@@ -201,7 +201,7 @@ DOT_BIEN = [
     ("cong-cu/chep_nho.py", "if shutil.disk_usage(thu_muc).free < n + du_trong_drive:", "if False:",
      "chep_nho_het_cho_drive", "test_ho_so.py"),
     # ---- việc 2, sửa theo phản biện 0d14bee
-    ("nho_chung.py", '"SELECT goc FROM tin WHERE khoa=?", (khoa,)', '"SELECT goc FROM tin WHERE ?=?", (khoa, khoa)',
+    ("nho_chung.py", '"SELECT goc,nguon FROM tin WHERE khoa=?", (khoa,)', '"SELECT goc,nguon FROM tin WHERE ?=?", (khoa, khoa)',
      "trich_o_phien_khac", "test_ho_so.py"),
     ("cong-cu/ho_so.py", 'if "[SUY RA]" in d and muc not in ("muc-tieu", "cho", "loi"):', "if False:",
      "suy_ra_trong_da_chot", "test_ho_so.py"),
@@ -517,14 +517,10 @@ DOT_BIEN = [
      'True', "ten_orca_khong_ton_tai", "test_goi_nho.py"),
     ("cong-cu/goi_nho.py", 'isinstance(du.get("result"), dict)',
      'True', "ten_orca_khong_ton_tai", "test_goi_nho.py"),
-    ("cong-cu/goi_nho.py", 'isinstance(bots, list) and any(isinstance(b, dict)',
-     'True and any(isinstance(b, dict)', "ten_orca_khong_ton_tai", "test_goi_nho.py"),
-    ("cong-cu/goi_nho.py", 'isinstance(b, dict)',
-     'True', "ten_orca_khong_ton_tai", "test_goi_nho.py"),
-    ("cong-cu/goi_nho.py", 'any(isinstance(b, dict) and b.get("name") == ten_orca for b in bots)',
-     'True', "ten_orca_khong_ton_tai", "test_goi_nho.py"),
-    ("cong-cu/goi_nho.py", '        _kiem_bot_orca(ten_orca)',
-     '        pass', "ten_orca_khong_ton_tai", "test_goi_nho.py"),
+    ("cong-cu/goi_nho.py", 'if isinstance(bots, list):', 'if True:', "ten_orca_khong_ton_tai", "test_goi_nho.py"),
+    ("cong-cu/goi_nho.py", 'isinstance(b, dict)', 'True', "ten_orca_khong_ton_tai", "test_goi_nho.py"),
+    ("cong-cu/goi_nho.py", 'ma_bot = _kiem_bot_orca(ten_orca, that)',
+     'ma_bot = "gia"', "ten_orca_khong_ton_tai", "test_goi_nho.py"),
     # Chạy riêng hai đường gọi để mỗi đường đều phải bắt được lỗi zip bỏ dòng cuối.
     ("cong-cu/goi_nho.py", 'if not truoc and len(thuc) == len(dich):',
      'if not truoc:', "kiem_them_dong_cuoi", "test_goi_nho.py"),
@@ -552,6 +548,20 @@ DOT_BIEN = [
      'True', "chen_giua_luot", "test_goi_nho.py"),
     ("cong-cu/goi_nho.py", 'tep[CHINH], nc.bam(hien)',
      'tep[CHINH], None', "test_mo_phong", "test_goi_nho.py"),
+    # Kiểm toán lõi tại f745cb0
+    ("chi_muc.py", "o = _sach_unicode(o)", "pass", "utf16_le", "test_chi_muc_loi.py"),
+    ("loc.py", "worker and _TIEU_DE_WORKER.match(chu)", "_TIEU_DE_WORKER.match(chu)", "tieu_de_worker", "test_chi_muc_loi.py"),
+    ("nho_chung.py", "nguon != NGUOI or goc.lstrip()", "goc.lstrip()", "chung_tu_nguoi_go", "test_ho_so.py"),
+    ("nho_chung.py", "or goc.lstrip().startswith(\"[dán]\")", "", "chung_tu_nguoi_go", "test_ho_so.py"),
+    ("cong-cu/goi_nho.py", "ds[da_xong:]", "ds", "tiep_forget", "test_goi_nho.py"),
+    ("cong-cu/goi_nho.py", "bot_cu == bot", "True", "tiep_forget", "test_goi_nho.py"),
+    ("cong-cu/goi_nho.py", "can(\"memory/\" + p.name in lien_ket", "can(True", "mo_coi", "test_goi_nho.py"),
+    ("cong-cu/goi_nho.py", "if lan == 2 or", "if True or", "thu_lai_ghi_cuoi", "test_goi_nho.py"),
+    ("cong-cu/goi_nho.py", "meta.get(\"id\") == ma", "True", "dinh_danh_bot", "test_goi_nho.py"),
+    ("cong-cu/goi_nho.py", "meta.get(\"name\") == ten_orca", "True", "dinh_danh_bot", "test_goi_nho.py"),
+    ("cong-cu/goi_nho.py", "len(trung) == 1", "bool(trung)", "dinh_danh_bot", "test_goi_nho.py"),
+    ("nho_chung.py", ", goc_drive=drive.parent", "", "cam_ghi_cung_goc", "test_ho_so.py"),
+    ("cong-cu/chep_nho.py", ", goc_drive=drive.parent", "", "cam_ghi_cung_goc", "test_ho_so.py"),
 ]
 
 

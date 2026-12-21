@@ -248,9 +248,12 @@ Giới hạn 300 byte của dòng trỏ tính cả hậu tố.
 **Áp thật cần duyệt riêng.** Áp sổ bài học trước, lập lại kế hoạch từ bản hiện hành, kiểm nháp và thử câu hỏi.
 Chỉ sau khi duyệt, chạy `lap` với `--that` trỏ đúng thư mục bot, cùng `--lam-viec`, `--bot <slug thư mục>` và
 `--xac-nhan`; nếu tên hiển thị trong Orca khác slug (chẳng hạn có dấu tiếng Việt hay khoảng trắng), truyền thêm
-`--ten-orca "<tên hiển thị>"`. Công cụ kiểm tra tên hiển thị trên `orca bot list --json` trước khi ghi.
-Chạy lại `lap` chỉ tiếp tục được khi chưa `forget` xong dòng nào (tệp chủ đề đã tạo có SHA-256 khớp bản nháp);
-nếu `forget` đã đổi một phần `MEMORY.md`, công cụ dừng để đối chiếu tay với `<lam>/sao-luu`.
+`--ten-orca "<tên hiển thị>"`. Tên phải duy nhất khi chuẩn hóa. Tên và ID trong danh sách Orca
+phải khớp chính xác với `bot.json` của thư mục đích. Mỗi lượt ghi mốc chờ trước khi tạo chủ đề
+và trước từng lệnh `forget`. Sau khi đối chiếu, chạy lại cùng lệnh `lap` kèm `--tiep`, dùng nguyên nháp
+và thư mục làm việc. Công cụ xác minh bản sao, bảng ánh xạ, bot và phần còn lại trước khi tiếp tục.
+Nếu đã ghi bản cuối thì chỉ hậu kiểm và chốt mốc. Kiểm tra từ chối tệp Markdown ngay dưới `memory/`
+không có liên kết trong bộ đầu ra. Lượt cũ thiếu mốc chờ cần đối chiếu riêng.
 Nếu lỗi giữa lượt, dừng và đối chiếu `<lam>/sao-luu`, các chủ đề đã tạo và phần còn lại ở bot trước khi
 làm tiếp. Giữ bản sao lưu và chứng từ. Không xóa hay khôi phục thủ công dòng trong bộ nhớ bot.
 

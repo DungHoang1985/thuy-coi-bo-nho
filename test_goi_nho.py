@@ -53,11 +53,14 @@ class Ban:
         return self.chay("kiem", "--nhap", self.n)
 
     def ap(self, *them):
+        if "--ten-orca" in them:
+            ten = them[them.index("--ten-orca") + 1]
+            (self.bot / "bot.json").write_text(json.dumps(dict(id="gia", name=ten)), "utf8")
         return self.chay("lap", "--bot", "mau", "--xac-nhan", *them)
 
 
 def _ket_qua_list(ten_bots, ok=True, bom=False):
-    raw = json.dumps({"ok": ok, "result": {"bots": [{"name": n} for n in ten_bots]}}, ensure_ascii=False).encode()
+    raw = json.dumps({"ok": ok, "result": {"bots": [{"name": n, "id": "gia"} for n in ten_bots]}}, ensure_ascii=False).encode()
     if bom:
         raw = b"\xef\xbb\xbf" + raw
     return g.subprocess.CompletedProcess(["orca", "bot", "list", "--json"], 0, stdout=raw, stderr=b"")
@@ -76,6 +79,7 @@ def ban(tmp_path, monkeypatch):
 def bot(ban, tmp_path, monkeypatch):
     b = Ban(tmp_path, g.BOTS / "mau")
     monkeypatch.setattr(g.subprocess, "run", b.orca)
+    (b.bot / "bot.json").write_text(json.dumps(dict(id="gia", name="mau")), "utf8")
     assert b.tach() == 0
     return b
 
@@ -243,7 +247,7 @@ def test_giu_moc(ban, monkeypatch, luc, sai):
     monkeypatch.setattr(g, "_gia", chen)
     rc = ban.chay("lap", "--mo-phong", "--nhap", moi)
     assert (rc == 1 and thay == [cu] * (1 if luc == "forget" else 2) and moc.read_bytes() == cu
-            and ban.chay("kiem") == (0 if luc == "forget" else 1)) != sai
+            and ban.chay("kiem") == 1) != sai
 
 
 def test_hai_luot(ban, sai):
@@ -777,3 +781,74 @@ def test_chen_giua_luot(bot, monkeypatch, loi, sai):
         assert bot.p.read_bytes() == b"chen"
     assert (rc == 1 and forget_calls == (0 if loi in ("chiem-ten", "chen-truoc") else 2)
             and bot.p.read_bytes() != (bot.n / g.NHAP).read_bytes()) != sai
+
+
+@pytest.mark.parametrize("loi", ["id", "ten", "trung", "thieu"])
+def test_dinh_danh_bot(bot, loi, sai):
+    p = bot.bot / "bot.json"
+    if loi == "thieu":
+        p.unlink()
+    elif loi != "trung":
+        p.write_text(json.dumps(dict(id="khac" if loi == "id" else "gia",
+                                     name="khac" if loi == "ten" else "mau")), "utf8")
+    bot.orca.side_effect = lambda *a, **kw: _ket_qua_list(["mau", "MAU"] if loi == "trung" else ["mau"])
+    assert (bot.ap() == 1 and bot.orca.call_count == 1 and not (bot.lv / "sao-luu").exists()
+            and not (bot.bot / A).exists() and bot.p.read_bytes() == CU) != sai
+
+
+@pytest.mark.parametrize("luc", ["truoc", "sau", "chen", "nhap", "bot"])
+def test_tiep_forget(bot, luc, sai):
+    goi = []
+
+    def gia(cmd, **kw):
+        if cmd[:3] == ["orca", "bot", "list"]:
+            return _ket_qua_list(["mau"])
+        goi.append(cmd[-1])
+        if len(goi) == 2 and luc == "truoc":
+            raise OSError()
+        g._gia(bot.p, cmd[-1])
+        if len(goi) == 2:
+            raise OSError()
+
+    bot.orca.side_effect = gia
+    assert bot.ap() == 1
+    assert bot.ap() == 1 and len(goi) == 2
+    if luc == "chen":
+        bot.p.write_bytes(bot.p.read_bytes() + b"\nchen")
+    if luc == "nhap":
+        p = bot.n / g.BANG
+        p.write_bytes(p.read_bytes() + b" ")
+    if luc == "bot":
+        (bot.bot / "bot.json").write_bytes(b'{"name":"mau","id":"moi"}')
+        bot.orca.side_effect = lambda *a, **kw: g.subprocess.CompletedProcess(
+            [], 0, stdout=b'{"ok":true,"result":{"bots":[{"name":"mau","id":"moi"}]}}')
+    cu = bot.p.read_bytes()
+    rc = bot.ap("--tiep")
+    if luc in ("chen", "nhap", "bot"):
+        assert (rc == 1 and bot.p.read_bytes() == cu and len(goi) == 2) != sai
+    else:
+        assert (rc == bot.chay("kiem") == 0 and bot.p.read_bytes() == (bot.n / g.NHAP).read_bytes()
+                and goi == [MUA, NANG] + ([NANG] if luc == "truoc" else [])
+                and len(list((bot.lv / "sao-luu").glob("*.md"))) == 1) != sai
+
+
+def test_mo_coi(ban, sai):
+    assert ban.tach([]) == ban.chay("lap", "--mo-phong") == 0
+    (ban.bot / A).write_bytes(b"# mua")
+    assert (ban.chay("kiem") == ban.kiem() == 1) != sai
+
+
+def test_thu_lai_ghi_cuoi(ban, monkeypatch, sai):
+    assert ban.tach() == 0
+    ghi = g.nc.ghi_an_toan
+    lan = []
+
+    def ban_ghi(p, du, bam):
+        if p == ban.p and du == (ban.n / g.NHAP).read_bytes():
+            lan.append(bam)
+            if len(lan) == 1:
+                raise g.nc.LoiNho("bận") from PermissionError()
+        ghi(p, du, bam)
+
+    monkeypatch.setattr(g.nc, "ghi_an_toan", ban_ghi)
+    assert (ban.chay("lap", "--mo-phong") == 0 and len(lan) == 2 and lan[0] == lan[1]) != sai

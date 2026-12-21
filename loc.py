@@ -42,7 +42,7 @@ Lịch Orca (so nội dung với prompt lịch, ở chi_muc.py) chỉ áp cho ti
 """
 import re
 
-PHIEN_BAN_LUAT = 11
+PHIEN_BAN_LUAT = 12
 
 _DAU_KHOI = (
     "[Orca:", "[Orca rules update", "[Your ", "[You have ", "[Since your last message",
@@ -78,8 +78,10 @@ _GIAO_VIEC = re.compile(
 # chỉ áp cho terminal (cli/codex): đầu lời giao việc dạng tiêu đề, không có tên bot
 _TAC_TU_GO = re.compile(
     r"^Hạn mức (Codex|Claude) đã đặt lại|"
-    r"^(Kiểm mù( HẸP)? PR #|SOÁT PR #|XÁC NHẬN HẸP|Xác nhận hẹp |Review( vòng \d+)? PR #)|"
     r"^[^\n]{0,120}Đọc và làm theo [^\n]{0,80}thuy-coi[/\\]giao-viec"
+)
+_TIEU_DE_WORKER = re.compile(
+    r"^(Kiểm mù( HẸP)? PR #|SOÁT PR #|XÁC NHẬN HẸP|Xác nhận hẹp |Review( vòng \d+)? PR #)"
 )
 # áp cho MỌI nguồn như nhau: tên bot mở đầu (một ký tự lạ đứng trước: lặp phím của orca terminal send)
 _TEN_BOT_DAU = re.compile(r"^.?(Thủy Còi|Điều phối)\b")
@@ -256,7 +258,7 @@ def _luat_may(chu, noi, cwd="", worker=False):
         return "giao_viec"
     if _LENH_GIT_BASH.match(chu):
         return "lenh"
-    if noi in ("cli", "codex") and _TAC_TU_GO.match(chu):
+    if noi in ("cli", "codex") and (_TAC_TU_GO.match(chu) or (worker and _TIEU_DE_WORKER.match(chu))):
         return "giao_viec"
     if _CAU_THU.match(chu) and _MOI_TRUONG_THU.search(cwd or ""):
         return "phien_thu"

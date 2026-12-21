@@ -215,7 +215,7 @@ def chep(bot, drive, lam_viec, du_trong_drive=DU_TRONG_DRIVE, bay_gio=None):
     và đóng gói cục bộ; lúc tải lên Drive chỉ giữ khóa chep-nho (Drive chậm không chặn lệnh ghi hồ sơ)."""
     bot, drive, lam_viec = Path(bot), Path(drive), Path(lam_viec)
     ten_bot = nc.kiem_ten(bot.name)
-    loi = an_toan.kiem_tach_roi(drive, lam_viec)
+    loi = an_toan.kiem_tach_roi(drive, lam_viec, goc_drive=drive.parent)
     if loi:
         raise nc.LoiNho(loi)
     if not drive.is_dir():  # Drive chưa gắn hay sai đường: không tự tạo gốc giả

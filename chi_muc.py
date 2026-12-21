@@ -121,9 +121,23 @@ def _mo_dong(duong_dan, nen):
     return open(duong_dai(duong_dan), "rb")
 
 
+def _sach_unicode(x):
+    if isinstance(x, str):
+        return re.sub(r"[\ud800-\udfff]", "\ufffd", x)
+    if isinstance(x, list):
+        return [_sach_unicode(v) for v in x]
+    if isinstance(x, dict):
+        return {_sach_unicode(k): _sach_unicode(v) for k, v in x.items()}
+    return x
+
+
 def _json(dong):
     try:
         o = json.loads(dong)
+        # json.loads ghép cặp hợp lệ nhưng giữ nửa UTF-16 lẻ. Làm sạch cả metadata
+        # trước khi băm và ghi SQLite, chỉ duyệt thêm khi có escape khả nghi.
+        if b"\\ud" in dong or b"\\uD" in dong:
+            o = _sach_unicode(o)
     except (ValueError, UnicodeDecodeError):  # dòng cuối đang ghi dở
         return None
     return o if isinstance(o, dict) else None
