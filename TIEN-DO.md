@@ -1,12 +1,27 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 23:34 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 00:03 ngày 22/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
 Kỹ năng nên gọi: update-config (việc 4), thuy-coi-bo-nho-chay-luot, thuy-coi-bo-nho-tra-hoi-thoai, orchestration (giao việc, kiểm mù),
 orca-cli, skill-creator (sửa skill), lap-pdx-skill (đề xuất skill dùng chung), security-review (trước khi đẩy
 thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
+
+## Sau kiểm mù PR #9 ngày 22/12/2026
+
+- Duet duyệt mã ở `b72f5db`. Điểm vừa đã xử lý bằng cập nhật nhánh theo main `29587fd`.
+  Mốc CI gồm 553 ca cố ý sai từ main, 9 ca của PR #9 và 3 ca mới, tổng 565. Có 265 đột biến.
+- Nhẹ 1–3 đã xử lý ở cai_hook.py và test_hook.py. So đường dẫn đã resolve, in nhóm quản lý,
+  cảnh báo thiếu mốc khi cài lại và gỡ. Không suy đoán khóa rỗng nào đã tồn tại nếu mất mốc.
+  Thử quy tắc Windows trên cả hai hệ, chỉ chấp nhận khác hoa thường ở lệnh Python.
+- Nợ nhẹ 4 trước khi bật 4b. Chấm trên mẫu độc lập, nhất là lời nói chung về việc dở,
+  pháp lý bất động sản và nhật trạch. Cân nhắc yêu cầu từ chỉ dự án để tránh gợi ý hồ sơ khi
+  chỉ hỏi kiến thức hoặc viết bài. Kết quả 0/12 trên mẫu chỉnh bảng chưa đủ để kết luận.
+- Hai nợ nhẹ PR #8 trong goi_nho.py. Dòng 213–216 cần thông báo khi tên bot chỉ khác dạng
+  Unicode (NFC/NFD hay khoảng trắng), hướng dẫn chép đúng tên và giữ nguyên chốt so khớp trước
+  khi gọi forget. Dòng 224 còn phải thử `--fact=<nguyên dòng>` khi dòng bắt đầu bằng dấu gạch
+  trên bot thử, xem thêm mục nợ việc 3. Chưa đổi cách truyền đối số.
 
 ## Việc 4 ngày 21/12/2026
 

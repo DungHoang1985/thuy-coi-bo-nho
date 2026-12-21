@@ -350,6 +350,49 @@ def test_cai_hai(tmp_path, monkeypatch, doi, kieu):
              and dau[0]["hooks"][0]["args"][-1].endswith("hook_dau_phien.py")))
 
 
+def test_cai_nha_bi_danh(tmp_path, monkeypatch, capsys, doi):
+    # Đường dẫn nhà và đường đã resolve khác nhau, kể cả khi không có quyền tạo liên kết.
+    (tmp_path / "qua").mkdir()
+    nha = tmp_path / "qua" / ".."
+    monkeypatch.setattr(Path, "home", lambda: nha)
+    bot = tmp_path / ".orca" / "bots" / "thuy-coi-2"
+    bot.mkdir(parents=True)
+    monkeypatch.setattr(sys, "argv", ["cai_hook.py", "--cai", "--bot", "thuy-coi-2"])
+    cai.main()
+    nhom = json.loads((bot / ".claude" / "settings.local.json").read_bytes())["hooks"]
+    ra = capsys.readouterr().out
+    doi(set(nhom) == {"UserPromptSubmit", "SessionStart"} and all(ten in ra for ten in nhom))
+
+
+def test_cai_thieu_moc(tmp_path, monkeypatch, capsys, doi):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    p = tmp_path / ".orca" / "bots" / "thuy-coi-2" / ".claude" / "settings.local.json"
+    p.parent.mkdir(parents=True)
+    du = json.dumps({"hooks": {k: [cai.nhom(False, k)] for k in (cai.SU_KIEN, cai.DAU)}}).encode()
+    p.write_bytes(du)
+    cai.sua(tmp_path, p, True)
+    giu = p.read_bytes() == du
+    canh_cai = capsys.readouterr().err
+    cai.sua(tmp_path, p, False)
+    canh_go = capsys.readouterr().err
+    doi(giu and all("thiếu mốc cấu hình" in s for s in (canh_cai, canh_go))
+        and json.loads(p.read_bytes()) == {"hooks": {"SessionStart": [], "UserPromptSubmit": []}})
+
+
+def test_mau_windows(monkeypatch, doi):
+    with monkeypatch.context() as m:
+        m.setattr(os, "name", "nt")
+        m.setattr(sys, "executable", "C:/Mau/Python.exe")
+        mau = cai.nhom(False)
+        x = cai.nhom(False)
+        x["hooks"][0]["command"] = "c:/mau/python.EXE"
+        hop_le = cai.dung_mau(x, mau)
+        thua = cai.dung_mau(x | {"matcher": "startup"}, mau)
+        x["hooks"][0]["timeout"] = 5
+        sua = cai.dung_mau(x, mau)
+    doi(hop_le and not thua and not sua)
+
+
 def test_cai_moc_loi(tmp_path, doi):
     p = tmp_path / "settings.local.json"
     cai.sua(tmp_path, p, True)

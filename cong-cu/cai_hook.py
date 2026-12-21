@@ -65,10 +65,11 @@ def sua(goc, p, cai, phan_xa=False, chung=False):
         o = nhac.doc_json(du if du is not None else b"{}")
         hooks = o.get("hooks", {})
         nen = ["hooks" in o, SU_KIEN in hooks, DAU in hooks]
-        bot = Path.home() / ".orca" / "bots" / BOT
+        bot = (Path.home() / ".orca" / "bots" / BOT).resolve()
         ten_tep = {SU_KIEN: "hook_nhac.py"}
-        if p == bot / ".claude" / "settings.local.json":
+        if p.resolve() == bot / ".claude" / "settings.local.json":
             ten_tep[DAU] = "hook_dau_phien.py"
+        print("Nhóm quản lý", ", ".join(ten_tep))
         moc = goc / "sao-luu" / (nc.bam(str(p.resolve()).encode()) + ".json")
         trang_thai, bam = nc.doc_tep(moc)
         doi = da_cai = False
@@ -88,6 +89,8 @@ def sua(goc, p, cai, phan_xa=False, chung=False):
                             isinstance(v, bool) for v in cu_ngoai):
                         raise ValueError("Mốc cấu hình hỏng")
                     nen[:len(cu_ngoai)] = cu_ngoai
+                else:
+                    print("Cảnh báo thiếu mốc cấu hình, giữ các khóa rỗng hiện có khi gỡ.", file=sys.stderr)
             if cai:
                 moi = nhom(phan_xa, ten)
                 if cu:
