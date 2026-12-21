@@ -238,7 +238,9 @@ liên kết có sẵn ở bot. Sau khi áp, bỏ `--nhap` để kiểm đầu ra
 `<lam>/goi-nho`. Nếu dùng nháp tùy chọn cho `lap`, chọn đường dẫn dạng `<lam>/goi-nho` để kiểm lại sau đó.
 
 **Áp thật cần duyệt riêng.** Áp sổ bài học trước, lập lại kế hoạch từ bản hiện hành, kiểm nháp và thử câu hỏi.
-Chỉ sau khi duyệt, chạy `lap` với `--that` trỏ đúng thư mục bot, cùng `--lam-viec` và `--bot <tên> --xac-nhan`.
+Chỉ sau khi duyệt, chạy `lap` với `--that` trỏ đúng thư mục bot, cùng `--lam-viec`, `--bot <slug thư mục>` và
+`--xac-nhan`; nếu tên hiển thị trong Orca khác slug (chẳng hạn có dấu tiếng Việt hay khoảng trắng), truyền thêm
+`--ten-orca "<tên hiển thị>"`. Công cụ kiểm tra tên hiển thị trên `orca bot list --json` trước khi ghi.
 Nếu lỗi giữa lượt, dừng và đối chiếu `<lam>/sao-luu`, các chủ đề đã tạo và phần còn lại ở bot trước khi
 làm tiếp. Giữ bản sao lưu và chứng từ. Không xóa hay khôi phục thủ công dòng trong bộ nhớ bot.
 

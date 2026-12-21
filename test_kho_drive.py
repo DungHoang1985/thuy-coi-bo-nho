@@ -1707,7 +1707,10 @@ CHO_PHEP = {
                      "_mo_chi_muc": ["sqlite3.connect@mode=ro"], "_chay_gh": ["subprocess.run@['gh'"]},
     "cong-cu/ho_so.py": {"_ban_ke_trong_goi": ["open:r:zst@duong_dai(goi)"]},  # chỉ đọc gói; ghi qua nho_chung
     "cong-cu/bai_hoc.py": {},  # việc 5: mọi ghi đi qua nho_chung.ghi_an_toan
-    "cong-cu/goi_nho.py": {"_forget": ["subprocess.run@['orca', 'bot', 'memory', 'forget', '--bot', bot, '--fact', fact]"]},
+    "cong-cu/goi_nho.py": {
+        "_kiem_bot_orca": ["subprocess.run@['orca', 'bot', 'list', '--json']"],
+        "_forget": ["subprocess.run@['orca', 'bot', 'memory', 'forget', '--bot', ten_orca, '--fact', fact]"],
+    },
     # Drive chỉ qua an_toan.tao_moi; tar mới mở 'xb' trên ổ làm việc, xóa bản cục bộ sau khi đưa lên
     "cong-cu/chep_nho.py": {"_dong_goi": ["open:w:zst@fileobj=ra"], "_kiem_goi": ["open:r:zst@duong_dai(duong_tar)"],
                             "chep": ["os.remove@duong_dai(tar_tam)", "os.remove@duong_dai(t)"]},

@@ -151,6 +151,11 @@ def kiem_co(du, ten):
         can(dong(du)[0].startswith("# "), f"{ten} thiếu tiêu đề")
 
 
+def _da_ghi_khop(dich, du, ten):
+    an_toan.kiem_lien_ket(dich)
+    can(dich.is_file() and nc.doc_tep(dich)[1] == nc.bam(du), f"trùng tên đã có: {ten}")
+
+
 def kiem(that, ho_so, truoc):
     """Tệp mới đọc đúng nơi, liên kết sẵn có đọc ở bot. Sau áp chỉ đọc đầu ra tại bot."""
     goc = doc(ho_so / GOC)
@@ -158,8 +163,8 @@ def kiem(that, ho_so, truoc):
     can((that / LOI).is_file(), "chưa áp sổ bài học lên bot thật: thiếu " + LOI)
     tep = {}
     for ten in mau:
-        if truoc and ten != CHINH:
-            can(not (that / ten).exists(), f"trùng tên đã có: {ten}")
+        if truoc and ten != CHINH and ((that / ten).exists() or (that / ten).is_symlink()):
+            _da_ghi_khop(that / ten, mau[ten], ten)
         p = ho_so / (NHAP if ten == CHINH else ten) if truoc else that / ten
         tep[ten] = doc(p)
         kiem_co(tep[ten], ten)
@@ -189,8 +194,29 @@ def _con_nguyen(p, cu):
         raise nc.LoiNho("MEMORY.md đã đổi so với bản chụp hoặc vừa bị ghi chen, dừng và tách lại")
 
 
-def _forget(bot, fact):
-    subprocess.run(["orca", "bot", "memory", "forget", "--bot", bot, "--fact", fact],
+def _kiem_ten_orca(ten):
+    if not isinstance(ten, str) or not ten.strip() or ten != ten.strip() or ten.startswith("-"):
+        raise nc.LoiDoiSo("tên Orca không hợp lệ")
+    if any(ord(c) < 32 or ord(c) == 127 for c in ten):
+        raise nc.LoiDoiSo("tên Orca không được chứa ký tự điều khiển")
+    return ten
+
+
+def _kiem_bot_orca(ten_orca):
+    r = subprocess.run(["orca", "bot", "list", "--json"], check=True, capture_output=True, timeout=30)
+    raw = r.stdout.decode("utf-8-sig") if isinstance(r.stdout, (bytes, bytearray)) else (r.stdout or "")
+    try:
+        du = json.loads(raw)
+    except ValueError as e:
+        raise nc.LoiNho("không đọc được danh sách bot Orca") from e
+    bots = (du.get("result", {}).get("bots")
+            if isinstance(du, dict) and du.get("ok") is True and isinstance(du.get("result"), dict) else None)
+    can(isinstance(bots, list) and any(isinstance(b, dict) and b.get("name") == ten_orca for b in bots),
+        f"không thấy bot Orca tên «{ten_orca}», dừng trước khi ghi")
+
+
+def _forget(ten_orca, fact):
+    subprocess.run(["orca", "bot", "memory", "forget", "--bot", ten_orca, "--fact", fact],
                    check=True, capture_output=True, timeout=90)
 
 
@@ -210,12 +236,15 @@ def _tao_moi(nguon, dich, du):
 
 def lap(a, that, nhap, lv):
     p = that / CHINH
+    ten_orca = None
     if a.mo_phong:
-        can(not a.bot and not that.is_relative_to(BOTS.resolve()), "mô phỏng chỉ dùng trên bản sao ngoài thư mục bot")
+        can(not a.bot and not a.ten_orca and not that.is_relative_to(BOTS.resolve()),
+            "mô phỏng chỉ dùng trên bản sao ngoài thư mục bot")
     else:
         if not a.bot or not a.xac_nhan:
             raise nc.LoiDoiSo("áp thật cần --bot <tên> và --xac-nhan sau khi duyệt")
         nc.kiem_ten(a.bot)
+        ten_orca = _kiem_ten_orca(a.ten_orca if a.ten_orca is not None else a.bot)
         can(that == (BOTS / a.bot).resolve(), "tên bot không khớp thư mục thật")
     nc.ngoai_drive(that)
     an_toan.kiem_lien_ket(p)
@@ -225,12 +254,18 @@ def lap(a, that, nhap, lv):
     bo = collections.Counter(chuyen.values())
     cu = collections.Counter(ma_dong(goc).values())
     can(all(bo[x] == cu[x] for x in bo), "phải chuyển cả nhóm dòng trùng hoặc giữ tất cả")
+    if not a.mo_phong:
+        _kiem_bot_orca(ten_orca)
     sao = lv / "sao-luu" / f"MEMORY-{datetime.now(VN):%Y%m%d-%H%M%S-%f}.md"
     _tao_moi(nhap / GOC, sao, goc)
     print(f"Sao lưu: {sao}")
     for ten, du in tep.items():
         if ten != CHINH:
-            _tao_moi(nhap / ten, that / ten, du)
+            dich = that / ten
+            if dich.exists() or dich.is_symlink():
+                _da_ghi_khop(dich, du, ten)
+            else:
+                _tao_moi(nhap / ten, dich, du)
 
     hien = goc
     for fact in bo:
@@ -238,7 +273,7 @@ def lap(a, that, nhap, lv):
         if a.mo_phong:
             _gia(p, fact)
         else:
-            _forget(a.bot, fact)
+            _forget(ten_orca, fact)
         sau = doc(p)
         con = [d for d in _con_lai(hien, fact) if d.strip()]
         can(list(ma_dong(sau).values()) == con, "sau forget có dòng khác bị mất, đổi hoặc thêm, dừng ngay")
@@ -273,7 +308,8 @@ def parser():
             q.add_argument("--ke-hoach", type=Path, help="JSON các nhóm chuyển, mặc định giữ nguyên tất cả")
         if ten == "lap":
             q.add_argument("--mo-phong", action="store_true", help="chỉ dùng bản sao, không gọi Orca")
-            q.add_argument("--bot")
+            q.add_argument("--bot", help="tên thư mục bot [a-z0-9-]")
+            q.add_argument("--ten-orca", help="tên hiển thị bot trong Orca (mặc định bằng --bot)")
             q.add_argument("--xac-nhan", action="store_true", help="chỉ sau khi bản nháp đã được duyệt")
     return p
 

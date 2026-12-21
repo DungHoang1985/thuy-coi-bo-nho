@@ -50,8 +50,15 @@ class Ban:
     def kiem(self):
         return self.chay("kiem", "--nhap", self.n)
 
-    def ap(self):
-        return self.chay("lap", "--bot", "mau", "--xac-nhan")
+    def ap(self, *them):
+        return self.chay("lap", "--bot", "mau", "--xac-nhan", *them)
+
+
+def _ket_qua_list(ten_bots, ok=True, bom=False):
+    raw = json.dumps({"ok": ok, "result": {"bots": [{"name": n} for n in ten_bots]}}, ensure_ascii=False).encode()
+    if bom:
+        raw = b"\xef\xbb\xbf" + raw
+    return g.subprocess.CompletedProcess(["orca", "bot", "list", "--json"], 0, stdout=raw, stderr=b"")
 
 
 @pytest.fixture
@@ -232,6 +239,12 @@ def test_cam_bot_mo_phong(ban, sai):
     assert (rc == 1 and not ban.orca.called and ban.p.read_bytes() == CU) != sai
 
 
+def test_cam_ten_orca_mo_phong(ban, sai):
+    assert ban.tach() == 0
+    rc = ban.chay("lap", "--mo-phong", "--ten-orca", "Trợ Lý Mẫu")
+    assert (rc == 1 and not ban.orca.called and ban.p.read_bytes() == CU) != sai
+
+
 def test_thieu_loi(bot, capsys, sai):
     bot.loi.unlink()
     rc = bot.ap()
@@ -263,8 +276,12 @@ def test_forget_nguyen_dong(bot, sai):
     goi = []
 
     def gia(cmd, **kw):
+        assert not kw.get("shell") and kw["check"] and kw["timeout"] > 0
+        if cmd[:3] == ["orca", "bot", "list"]:
+            assert not (bot.lv / "sao-luu").exists() and not (bot.bot / A).exists()
+            return _ket_qua_list(["mau"])
         sao, = (bot.lv / "sao-luu").glob("MEMORY-*.md")
-        assert sao.read_bytes() == CU and kw["check"] and kw["timeout"] > 0
+        assert sao.read_bytes() == CU
         for ten in (A, B):
             assert (bot.bot / ten).read_bytes() == (bot.n / ten).read_bytes()
         goi.append(cmd)
@@ -278,9 +295,97 @@ def test_forget_nguyen_dong(bot, sai):
                     for d in (MUA, NANG)]) != sai
 
 
+def test_ten_orca_unicode(bot, sai):
+    goi = []
+    ten_hien = "Trợ Lý Mẫu"
+
+    def gia(cmd, **kw):
+        assert not kw.get("shell") and kw["check"] and kw["timeout"] > 0
+        if cmd[:3] == ["orca", "bot", "list"]:
+            assert not (bot.lv / "sao-luu").exists() and not (bot.bot / A).exists()
+            return _ket_qua_list([ten_hien], bom=True)
+        goi.append(cmd)
+        du = bot.p.read_bytes().splitlines()
+        bot.p.write_bytes(b"\n".join(d for d in du if d != cmd[-1].encode()))
+
+    bot.orca.side_effect = gia
+    assert bot.ap("--ten-orca", ten_hien) == 0
+    assert bot.p.read_bytes() == (bot.n / g.NHAP).read_bytes()
+    assert (goi == [["orca", "bot", "memory", "forget", "--bot", ten_hien, "--fact", d]
+                    for d in (MUA, NANG)]) != sai
+
+
+@pytest.mark.parametrize("truong_hop", ["khac-ten", "mac-dinh-lech", "ok-false", "json-hong", "loi-lenh"])
+def test_ten_orca_khong_ton_tai(bot, truong_hop, sai):
+    def gia(cmd, **kw):
+        if cmd[:3] == ["orca", "bot", "list"]:
+            if truong_hop == "loi-lenh":
+                raise g.subprocess.CalledProcessError(1, cmd)
+            if truong_hop == "json-hong":
+                return g.subprocess.CompletedProcess(cmd, 0, stdout=b"{khong phai json", stderr=b"")
+            if truong_hop == "ok-false":
+                return _ket_qua_list(["Trợ Lý Mẫu"], ok=False)
+            return _ket_qua_list(["Trợ Lý Mẫu"])
+        raise AssertionError("không được gọi forget khi tên Orca không khớp")
+
+    bot.orca.side_effect = gia
+    args = ("--ten-orca", "Trợ Lý Khác") if truong_hop == "khac-ten" else ()
+    if truong_hop in ("ok-false", "json-hong", "loi-lenh"):
+        args = ("--ten-orca", "Trợ Lý Mẫu")
+    rc = bot.ap(*args)
+    assert (rc == 1 and bot.orca.call_count == 1
+            and not (bot.lv / "sao-luu").exists()
+            and not (bot.bot / A).exists() and not (bot.bot / B).exists()
+            and bot.p.read_bytes() == CU) != sai
+
+
+@pytest.mark.parametrize("ten", ["", "   ", " Trợ Lý", "Trợ Lý ", "--flag", "A\nB", "A\x00B"])
+def test_ten_orca_khong_hop_le(bot, ten, sai):
+    rc = bot.ap(f"--ten-orca={ten}")
+    assert (rc == 2 and not bot.orca.called
+            and not (bot.lv / "sao-luu").exists()
+            and not (bot.bot / A).exists() and bot.p.read_bytes() == CU) != sai
+
+
+def test_lap_lai_chu_de_khop_bam(bot, sai):
+    for ten in (A, B):
+        (bot.bot / ten).write_bytes((bot.n / ten).read_bytes())
+    goi = []
+
+    def gia(cmd, **kw):
+        if cmd[:3] == ["orca", "bot", "list"]:
+            return _ket_qua_list(["Trợ Lý Mẫu"])
+        goi.append(cmd)
+        du = bot.p.read_bytes().splitlines()
+        bot.p.write_bytes(b"\n".join(d for d in du if d != cmd[-1].encode()))
+
+    bot.orca.side_effect = gia
+    assert bot.kiem() == 0
+    assert bot.ap("--ten-orca", "Trợ Lý Mẫu") == 0
+    assert (bot.p.read_bytes() == (bot.n / g.NHAP).read_bytes()
+            and (bot.bot / A).read_bytes() == (bot.n / A).read_bytes()
+            and (bot.bot / B).read_bytes() == (bot.n / B).read_bytes()
+            and len(goi) == 2) != sai
+
+
+def test_lap_lai_chu_de_lech_bam(bot, sai):
+    (bot.bot / A).write_bytes((bot.n / A).read_bytes() + b"\nkhac\n")
+    (bot.bot / B).write_bytes((bot.n / B).read_bytes())
+    rc = bot.ap("--ten-orca", "Trợ Lý Mẫu")
+    assert (rc == 1 and not bot.orca.called
+            and not (bot.lv / "sao-luu").exists()
+            and bot.p.read_bytes() == CU) != sai
+
+
 @pytest.mark.parametrize("loi", ["mat", "them", "khong-bo", "loi-orca"])
 def test_dung_sau_forget(bot, loi, sai):
+    forget_calls = 0
+
     def hong(cmd, **kw):
+        nonlocal forget_calls
+        if cmd[:3] == ["orca", "bot", "list"]:
+            return _ket_qua_list(["mau"])
+        forget_calls += 1
         if loi == "loi-orca":
             raise g.subprocess.CalledProcessError(1, cmd)
         if loi == "mat":
@@ -290,13 +395,14 @@ def test_dung_sau_forget(bot, loi, sai):
 
     bot.orca.side_effect = hong
     rc = bot.ap()
-    assert (rc == 1 and bot.orca.call_count == 1 and bot.p.read_bytes() != (bot.n / g.NHAP).read_bytes()) != sai
+    assert (rc == 1 and forget_calls == 1 and bot.p.read_bytes() != (bot.n / g.NHAP).read_bytes()) != sai
 
 
 @pytest.mark.parametrize("loi", ["chiem-ten", "chen-truoc", "doi-chu-de", "chen-cuoi"])
 def test_chen_giua_luot(bot, monkeypatch, loi, sai):
     tao = g._tao_moi
     ghi = g.nc.ghi_an_toan
+    forget_calls = 0
 
     def chen(nguon, dich, du):
         if dich == bot.bot / A and loi == "chiem-ten":
@@ -311,6 +417,10 @@ def test_chen_giua_luot(bot, monkeypatch, loi, sai):
         ghi(p, du, bam)
 
     def gia(cmd, **kw):
+        nonlocal forget_calls
+        if cmd[:3] == ["orca", "bot", "list"]:
+            return _ket_qua_list(["mau"])
+        forget_calls += 1
         bot.p.write_bytes(bot.p.read_bytes().replace(cmd[-1].encode(), b""))
         if loi == "doi-chu-de":
             (bot.bot / A).write_bytes(b"khac")
@@ -323,5 +433,5 @@ def test_chen_giua_luot(bot, monkeypatch, loi, sai):
         assert (bot.bot / A).read_bytes() == b"co truoc"
     if loi == "chen-cuoi":
         assert bot.p.read_bytes() == b"chen"
-    assert (rc == 1 and bot.orca.call_count == (0 if loi in ("chiem-ten", "chen-truoc") else 2)
+    assert (rc == 1 and forget_calls == (0 if loi in ("chiem-ten", "chen-truoc") else 2)
             and bot.p.read_bytes() != (bot.n / g.NHAP).read_bytes()) != sai
