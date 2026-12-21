@@ -276,6 +276,39 @@ def test_thieu_chung_tu(ban, capsys, loi, sai):
     assert (ban.chay("kiem") == 1 and bao in capsys.readouterr().err) != sai
 
 
+def test_kiem_them_dong_cuoi(ban, capsys, sai):
+    assert ban.tach() == ban.chay("lap", "--mo-phong") == 0
+    assert ban.chay("kiem") == 0
+    ban.p.write_bytes(ban.p.read_bytes() + b"\nDong moi\n")
+    assert (ban.chay("kiem") == 1 and "MEMORY.md: thiếu, thừa" in capsys.readouterr().err) != sai
+
+
+@pytest.mark.parametrize("luot", [1, 2])
+def test_forget_them_dong_cuoi(bot, capsys, luot, sai):
+    goi = []
+
+    def gia(cmd, **kw):
+        if cmd[:3] == ["orca", "bot", "list"]:
+            return _ket_qua_list(["mau"])
+        goi.append(cmd[-1])
+        g._gia(bot.p, cmd[-1])
+        if len(goi) == luot:
+            bot.p.write_bytes(bot.p.read_bytes() + b"\nDong moi\n")
+
+    bot.orca.side_effect = gia
+    rc = bot.ap()
+    assert (rc == 1 and "sau forget có dòng khác" in capsys.readouterr().err
+            and goi == [MUA, NANG][:luot] and bot.p.read_bytes().endswith(b"\nDong moi\n")
+            and not g._luot(bot.lv, bot.bot).exists()) != sai
+
+
+def test_nhap_hau_to(ban, capsys, sai):
+    assert ban.tach() == ban.kiem() == 0
+    p = ban.n / g.NHAP
+    p.write_bytes(p.read_bytes().replace("# Sân".encode(), "# Sân · from: Mẫu".encode()))
+    assert (ban.kiem() == 1 and "MEMORY.md: thiếu, thừa" in capsys.readouterr().err) != sai
+
+
 def test_kiem_hau_to(ban, sai):
     assert ban.tach() == ban.chay("lap", "--mo-phong") == 0
     du = ban.p.read_bytes().replace("# Sân".encode(), "# Sân · from: Mẫu".encode())
@@ -326,7 +359,11 @@ def test_hau_to(bot, duoi, sai):
             bot.p.write_bytes(bot.p.read_bytes().replace("# Sân".encode(), ("# Sân" + duoi).encode()))
 
     bot.orca.side_effect = gia
-    assert (bot.ap() == (0 if duoi == " · from: Mẫu" else 1)) != sai
+    rc = bot.ap()
+    if duoi == " · from: Mẫu":
+        assert (rc == 0 and bot.p.read_bytes() == (bot.n / g.NHAP).read_bytes()) != sai
+    else:
+        assert (rc == 1) != sai
 
 
 def test_doi_chu_giu_lai(bot, sai):
@@ -408,6 +445,95 @@ def test_khong_bo_mot_nua(ban, sai):
     assert ban.tach([dict(KE[0], ma=["D0003"])]) == 0
     rc = ban.chay("lap", "--mo-phong")
     assert (rc == 1 and not (ban.lv / "sao-luu").exists() and ban.p.read_bytes() == CU) != sai
+
+
+@pytest.mark.parametrize("ten", ["Mẫu Thử", "Mẫu  Thử"])
+def test_goi_y_ten(bot, capsys, ten, sai):
+    bot.orca.side_effect = [_ket_qua_list([ten])]
+    rc = bot.ap("--ten-orca", "Mẫu Thử")
+    assert (rc == 1 and "Chép đúng tên" in capsys.readouterr().err and bot.orca.call_count == 1
+            and not (bot.lv / "sao-luu").exists() and bot.p.read_bytes() == CU) != sai
+
+
+def test_nhat_ky_trung(ban, monkeypatch, sai):
+    bot = Ban(ban.lv.parent, g.BOTS / "mau")
+    bot.p.write_bytes(CU.replace(NANG.encode(), (MUA + "\r\n" + NANG).encode()))
+    assert bot.tach([dict(KE[0], ma=["D0004", "D0005"]), dict(KE[1], ma=["D0006"])]) == 0
+    goi = []
+
+    def gia(cmd, **kw):
+        if cmd[:3] == ["orca", "bot", "list"]:
+            return _ket_qua_list(["mau"])
+        goi.append(cmd[-1])
+        g._gia(bot.p, cmd[-1])
+
+    monkeypatch.setattr(g.subprocess, "run", gia)
+    assert bot.ap() == 0
+    so = [json.loads(p.read_bytes()) for p in sorted((bot.lv / "sao-luu").glob("*.forget-*.json"))]
+    assert (goi == [MUA, NANG] and so == [dict(dong=["D0004", "D0005"], tong=2, xong=True),
+                                         dict(dong=["D0006"], tong=2, xong=True)]) != sai
+
+
+@pytest.mark.parametrize("loi", ["ma", "gio", "mat-loi", "dat"])
+def test_nhat_ky_forget(ban, monkeypatch, capsys, loi, sai):
+    bot = Ban(ban.lv.parent, g.BOTS / "mau")
+    fact = "--mưa=1  "
+    bot.p.write_bytes(CU.replace(MUA.encode(), fact.encode()))
+    assert bot.tach() == 0
+
+    def gia(cmd, **kw):
+        if cmd[:3] == ["orca", "bot", "list"]:
+            return _ket_qua_list(["mau"])
+        if cmd[-1] == "--fact=" + fact:
+            g._gia(bot.p, fact)
+            return
+        assert cmd[-1] == NANG
+        if loi == "ma":
+            raise g.subprocess.CalledProcessError(17, cmd, stderr=b"permission denied: rieng")
+        if loi == "gio":
+            raise g.subprocess.TimeoutExpired(cmd, 90, stderr=b"rieng")
+        g._gia(bot.p, NANG)
+        if loi == "mat-loi":
+            bot.loi.unlink()
+
+    monkeypatch.setattr(g.subprocess, "run", gia)
+    rc = bot.ap()
+    err = capsys.readouterr().err
+    mot, hai = [json.loads(p.read_bytes()) for p in sorted((bot.lv / "sao-luu").glob("*.forget-*.json"))]
+    bao = {"ma": "mã thoát 17, thiếu quyền", "gio": "quá giờ", "mat-loi": "đã mất tệp lõi", "dat": "thành công"}
+    assert (rc == int(loi != "dat") and bao[loi] in err and "2/2" in err and "rieng" not in err
+            and fact not in err and mot == dict(dong=["D0004"], tong=2, xong=True)
+            and hai == dict(dong=["D0005"], tong=2, xong=loi in ("mat-loi", "dat"))
+            and (bot.p.read_bytes() == (bot.n / g.NHAP).read_bytes()) == (loi == "dat")) != sai
+
+
+@pytest.mark.parametrize("kieu", ["nhap", "memory", "lv", "bot-lv", "bot-nhap"])
+def test_long_nhau(ban, kieu, capsys, sai):
+    lv, nhap = {
+        "nhap": (ban.lv, ban.bot / "nhap"),
+        "memory": (ban.lv, ban.lv / "nhap"),
+        "lv": (ban.bot / "lv", ban.n),
+        "bot-lv": (g.BOTS / "lv", ban.n),
+        "bot-nhap": (ban.lv, g.BOTS / "nhap"),
+    }[kieu]
+    if kieu == "memory":
+        ban.bot = nhap / "memory" / "ban"
+    rc = ban.chay("tach", "--lam-viec", lv, "--nhap", nhap)
+    err = capsys.readouterr().err
+    assert (rc == 1 and ("tách rời" if kieu in ("nhap", "memory") else "ngoài bot") in err
+            and not (nhap / g.GOC).exists()) != sai
+
+
+@pytest.mark.parametrize("kieu", ["drive", "cung", "mem"])
+def test_dich_lap(bot, tmp_path, monkeypatch, capsys, kieu, sai):
+    if kieu == "drive":
+        monkeypatch.setenv("BO_NHO_DRIVE", str(bot.bot))
+    else:
+        bot.p.unlink()
+        _dat_lien_ket(kieu, bot.p, CU, tmp_path, monkeypatch)
+    rc = bot.ap()
+    assert (rc == 1 and "từ chối ghi" in capsys.readouterr().err and not bot.orca.called
+            and not (bot.lv / "sao-luu").exists()) != sai
 
 
 def test_forget_nguyen_dong(bot, sai):

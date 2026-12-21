@@ -1715,7 +1715,7 @@ CHO_PHEP = {
                             "do_lanh": ["subprocess.run@BO_NHO_LAM_VIEC=tam"]},
     "cong-cu/goi_nho.py": {
         "_kiem_bot_orca": ["subprocess.run@['orca', 'bot', 'list', '--json']"],
-        "_forget": ["subprocess.run@['orca', 'bot', 'memory', 'forget', '--bot', ten_orca, '--fact', fact]"],
+        "_forget": ["subprocess.run@['orca', 'bot', 'memory', 'forget', '--bot', ten_orca, *args]"],
     },
     # Drive chỉ qua an_toan.tao_moi; tar mới mở 'xb' trên ổ làm việc, xóa bản cục bộ sau khi đưa lên
     "cong-cu/chep_nho.py": {"_dong_goi": ["open:w:zst@fileobj=ra"], "_kiem_goi": ["open:r:zst@duong_dai(duong_tar)"],

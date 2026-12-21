@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -57,7 +58,30 @@ def dung_mau(x, mau):
             and ds[0] == (mau["hooks"][0] | {"command": lenh}))
 
 
-def sua(goc, p, cai, phan_xa=False, chung=False):
+def _duong_cu(x, ten, tep):
+    """Chỉ cho phép thay đường dẫn tuyệt đối của Python và script trong mẫu."""
+    try:
+        lenh = x["hooks"][0]
+        python, script = lenh["command"], lenh["args"][3]
+        if not (Path(python).is_absolute() and Path(script).is_absolute() and Path(script).name == tep):
+            return False
+        # Đường cũ có thể đã mất. Chỉ nhận tên trình thông dịch quen thuộc, không chạy thử.
+        if not re.fullmatch(r"python(?:3(?:\.[0-9]+t?)?)?(?:\.exe)?", Path(python).name, re.I | re.ASCII):
+            return False
+    except (KeyError, IndexError, TypeError):
+        return False
+    for px in (False, True):
+        mau = nhom(px, ten)
+        mau["hooks"][0]["command"] = python
+        mau["hooks"][0]["args"][3] = script
+        if x == mau:
+            return True
+    return False
+
+
+def sua(goc, p, cai, phan_xa=False, chung=False, bam_go=None):
+    if cai and bam_go is not None:
+        raise ValueError("Chỉ dùng --bam-go khi gỡ")
     if p.name != "settings.local.json" and not (chung and p == CauHinh().settings_claude):
         raise ValueError("Thiếu cờ cấu hình chung hoặc sai đích")
     with nc.giu_khoa(goc, "cai-hook"):
@@ -73,11 +97,23 @@ def sua(goc, p, cai, phan_xa=False, chung=False):
         moc = goc / "sao-luu" / (nc.bam(str(p.resolve()).encode()) + ".json")
         trang_thai, bam = nc.doc_tep(moc)
         doi = da_cai = False
+        da_xac_nhan = False
+        can_xac_nhan = None
         for i, (ten, tep) in enumerate(ten_tep.items(), 1):
             ds = hooks.get(ten, [])
             if not isinstance(ds, list):
                 raise ValueError("Nhóm hook hỏng")
             cu = [x for x in ds if dung_mau(x, nhom(False, ten)) or dung_mau(x, nhom(True, ten))]
+            if not cai and not cu:
+                ung_vien = [x for x in ds if tep in json.dumps(x)]
+                if len(ung_vien) == 1 and _duong_cu(ung_vien[0], ten, tep):
+                    # Ràng buộc xác nhận với đích và toàn bộ cấu hình, kể cả nhóm thứ hai.
+                    ma = nc.bam(str(p.resolve()).encode() + b"\0" + du)
+                    print(ten, json.dumps(ung_vien[0], sort_keys=True))
+                    if bam_go != ma:
+                        can_xac_nhan = ma
+                    da_xac_nhan = True
+                    cu = ung_vien
             if len(cu) > 1 or any(tep in json.dumps(x) and x not in cu for x in ds):
                 raise ValueError("Hook đã thay đổi, cần kiểm tra tay")
             if cu and not da_cai:
@@ -107,6 +143,10 @@ def sua(goc, p, cai, phan_xa=False, chung=False):
             else:
                 continue
             doi = True
+        if can_xac_nhan:
+            raise ValueError(f"Hook đã thay đổi. Kiểm tra cấu hình rồi gỡ với --bam-go {can_xac_nhan}")
+        if bam_go is not None and not da_xac_nhan:
+            raise ValueError("Không còn nhóm cần xác nhận")
         if not doi:
             return
         if hooks or nen[0]:
@@ -167,10 +207,13 @@ def main():
     dich.add_argument("--bot")
     dich.add_argument("--cau-hinh-chung", action="store_true")
     a.add_argument("--phan-xa", action="store_true")
+    a.add_argument("--bam-go", help="xác nhận cấu hình có đường dẫn cũ khi --go")
     a.add_argument("--bang", type=Path)
     a.add_argument("--so", type=int, default=200)
     a.add_argument("--mau", type=int, default=20)
     x = a.parse_args()
+    if x.bam_go is not None and not x.go:
+        a.error("--bam-go chỉ dùng khi --go")
     ch = CauHinh()
     goc = ch.lam_viec
     if x.bang and (x.cai or x.go):
@@ -195,7 +238,7 @@ def main():
             dich = ch.settings_claude
         else:
             a.error("Cần --bot hoặc --cau-hinh-chung")
-        print(sua(goc, dich, x.cai, x.phan_xa, x.cau_hinh_chung) or "Không đổi")
+        print(sua(goc, dich, x.cai, x.phan_xa, x.cau_hinh_chung, x.bam_go) or "Không đổi")
 
 
 if __name__ == "__main__":
