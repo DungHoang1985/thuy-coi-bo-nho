@@ -1,6 +1,6 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 02:59 ngày 22/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 03:22 ngày 22/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
@@ -10,6 +10,11 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 
 ## Trả nợ nhẹ trên nhánh tra-no-nhe ngày 22/12/2026
 
+- Đã cập nhật theo main `08b3e4b` và xử lý một VỪA, ba NHẸ của Duet trên PR #10. Thử dòng
+  thừa cuối tệp sau lần forget đầu, lần cuối và khi hậu kiểm. Kiểm nháp từ chối hậu tố nguồn
+  mới. README giải thích vì sao bản cuối dùng nguyên nháp đã duyệt. Chạy riêng đột biến bỏ
+  so số dòng cho từng đường gọi và đột biến cho phép hậu tố mới trong nháp. Ngưỡng ca cố ý
+  sai là 624 trên Windows và 625 trên Linux.
 - Sau soát Muse trên `5e869b3`, đã xử lý cả năm điểm VỪA. Khi gỡ theo băm, chỉ nhận
   tên Python theo mẫu (python, python3, python3.14 và các biến thể có đuôi .exe hoặc
   hậu tố t sau số phiên bản). Vẫn cần kiểm tra đường dẫn hiển thị vì tên không xác minh
@@ -35,7 +40,7 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 - Nhẹ 2 của hook. Khi đổi đường dẫn, chạy `--go`, kiểm các nhóm in ra rồi thêm
   `--bam-go <băm>` nếu đúng. Băm gắn với đích và toàn bộ cấu hình. Nhóm lạ, trùng vẫn dừng.
 - Mục 4 còn lại của PR #6 thuộc PR #10 (chứng từ hậu kiểm khi dùng nháp riêng).
-  Để PR đó xử lý. Các mục VỪA không thuộc lượt này. 4b còn chờ mẫu độc lập.
+  PR đó đã gộp. Các mục VỪA của PR #6 không thuộc lượt này. 4b còn chờ mẫu độc lập.
   Các mục dưới ghi lịch sử tại thời điểm soát. Chờ CI và Duet trên SHA của nhánh.
 
 ## Sau kiểm mù PR #9 ngày 22/12/2026
@@ -118,6 +123,17 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 
 ## Nợ giai đoạn
 
+### PR #10 · soát bổ sung tại `0ff4728` ngày 22/12/2026
+
+- **VỪA · nguồn Orca.** Đã bảo vệ phần nguồn có sẵn trong dòng gốc. Hậu tố mới nối vẫn nhận mọi
+  nguồn có chữ ngoài khoảng trắng. Xác minh định dạng, giới hạn và cách Orca ghi nguồn trước khi
+  siết quy tắc để tránh bỏ qua nội dung giả dạng nguồn hoặc loại nhầm nguồn hợp lệ.
+- **NHẸ · nhận diện đích.** Mốc dùng băm đường dẫn đã `resolve()`. Mô phỏng bị chặn trong cây bot.
+  Nếu cần phân biệt các lần tái sử dụng cùng đường dẫn, xem xét lưu và kiểm thêm định danh bot,
+  chế độ áp và cách chuyển đổi mốc cũ.
+
+### PR #6
+
 Việc 3, PR #6 tại `a3e5f04`. Duet DUYỆT, Neon CHƯA DUYỆT. Tổng cộng 0 NẶNG, 4 VỪA, 6 NHẸ.
 Thủy Còi quyết định chỉ ghi nợ trong lượt này, kiểm lại diff và CI trên SHA mới trước khi quyết định gộp.
 Các dòng dưới đây tham chiếu `cong-cu/goi_nho.py` tại SHA đã soát, trừ khi ghi tệp khác.
@@ -130,6 +146,9 @@ Các dòng dưới đây tham chiếu `cong-cu/goi_nho.py` tại SHA đã soát,
    Đưa kiểm nhóm vào `dung` cho cả ba lệnh, xét cả chuỗi gốc và dạng chuẩn hóa khoảng trắng, NFC/NFD.
 3. **NHẸ · Duet · dòng 192–194.** Orca có thể hiểu giá trị `--fact` mở đầu bằng `-` là cờ.
    Xác minh cách truyền `--fact=<nguyên dòng>` trên bot thử, kiểm lại các dòng còn lại.
+   PR #8 (`2bdf475`, dòng 224) xác nhận nợ NHẸ này vẫn mở.
+   **NHẸ mới · Duet · PR #8, dòng 213–216.** Khi tên chỉ khác NFC/NFD hoặc khoảng trắng Unicode,
+   báo rõ khác dạng Unicode và yêu cầu chép đúng tên từ danh sách Orca. Giữ so khớp nguyên tên khi gọi.
 4. **NHẸ · Duet · dòng 228–245.** Lỗi giữa lượt để lại chủ đề đã tạo và bộ nhớ thay đổi một phần.
    Ghi nhật ký riêng từng dòng đã `forget` thành công trong thư mục làm việc, báo tiến độ khi dừng để đối chiếu.
 
