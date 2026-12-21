@@ -103,7 +103,8 @@ def lich_su(db, bang, so, mau):
 def do_lanh(bang):
     with tempfile.TemporaryDirectory() as tam:
         if bang:
-            (Path(tam) / "phan-xa.json").write_bytes(bang.read_bytes())
+            with (Path(tam) / "phan-xa.json").open("xb") as f:
+                f.write(bang.read_bytes())
         o = dict(session_id=str(uuid.uuid4()), cwd=tam, hook_event_name=SU_KIEN, prompt="a " * 25600)
         raw = json.dumps(o).encode()
         lenh = nhom(bool(bang))["hooks"][0]
