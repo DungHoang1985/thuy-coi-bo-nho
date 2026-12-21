@@ -8,7 +8,7 @@ from pathlib import Path
 
 GOC = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(GOC))
-from an_toan import bam_on_dinh
+from an_toan import TEN_TAM, TEN_NHAT_KY, bam_on_dinh
 from chung import CauHinh, duong_dai
 from goi import MAU_GOI, MAU_MANIFEST, THU_MUC_GOI
 
@@ -29,6 +29,27 @@ def ten_la(moi):
                                          (MAU_GOI.fullmatch(p.name) or MAU_MANIFEST.fullmatch(p.name))))
 
 
+def tam_duoc_don(ch, truoc):
+    """Chỉ trừ tên tạm chưa xong, có chứng từ đúng nội dung trước lượt."""
+    p = ch.lam_viec / TEN_NHAT_KY
+    if not p.exists():
+        return set()
+    muc, xong = {}, set()
+    for dong in p.read_bytes().splitlines():
+        try:
+            o = json.loads(dong)
+        except ValueError:
+            continue
+        if isinstance(o, dict):
+            if isinstance(o.get("xong"), str):
+                xong.add(o["xong"])
+            elif isinstance(o.get("tam"), str):
+                muc[o["tam"]] = (o.get("bam"), o.get("n"))
+    hop_le = {Path(t).resolve(): muc[t] for t in muc.keys() - xong}
+    return {p for p, dau in truoc.items() if TEN_TAM.fullmatch(p.name)
+            and hop_le.get((ch.drive / p).resolve()) == dau}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--chay", action="store_true", required=True)
@@ -37,11 +58,12 @@ def main():
     if not ch.drive.is_dir() or not ch.lam_viec.is_dir():
         raise SystemExit("Không thấy kho hoặc thư mục làm việc")
     truoc = anh(ch.drive)
+    tam = tam_duoc_don(ch, truoc)
     print("Trước", len(truoc), sum(n for _, n in truoc.values()), flush=True)
     r = subprocess.run([sys.executable, "-I", "-B", "-X", "utf8", GOC / "dong-bo.py", "--chep"],
                        stdout=subprocess.PIPE, encoding="utf-8")
     sau = anh(ch.drive)
-    mat = len(truoc.keys() - sau.keys())
+    mat = len(truoc.keys() - sau.keys() - tam)
     doi = sum(truoc[p] != sau[p] for p in truoc.keys() & sau.keys())
     la = ten_la(sau.keys() - truoc.keys())
     print("Sau", len(sau), "thêm", len(sau.keys() - truoc.keys()), "đổi", doi, "mất", mat, "lạ", len(la),

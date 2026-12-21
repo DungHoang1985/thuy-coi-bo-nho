@@ -38,7 +38,7 @@ lúc, hết chỗ ổ. Chi tiết ở `README.md` mục «Mô hình đe dọa».
   khóa hay token. Mẫu thử phải là câu tự đặt. Repo này CÔNG KHAI: một mẫu thật lọt vào là lộ hội thoại.
   `.gitignore` chặn `*.db`, `*.jsonl`, `*.tar.*`, thư mục làm việc và cấu hình máy; trước mỗi lần đẩy chạy
   `git diff --cached` và đọc lại.
-- Công cụ KHÔNG ghi `~/.claude/settings.json`; chỉ đọc `cleanupPeriodDays`.
+- Lệnh đồng bộ chỉ đọc cleanupPeriodDays. Riêng cai_hook.py --cau-hinh-chung khi cài/gỡ có thể ghi ~/.claude/settings.json sau khi sao lưu và kiểm băm.
 
 ## Kiểm thử
 

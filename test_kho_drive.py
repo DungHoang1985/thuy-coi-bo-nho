@@ -930,6 +930,42 @@ def test_mat_duoi_dang_ghi(k):
 
 
 # ---- [NHẸ] danh mục mất mà Drive có gói: báo động
+@pytest.mark.parametrize("nguoc", [False, pytest.param(True, marks=sai_co_y, id="sai-co-y")])
+def test_nhan_vang(k, nguoc, monkeypatch):
+    cli = _dong_bo(k.tmp, monkeypatch)
+    k.drive = k.drive / "kho"
+    monkeypatch.setattr(cli, "CauHinh", lambda: SimpleNamespace(nguon=k.nguon, drive=k.drive, lam_viec=k.lv))
+    dat(k.p, b"A1\n", T0)
+    goi.dong_goi(k.nguon, k.drive, k.lv)
+    key = "claude/a/s.jsonl"
+    with pytest.raises(ValueError):
+        goi.xac_nhan(k.nguon, k.drive, k.lv, key, "còn nguồn")
+    k.p.unlink()
+    assert kiem(k)["nguon_vang"] == [key]
+    assert cli.main(["--xac-nhan-vang", key, "--ly-do", "đã lưu"]) == 0
+    assert kiem(k)["day_du"]
+    dat(k.p, b"A1\nA2\n", T0)
+    goi.dong_goi(k.nguon, k.drive, k.lv)
+    k.p.unlink()
+    assert (kiem(k)["nguon_vang"] == [key]) != nguoc
+
+
+@pytest.mark.parametrize("nguoc", [False, pytest.param(True, marks=sai_co_y, id="sai-co-y")])
+def test_nhan_lich_su_kho(k, nguoc):
+    dat(k.p, b"A1\n", T0)
+    k.chay()
+    with pytest.raises(ValueError):
+        goi.xac_nhan(k.nguon, k.drive, k.lv, None, "không có báo động")
+    db = k.lv / goi.TEN_DANH_MUC
+    db.unlink()
+    k.chay()
+    assert kiem(k)["danh_muc_trong"]
+    goi.xac_nhan(k.nguon, k.drive, k.lv, None, "đã so")
+    with sqlite3.connect(db) as c:
+        assert c.execute("SELECT ly_do FROM xac_nhan").fetchall() == [("đã so",)]
+    assert kiem(k)["day_du"] != nguoc
+
+
 def test_danh_muc_mat_bao_dong(k):
     dat(k.p, b"A1\n", T0)
     k.chay()
@@ -1697,10 +1733,10 @@ CHO_PHEP = {
     "tra.py": {"mo_chi_muc": ["sqlite3.connect@mode=ro"]},
     "cong-cu/do_dung_luong.py": {ham: ["open:ab@tep.open", "os.utime@(tep,"] for ham in ("_do", "do_nghi")},
     "cong-cu/kiem_tang_them.py": {"main": ["subprocess.run@dong-bo.py"]},
-    "cong-cu/kiem_rieng_tu.py": {"quet": ["subprocess.run@ls-files"]},  # chỉ đọc danh sách tệp git
+    "cong-cu/kiem_rieng_tu.py": {"quet": ["subprocess.run@ls-files"], "git": ["subprocess.run@['git', *args]"]},  # chỉ đọc danh sách tệp git
     # Chỉ ghi bản sao trong thư mục tạm của chính nó (tam / ...), không đụng tệp của kho.
     "cong-cu/dot_bien.py": {"main": ["shutil.copyfile@tam / p.relative_to(GOC)", "Path.write_text@dich.write_text",
-                                     "subprocess.run@test_sua_kiem_mu.py'", "shutil.rmtree@shutil.rmtree(tam"]},
+                                     "subprocess.run@test_sua_kiem_mu.py'", "subprocess.run@no:cacheprovider", "shutil.rmtree@shutil.rmtree(tam"]},
     # việc 2: ghi tệp nhớ qua tệp tạm cùng thư mục rồi os.replace (chỉ ổ máy, không Drive); chỉ mục mở chỉ đọc
     "nho_chung.py": {"ghi_an_toan": ["os.replace@duong_dai(tam), duong_dai(dich)", "os.remove@duong_dai(tam)"],
                      "_don_tam_sot": ["os.remove@dich.parent / t"],  # chỉ tệp tạm .<tên đích>.<uuid>.ghi-tam
@@ -1724,11 +1760,76 @@ CHO_PHEP = {
     "loc.py": {},
     "cau_hinh_claude.py": {},  # không có gì: settings.json chỉ được đọc
 }
-_PHA_OS = {"replace", "rename", "renames", "remove", "unlink", "truncate", "ftruncate", "link", "symlink", "rmdir",
-           "removedirs", "open", "utime", "chmod", "system", "popen", "startfile", "spawnl", "spawnv", "execv"}
-_PHA_SHUTIL = {"copy", "copy2", "copyfile", "copyfileobj", "copymode", "copystat", "move", "rmtree", "copytree"}
-_PHA_THUOC_TINH = {"unlink", "write_text", "write_bytes", "rename", "replace", "touch", "rmdir", "hardlink_to",
-                   "symlink_to", "truncate", "chmod"}
+_HAM = set("""
+Bai Chung DangDoi DanhMuc FileExistsError HoSo KetQuaGoi Kho LoiChep LoiDauRa LoiDoiSo LoiDoiTen LoiLienKet
+LoiNho OSError So SystemExit ThieuZstd ValueError _DinhDanh _DocBam _DocGioiHan _bam_dau _bam_tep _ban_ke_moi
+_ban_ke_trong_goi _bo_mo_dau _bo_than_tran _cac_dong _chay _chu _chu_codex _chu_cua _chu_cua_codex _chu_tu_do
+_chuyen _co_cum _con_lai _con_nguyen _cong_bo _da_ghi_khop _dang_ghi_hop_le _dau_tep _dau_trung _dich_gop_cuoi
+_do _doc _doc_anh_xa _doc_kho _doc_luot _doc_muc _doi_ten_khong_de _don_lam _don_tam_sot _dong_goi _dong_orca
+_dong_tar _dua_len _dung_kieu _duong_cu _forget _gh_json _ghi _ghi_manifest _ghi_trang_thai _gia _gio_cuoi
+_giu_nguon _gom_cay _gom_tep _gon _gop _het_dong_cuoi _het_than _het_thu _hop_le _json _json_bytes
+_khoa_an_toan _khoi_bai _kiem_bot_orca _kiem_goi _kiem_tar _kiem_ten_orca _kiem_zst _la_lien_ket _lay
+_lech_vong_doi _loi_anh_tren_item _loi_doc_phien _loi_orca _loi_tu_phien _luat_may _luot _luu_bang _ma _ma_ke
+_mo_chi_muc _mo_coi_da_co _mo_de_ghi _mo_dong _moc_chua _moi_ban _mong _nam_duoi _ngay_tep _nguon_gap
+_nguyen_van _nhan_lich_cu _nhat_ky _noi_dung _noi_dung_kho _noi_dung_tep _phep_thu_chay _ra_khoi_loi _so_tam
+_tao_moi _ten_ho_so _ten_hop_le _tep_moi _them_dong _tho _thu_hoi_mo_coi _thu_muc_lam _thuc _tim_hoi
+_trich_hoi _trong_ngoai_le _vong_doi _vong_doi_cu _xet_tin _xoa_cuc_bo _xoa_tam _xoa_tep_chup all
+an_toan.LoiChep an_toan.NhatKyTam an_toan.TEN_TAM.fullmatch an_toan._bam_tep an_toan._doi_ten_khong_de
+an_toan._thuc an_toan._xoa_tam an_toan.bam_on_dinh an_toan.khoa_mot_ban an_toan.kiem_doi_ten
+an_toan.kiem_lien_ket an_toan.kiem_tach_roi an_toan.tao_moi an_toan.trong_lam_viec anh any
+argparse.ArgumentParser ast.parse ast.walk bam bam_dong bam_noi_dung bam_on_dinh ban_cu_tren_drive bao
+base64.b64decode base64.b64encode bo bo_dau bo_qua bo_tin_lich bool cac_goi_tren_drive can cap_nhat
+cau_hinh_claude.kiem_thoi_han cau_hinh_claude.xem_thoi_han chay chep chi_muc._mo_dong chi_muc.cap_nhat
+chi_muc.liet_ke chi_muc.mo_db chi_muc.thong_ke chr chuan chung.BAN_LUU.search chung.CauHinh
+chung.DOAN_NOI_CU.search chung.bo_dau chung.chuan_utc chung.doc_gio chung.duong_dai chung.tach_tu
+chung.vi_tri_tu chup co co_trich collections.Counter collections.defaultdict collections.deque
+contextlib.ExitStack contextlib.closing datetime.date.fromisoformat datetime.datetime.combine
+datetime.datetime.fromisoformat datetime.datetime.fromtimestamp datetime.datetime.now datetime.time
+datetime.timedelta datetime.timezone de_xuat_30_ngay dem dem_cum dem_gap dict dinh_danh do do_lanh do_nghi doc
+doc_ban_ke doc_gio doc_goi doc_json doc_nguon_xac_minh doc_tep doc_truoc dong du_an_gon du_dai dung dung_mau
+duong duong_nguon_xac_minh duong_so enumerate fcntl.flock ghi_an_toan ghi_muc ghi_ngay gio git giu_khoa go_boc
+goi.MAU_GOI.fullmatch goi.MAU_MANIFEST.fullmatch goi.dong_goi goi.dung_lai_chi_muc goi.khoi_phuc goi.kiem
+goi.xac_nhan gom gon hashlib.sha256 hieu_luc ho_so.Chung ho_so._ban_ke_trong_goi ho_so.kiem_nguon_chot in_mo
+in_ngay in_tu int io.BufferedReader io.BytesIO isinstance json.dumps json.loads khoang_ngay kiem kiem_chan
+kiem_co kiem_dang kiem_day_du kiem_lien_ket kiem_loi_han_muc kiem_nguon_chot kiem_nguon_khac kiem_ten
+la_loi_giao_worker lap lap_bang len lenh lich_orca lich_su liet_ke liet_ke_ho_so list loc.bang_chung_nguoi
+loc.chu_tho_claude loc.dau_may loc.go_boc loc.la_loi_giao_worker loc.la_tin_may loc.loc_claude loc.loc_codex
+loc.mo_phien_api_cli loc_noi_dung loi_nguoi luu_xac_minh_nhieu ma_dong ma_ngan main map max memoryview min
+mo_chi_muc mo_phien_api_cli mot mot_dong msvcrt.locking muc_dung nap neo next ngay_cuoi ngoai_drive
+nguon_chuan nhac.do nhac.doc_json nhac.loi_nguoi nhac.nap nhac.xu_ly nho_chung.LoiDoiSo nho_chung.LoiNho
+nho_chung._gh_json nho_chung._json_bytes nho_chung.bam nho_chung.bam_dong nho_chung.ban_ke_hieu_luc
+nho_chung.cac_dong nho_chung.chuan nho_chung.da_xac_minh nho_chung.doc_ban_ke nho_chung.doc_ngay
+nho_chung.doc_so nho_chung.doc_tep nho_chung.du_dai nho_chung.duong_so nho_chung.ghi_an_toan
+nho_chung.ghi_co_ban_ke nho_chung.giu_khoa nho_chung.hoan_tat_ghi_do nho_chung.kiem_hoi nho_chung.kiem_mang
+nho_chung.kiem_so nho_chung.kiem_ten nho_chung.kiem_trich_phien nho_chung.luu_xac_minh_nhieu
+nho_chung.ngoai_drive nho_chung.phan_tich_nguon nho_chung.phien_co_that nho_chung.ton_tai_mang nhom noi_dung
+os.environ.get os.fsencode os.fstat os.fsync os.listdir os.lstat os.makedirs os.path.abspath os.path.basename
+os.path.dirname os.path.exists os.path.expanduser os.path.getsize os.path.isdir os.path.isfile os.path.islink
+os.path.join os.path.lexists os.path.normcase os.path.realpath os.path.relpath os.path.split
+os.path.splitdrive os.stat os.walk parser pathlib.Path pathlib.Path.home pathlib.PureWindowsPath phan_muc
+phan_tich_chan phan_tich_nguon print quet random.Random range re.compile re.escape re.findall re.finditer
+re.fullmatch re.match re.search re.split re.sub repr reversed round sao_luu set shutil.disk_usage shutil.which
+sorted stat.S_ISLNK str sua sum super sys.executable.lower sys.exit sys.path.insert sys.stdin.buffer.read
+sys.stdout.buffer.flush sys.stdout.buffer.write tac_tu_ky_ten tach tam_duoc_don tao_parser tarfile.TarInfo
+tempfile.TemporaryDirectory tempfile.mkdtemp ten_bi_loai ten_la ten_manifest tep_la_tren_drive tep_phien that
+theo_ngay thong_tin tieu_de tieu_de_luu tim time.monotonic time.perf_counter time.time time.time_ns trich
+truoc_day tuple type types.SimpleNamespace unicodedata.category unicodedata.normalize utc uuid.uuid4
+van_ban_mang xac_minh zip
+""".split())
+_PHUONG_THUC = set("""
+__init__ __new__ _ghi _nhap_cu _q add add_argument add_mutually_exclusive_group add_parser add_subparsers
+addfile append as_uri astimezone ban_ghi bao_tat_tay cac_goi casefold cho close co_bang commit count date
+db_drive decode doc doi_chieu don dong dong_bam duong elements encode end endswith enter_context error execute
+executemany executescript exists expand extend extractfile fetchall fetchone fileno findall finditer flush
+fullmatch get getmember ghi_goi glob group groupdict groups hexdigest hieu_luc index insert is_absolute is_dir
+is_file is_relative_to isfile isoformat isprintable items iterdir join keys lich ljust lower lstrip match
+mkdir parse_args partition phan_tich pop randbytes read read_bytes read_text readinto relative_to remove
+replace resolve rfind rpartition rsplit rstrip search seek setdefault sort split splitlines start startswith
+stat strftime strip sub tep thay them timestamp total_seconds update values weekday with_name with_suffix xong
+""".split())
+_THUOC_TINH = set("""
+chi_nguoi_dung filename kiem_mang ma st_birthtime_ns st_file_attributes
+""".split())
 _MO_DOC = {"r", "rb", "rt", "br", "tr", "xb", "r:*", "r|*"}  # đọc, hoặc tạo mới độc quyền (không đè được tệp có sẵn)
 
 
@@ -1743,6 +1844,14 @@ def tim_thao_tac_pha(ten, ma, cho_phep):
         elif isinstance(n, ast.ImportFrom) and n.module:
             for x in n.names:
                 bi_danh[x.asname or x.name] = f"{n.module}.{x.name}"
+    # Theo cả bí danh gán trực tiếp, kể cả phương thức lấy từ đối tượng.
+    for n in ast.walk(cay):
+        if isinstance(n, ast.Assign) and isinstance(n.value, (ast.Attribute, ast.Name)) and (
+                _ten_day_du(n.value, bi_danh) or getattr(n.value, "attr", "") in {"unlink", "write_text", "write_bytes", "open"}):
+            ten_goc = _ten_day_du(n.value, bi_danh)
+            for dich in n.targets:
+                if isinstance(dich, ast.Name) and (ten_goc or isinstance(n.value, ast.Attribute)):
+                    bi_danh[dich.id] = ten_goc or "Path." + n.value.attr
     ra = []
 
     def duyet(nut, ham):
@@ -1766,52 +1875,49 @@ def _khop_cho_phep(tt, call, muc):
 
 
 def _mode(c, vi_tri):
+    if any(isinstance(a, ast.Starred) for a in c.args) or any(k.arg is None for k in c.keywords):
+        return "?"
     m = c.args[vi_tri] if len(c.args) > vi_tri else next((k.value for k in c.keywords if k.arg == "mode"), None)
     if m is None:
         return "r"
     return m.value if isinstance(m, ast.Constant) and isinstance(m.value, str) else "?"
 
 
+def _ten_day_du(f, bi_danh):
+    if isinstance(f, ast.Name):
+        return bi_danh.get(f.id)
+    if isinstance(f, ast.Attribute):
+        goc = _ten_day_du(f.value, bi_danh)
+        if goc:
+            return goc + "." + f.attr
+
+
 def _ten_thao_tac(c, bi_danh):
     f = c.func
-    if isinstance(f, ast.Name):
-        goc = bi_danh.get(f.id, f.id)
-        if goc in ("open", "io.open", "builtins.open", "codecs.open"):
-            m = _mode(c, 1)
-            return None if m in _MO_DOC else f"open:{m}"
-        mod, _, ham = goc.partition(".")
-        if mod == "os" and ham in _PHA_OS or mod == "shutil" and ham in _PHA_SHUTIL:
-            return goc
-        if goc == "getattr":  # getattr(os, "replace"): né phép quét theo tên
-            a0 = c.args[0] if c.args else None
-            mod0 = bi_danh.get(a0.id) if isinstance(a0, ast.Name) else None
-            ten = c.args[1] if len(c.args) > 1 else None
-            if mod0 in ("os", "shutil", "subprocess", "sqlite3", "io", "pathlib", "builtins") or not (
-                    isinstance(ten, ast.Constant) and isinstance(ten.value, str)):
-                return "getattr"
-            return None
-        if goc in ("exec", "eval", "__import__", "sqlite3.connect") or mod == "subprocess":
-            return goc
-        return None
-    if not isinstance(f, ast.Attribute):
-        return None
-    goc = bi_danh.get(f.value.id) if isinstance(f.value, ast.Name) else None
-    if goc == "os" and f.attr in _PHA_OS:
-        return f"os.{f.attr}"
-    if goc == "shutil" and f.attr in _PHA_SHUTIL:
-        return f"shutil.{f.attr}"
-    if goc == "subprocess":
-        return f"subprocess.{f.attr}"
-    if goc == "sqlite3" and f.attr == "connect":
-        return "sqlite3.connect"
-    if f.attr == "open":  # io.open, zstd.open, Path.open: kiểm chế độ mở
-        m = _mode(c, 0 if goc is None else 1)
+    ten = _ten_day_du(f, bi_danh)
+    if isinstance(f, ast.Name) and not ten:
+        ten = f.id
+    if ten in {"open", "io.open", "builtins.open", "codecs.open", "tarfile.open", "compression.zstd.open"}:
+        m = _mode(c, 1)
         return None if m in _MO_DOC else f"open:{m}"
-    if goc is None and f.attr in _PHA_THUOC_TINH:
-        if f.attr in ("replace", "rename") and len(c.args) != 1:
-            return None  # str.replace(a, b): không phải Path.replace(đích)
-        return f"Path.{f.attr}"
-    return None
+    if ten == "getattr":
+        if len(c.args) >= 2 and isinstance(c.args[1], ast.Constant) and c.args[1].value in _THUOC_TINH:
+            return None
+        return ten
+    if ten:
+        return None if ten in _HAM else ten
+    if isinstance(f, ast.Attribute):
+        if f.attr == "open":
+            m = _mode(c, 0)
+            return None if m in _MO_DOC else f"open:{m}"
+        if f.attr == "replace":
+            return None if len(c.args) >= 2 or any(k.arg == "tzinfo" for k in c.keywords) else "Path.replace"
+        if f.attr == "remove":
+            return None if ast.unparse(f.value) in {"theo_tep[b.tep]", "ds", "cac_thu_muc"} else "Path.remove"
+        if f.attr == "write":
+            return None if ast.unparse(f.value) in {"f", "ra"} else "Path.write"
+        return None if f.attr in _PHUONG_THUC else "Path." + f.attr
+    return None if ast.unparse(f) == "LENH[a.lenh]" else "gọi gián tiếp"
 
 
 @pytest.mark.parametrize("ten", sorted(CHO_PHEP))
@@ -1844,6 +1950,16 @@ def test_moi_tep_ma_deu_duoc_quet():
     "import subprocess\ndef f(p):\n    subprocess.run(['cmd', '/c', 'del', p])\n",
     "import os\ndef f(p):\n    os.utime(p, (0, 0))\n",
     "def f(m, t):\n    getattr(m, t)()\n",
+    "import os\nxoa = os.remove\nxoa(p)",
+    "from pathlib import Path\nPath.unlink(p)",
+    "import shutil\nshutil.chown(p)",
+    "import os\nos.write(fd, b'x')",
+    "p.lchmod(0)",
+    "open(p, **kw)",
+    "p.remove()",
+    "p.replace(target=t)",
+    "p.ghi_moi()",
+    "p.write(b'x')",
     "def ghi(p, m):\n    open(p, m)\n",
 ])
 def test_quet_bat_duoc_thao_tac_pha(doan):

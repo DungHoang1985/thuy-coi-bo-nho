@@ -1,12 +1,20 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 03:22 ngày 22/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 04:24 ngày 22/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
 Kỹ năng nên gọi: update-config (việc 4), thuy-coi-bo-nho-chay-luot, thuy-coi-bo-nho-tra-hoi-thoai, orchestration (giao việc, kiểm mù),
 orca-cli, skill-creator (sửa skill), lap-pdx-skill (đề xuất skill dùng chung), security-review (trước khi đẩy
 thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
+
+## Kiểm toán tại f745cb0 · nhánh tra-no-kiem-toan-thu
+
+Đã đối chiếu và sửa VỪA 7–13. Có lệnh xác nhận kèm nhật ký, danh sách lời gọi được duyệt,
+ca thử chốt an toàn và cấu hình chung, hook riêng tư tùy chọn, kiểm chứng từ tệp tạm và mốc
+trước đột biến. Chờ CI và Duet kiểm mù đúng SHA. Chưa cài hook, chưa chạy trên dữ liệu thật.
+Phiên khác phụ trách chi_muc, loc (kể cả tên tài khoản viết cứng ở dòng 110) và các điểm ngoài
+phạm vi. Lịch sử Git giữ nguyên, chờ chủ kho quyết định về email cũ.
 
 ## Trả nợ nhẹ trên nhánh tra-no-nhe ngày 22/12/2026
 
