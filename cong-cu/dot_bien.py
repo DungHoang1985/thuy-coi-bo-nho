@@ -15,6 +15,8 @@ GOC = pathlib.Path(__file__).resolve().parent.parent
 
 # (tệp, đoạn gốc, đoạn đột biến, -k chọn ca thường[, tệp phép thử; mặc định test_sua_kiem_mu.py])
 DOT_BIEN = [
+    ("cong-cu/nhac.py", "re.escape(tu)", 're.escape(" ".join(tu.split()[-2:]))',
+     "test_ban_tin_autocad", "test_hook.py"),
     ("cong-cu/cai_hook.py", "isinstance(v, bool) for v in cu_ngoai", "True for v in cu_ngoai",
      "test_cai_moc_loi", "test_hook.py"),
     ("cong-cu/nhac.py", "ValueError, TypeError, OverflowError", "ValueError, OverflowError",

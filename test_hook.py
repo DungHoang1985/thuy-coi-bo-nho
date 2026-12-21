@@ -102,6 +102,16 @@ def test_khop(tmp_path, s, ds, doi):
     doi(ma == ds and (len(ds) < 4 or tep == ["d:/A.md", "D:/b.md", "D:/e.md"]))
 
 
+def test_ban_tin_autocad(tmp_path, doi):
+    # Câu tự đặt. Cùng tên sản phẩm, chỉ lần hỏi dự án mới cần hồ sơ.
+    tep = "D:/mau/thiet-ke.md"
+    ds = nhac.nap(bang(tmp_path, {"cad": ("dự án autocad mcp", tep)}))
+    tin = "Bản tin tuần này điểm qua AutoCAD MCP và ba tiện ích vẽ."
+    hoi = "Dự án AutoCAD MCP còn vướng gì?"
+    doi(nhac.do(nhac.loi_nguoi(tin), ds) == ([], [])
+        and nhac.do(nhac.loi_nguoi(hoi), ds) == (["cad"], [tep]))
+
+
 def test_cat_giua_tu(tmp_path, doi):
     s = "a\n" * 4091 + "ban ve depx"
     doi(nhac.do(s, nhac.nap(bang(tmp_path))) == ([], []))

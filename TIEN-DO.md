@@ -1,6 +1,6 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 23:10 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 23:34 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
@@ -19,6 +19,11 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 - Bảng thật ngoài kho gồm 29 cụm và 11 tệp. Đo 200 lượt gần nhất, chèn 13 (6,50%), chấm tay cả 13,
   nhầm 1 (7,69%). Chưa đề xuất bật 4b. Đo lạnh 50 KiB với bảng này 116,7 ms.
   Phiếu chấm và script đo ở thư mục giao việc riêng, không đưa dữ liệu thật vào kho.
+- Đo lại 4b sau khi yêu cầu cụm chỉ rõ dự án thay cho tên sản phẩm đứng riêng. Giữ 29 cụm,
+  11 tệp và mã thống kê. So hai bảng trên cùng 200 lượt, chỉ lượt bản tin hết chèn.
+  Bản mới chèn 12/200 (6%), đối chiếu phiếu chấm cả 12, nhầm 0/12 (0%). Đo lạnh 110 ms.
+  Mẫu đã dùng để chỉnh bảng, chưa có kiểm chứng độc lập. Chưa bật 4b. Thêm ca bản tin tự đặt
+  kèm câu hỏi dự án và đột biến bỏ phần đầu cụm. Mốc CI 533 ca cố ý sai và 247 đột biến.
 
 - Duet DUYỆT `0826d3c` (0 nặng, 1 vừa, 3 nhẹ). Vừa đã bổ sung trong test_hook.py và dot_bien.py
   cho băm bản sao, nhóm lạ và trùng, ghi chen cấu hình, NUL và mã phiên trống. Cùng sửa nhẹ 1,
