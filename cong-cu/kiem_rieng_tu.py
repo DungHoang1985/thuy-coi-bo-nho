@@ -11,7 +11,7 @@ TEP_CAM = re.compile(
     r"\.(db|jsonl|zst|tar|sqlite)$|(^|/)(lam|goi|chup|hoi-thoai|bo-nho-chi-muc)/"
     # việc 2–5: tệp nhớ thật và dữ liệu làm việc của chúng (docs/THIET-KE-CHUNG-2-5.md «Riêng tư»)
     r"|(^|/)(ho-so|bai-hoc|goi-nho|hook-luot|hook-thong-ke|so-dong|sao-luu|khoa|lam-nho)/"
-    r"|(^|/)(MEMORY[^/]*\.md|phan-xa\.json|nguon-da-xac-minh\.json|anh-xa-kho\.json|chep-nho\.json)$")
+    r"|(^|/)(MEMORY[^/]*\.md|phan-xa\.json|nguon-da-xac-minh\.json|anh-xa(-kho)?\.json|ke-hoach\.json|chep-nho\.json)$")
 # docs/mau-*.md|json (câu tự đặt) không khớp TEP_CAM nên không cần loại trừ riêng; nội dung vẫn quét MAU.
 # Ghép từ mảnh để chính tệp này không tự khớp.
 MAU = re.compile("|".join([

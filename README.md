@@ -203,6 +203,49 @@ Hồ sơ ở `<bot>/memory/ho-so/<du-an>--<viec>.md`, ghi CHỈ qua `cong-cu/ho_
   Giữ khóa mọi hồ sơ của bot trong lúc chụp (một hồ sơ đang ghi thì mã 1, lượt sau chép); băm và đóng gói theo
   luồng; Drive vắng thì mã 1, không tự tạo thư mục gốc.
 
+## Mục lục nhớ (việc 3)
+
+`cong-cu/goi_nho.py` chỉ giữ hoặc chuyển nguyên dòng. Xem [thiết kế](docs/THIET-KE-VIEC-3.md).
+Đầu mỗi phiên đọc `memory/bai-hoc/loi.md`. Điều mới ghi ở chủ đề, hồ sơ hoặc sổ bài học.
+Trong `MEMORY.md` chỉ thêm một dòng trỏ tối đa 300 byte, nêu khi nào cần mở tệp và để làm gì.
+
+Ví dụ dưới đây dùng thư mục **ngoài repo**, bản sao có sẵn `memory/bai-hoc/loi.md`.
+Chọn thư mục làm việc mới cho mỗi lượt. Thay các giá trị trong dấu `< >` trước khi chạy.
+
+```text
+python -I -X utf8 cong-cu/goi_nho.py tach --that <ban-sao> --lam-viec <lam> --nhap <lam>/khao-sat
+python -I -X utf8 cong-cu/goi_nho.py tach --that <ban-sao> --lam-viec <lam> --ke-hoach <lam>/ke-hoach.json
+python -I -X utf8 cong-cu/goi_nho.py kiem --that <ban-sao> --lam-viec <lam> --nhap <lam>/goi-nho
+python -I -X utf8 cong-cu/goi_nho.py lap --that <ban-sao> --lam-viec <lam> --mo-phong
+python -I -X utf8 cong-cu/goi_nho.py kiem --that <ban-sao> --lam-viec <lam>
+```
+
+Sau lệnh đầu, đọc `MEMORY.goc.md` và `anh-xa.json` trong `khao-sat`. Lập `ke-hoach.json` theo mẫu tự đặt sau.
+Sao đúng giá trị `sha256` của bản chụp. Mã tính theo số dòng vật lý từ 1, dòng trắng không có mã.
+Giữ nguyên các mã ngoài kế hoạch. Chuyển cả nhóm dòng giống hệt nhau hoặc giữ toàn bộ nhóm.
+
+```json
+{
+  "sha256": "<băm từ bản chụp hiện tại>",
+  "nhom": [
+    {"dich": "memory/san.md", "ten": "Sân", "moc": "Khi phơi áo, tra giờ có nắng.", "ma": ["D0005"]}
+  ]
+}
+```
+
+`tach` lần hai tạo nháp mặc định trong `<lam>/goi-nho`. Khi có `--nhap`, `kiem` kiểm các đầu ra nháp và giải
+liên kết có sẵn ở bot. Sau khi áp, bỏ `--nhap` để kiểm đầu ra tại bot theo bản chụp và bảng ánh xạ lưu ở
+`<lam>/goi-nho`. Nếu dùng nháp tùy chọn cho `lap`, chọn đường dẫn dạng `<lam>/goi-nho` để kiểm lại sau đó.
+
+**Áp thật cần duyệt riêng.** Áp sổ bài học trước, lập lại kế hoạch từ bản hiện hành, kiểm nháp và thử câu hỏi.
+Chỉ sau khi duyệt, chạy `lap` với `--that` trỏ đúng thư mục bot, cùng `--lam-viec` và `--bot <tên> --xac-nhan`.
+Nếu lỗi giữa lượt, dừng và đối chiếu `<lam>/sao-luu`, các chủ đề đã tạo và phần còn lại ở bot trước khi
+làm tiếp. Giữ bản sao lưu và chứng từ. Không xóa hay khôi phục thủ công dòng trong bộ nhớ bot.
+
+Sau khi triển khai, chạy `python -I -X utf8 cong-cu/goi_nho.py co --that <bot>` hằng ngày riêng sau
+`dong-bo.py` và `chep_nho.py`, kể cả khi bước trước lỗi. Cảnh báo từ 22.000 byte, mã 1 từ 25.000 byte
+hoặc quá 200 dòng. Riêng `kiem` chấp nhận đúng 25.000 byte và 200 dòng.
+
 ## Sổ bài học (việc 5)
 
 Thiết kế: `docs/THIET-KE-VIEC-5.md`. Sổ ở `<bot>/memory/bai-hoc/` (lõi `loi.md`, mảng `<mang>.md`), ghi CHỈ qua

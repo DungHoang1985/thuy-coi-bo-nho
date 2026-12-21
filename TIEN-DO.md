@@ -1,6 +1,6 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 11:52 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 16:30 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
@@ -14,9 +14,41 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 |---|---|
 | 1. Giữ + chỉ mục hội thoại | SẴN SÀNG GỘP về mã: PR nháp #1, nhánh `sua-kiem-mu-antigravity`. Neon DUYỆT `9cfa319`, Helium DUYỆT `8173ad7` (xác nhận hẹp lần 2), CI xanh. Chạy thật 21/12 đạt: đổi 0, mất 0, lạ 0, mã 0, `day_du=True`. Gộp do chủ máy hoặc Thủy Còi quyết. |
 | 2. Hồ sơ theo việc | Mã ĐÃ GỘP (PR #3, `edd6c31`; Neon + Helium DUYỆT `5335786`). Chạy thật 21/12: 2 hồ sơ thật, gói nhớ lên Drive đọc lại khớp, thử 10 câu 10/10 (tự đặt câu, chưa phải thử mù). CHƯA có lịch chạy: chờ Thủy Còi tạo automation (lệnh ở mục «Chạy thật việc 2»). |
-| 3. Gọt tệp nhớ chính < 25 KB | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-3.md` + `docs/THIET-KE-CHUNG-2-5.md` |
+| 3. Gọt tệp nhớ chính ≤ 25.000 byte | PR nháp #6, `viec-3-memory-gon`. Hai phiên thử độc lập đạt 20/20 cả hai bản. CI xanh tại `a3e5f04` (471 ca cố ý sai, bắt 203/203 đột biến). Xem Nợ giai đoạn trước khi áp. Bộ nhớ đã đổi sau khi chụp. Sau kiểm toán, áp sổ bài học trước, chụp lại và lập kế hoạch mới theo README, thử lại trước khi xin duyệt áp thật. Chưa đặt lịch `co`. |
 | 4. Hook UserPromptSubmit | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-4.md` + `docs/THIET-KE-CHUNG-2-5.md` |
-| 5. Sổ bài học | PR nháp #5, nhánh `viec-5-so-bai-hoc`. Sau Duet `a1976bf`, chọn C giai đoạn 1. `tat` chỉ in đề nghị (mã 1), bài tắt tay vẫn tính như đang theo dõi. Giai đoạn 2 chờ kênh xác nhận độc lập. Sau Duet `5ed55c4`, giữ trạng thái cũ trong bản kê để gỡ dấu tắt tay sau lượt ghi khác. Kiểm lại CI Windows và Ubuntu (mốc 400 ca cố ý sai) và xin Duet xác nhận hẹp trên SHA mới. Chưa áp lên bot thật. |
+| 5. Sổ bài học | Đã gộp PR #5 (`5ab09b6`). Giai đoạn 1, `tat` chỉ in đề nghị (mã 1), bài tắt tay vẫn tính như đang theo dõi. Giai đoạn 2 chờ kênh xác nhận độc lập. Chưa áp lên bot thật. |
+
+## Nợ giai đoạn
+
+Việc 3, PR #6 tại `a3e5f04`. Duet DUYỆT, Neon CHƯA DUYỆT. Tổng cộng 0 NẶNG, 4 VỪA, 6 NHẸ.
+Thủy Còi quyết định chỉ ghi nợ trong lượt này, kiểm lại diff và CI trên SHA mới trước khi quyết định gộp.
+Các dòng dưới đây tham chiếu `cong-cu/goi_nho.py` tại SHA đã soát, trừ khi ghi tệp khác.
+
+### PHẢI TRẢ TRƯỚC KHI ÁP LÊN BOT THẬT
+
+1. **VỪA · Neon · dòng 119.** So `LUAT` theo chuỗi thô khiến dòng có sẵn khác khoảng trắng hoặc dạng NFD
+   được thêm lần nữa rồi trượt kiểm bội số. Dùng `nc.chuan` khi xét có cần thêm luật, giữ nguyên văn dòng gốc.
+2. **VỪA · Neon · dòng 224–226.** `kiem` có thể chấp nhận chuyển một phần nhóm dòng trùng.
+   Đưa kiểm nhóm vào `dung` cho cả ba lệnh, xét cả chuỗi gốc và dạng chuẩn hóa khoảng trắng, NFC/NFD.
+3. **NHẸ · Duet · dòng 192–194.** Orca có thể hiểu giá trị `--fact` mở đầu bằng `-` là cờ.
+   Xác minh cách truyền `--fact=<nguyên dòng>` trên bot thử, kiểm lại các dòng còn lại.
+4. **NHẸ · Duet · dòng 228–245.** Lỗi giữa lượt để lại chủ đề đã tạo và bộ nhớ thay đổi một phần.
+   Ghi nhật ký riêng từng dòng đã `forget` thành công trong thư mục làm việc, báo tiến độ khi dừng để đối chiếu.
+
+### Các điểm còn lại
+
+1. **VỪA · Neon · dòng 165, 258.** Bổ sung ca đầu cuối cho `kiem` và `co` cùng đột biến bỏ từng lời gọi
+   `kiem_co`. Thử mục lục 25.001 byte, 201 dòng, chủ đề 15.001 byte hoặc thiếu tiêu đề và `co` với 201 dòng ngắn.
+2. **VỪA · Neon · dòng 175–179.** Tránh nhận ví dụ trong đoạn mã Markdown là liên kết thật, tách neo
+   `#mục` trước khi kiểm đường dẫn có sẵn. Vẫn phải phát hiện liên kết hỏng trong văn bản.
+3. **NHẸ · Duet · `.gitignore`, `cong-cu/kiem_rieng_tu.py`.** Chặn cả `khao-sat/` và chủ đề nháp
+   `<nhap>/memory/*.md` nếu đặt nhầm trong kho, thêm ca cố ý sai.
+4. **NHẸ · Neon · dòng 287–291.** Tách chế độ hậu kiểm khỏi đường dẫn chứng từ để `kiem` đọc được
+   bản đã áp khi `lap` dùng `--nhap` tùy chọn. Trong lúc chờ, dùng `<lam-viec>/goi-nho`.
+5. **NHẸ · Neon · dòng 219–220, 249, 293–297.** Thêm ca cố ý sai và đột biến cho thư mục lồng nhau,
+   đích trong Drive, liên kết tệp nhớ và mất tệp lõi trước lần ghi cuối.
+6. **NHẸ · Neon · dòng 192–194, 303–305.** Khi Orca lỗi hoặc quá giờ, báo loại lỗi, mã thoát, lượt
+   `i/N` và phần thông báo đã lọc dữ liệu riêng để người vận hành biết bước dừng.
 
 ## Đã làm khi tách dự án (20/12/2026)
 

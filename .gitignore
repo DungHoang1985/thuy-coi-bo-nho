@@ -24,6 +24,11 @@ goi/
 hoi-thoai/
 chi-muc/
 bo-nho-chi-muc/
+goi-nho/
+sao-luu/
+MEMORY*.md
+anh-xa.json
+ke-hoach.json
 
 # Cấu hình máy
 .env

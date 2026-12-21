@@ -41,6 +41,8 @@ def _repo(tmp_path, ten, noi_dung):
     ("phan-xa.json", "{}\n"),
     ("nguon-da-xac-minh.json", "{}\n"),
     ("anh-xa-kho.json", "{}\n"),
+    ("anh-xa.json", "{}\n"),
+    ("nhap/ke-hoach.json", "{}\n"),
     ("chep-nho.json", "{}\n"),
     ("a.md", "phiên 1b2c3d4e" "-5f60-4a7b-8c9d-0e1f2a3b4c5d\n"),  # UUID dạng mã phiên thật
     ("a.md", "codex/rollout-2026-06-14T01-02-03-1b2c3d4e" "-5f60-4a7b-8c9d-0e1f2a3b4c5d.jsonl\n"),  # mã Codex

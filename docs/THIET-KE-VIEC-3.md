@@ -1,6 +1,6 @@
 # Thiết kế việc 3 · Gọt tệp nhớ chính thành mục lục dưới 25.000 byte
 
-Bản 3 (21/12/2026), sau xác nhận hẹp bản 2. Chưa viết mã. Tệp nhớ chính của bot (`~/.orca/bots/<bot>/MEMORY.md`) chỉ ĐỌC
+Bản 3 (21/12/2026), đã duyệt. Xem lệnh ở [README](../README.md). Tệp nhớ chính của bot (`~/.orca/bots/<bot>/MEMORY.md`) chỉ ĐỌC
 cho tới bước thay có duyệt. Phần chung ở `docs/THIET-KE-CHUNG-2-5.md`.
 
 Số đo 21/12: 32.029 byte, 76 dòng không rỗng, 73 gạch đầu dòng, 44 dòng dài hơn 400 byte, 0 liên kết. Tệp tăng
@@ -21,7 +21,7 @@ Số đo 21/12: 32.029 byte, 76 dòng không rỗng, 73 gạch đầu dòng, 44 
 
 ## Quy trình
 1. `tach`: chụp `MEMORY.md` kèm SHA-256. Mỗi dòng không rỗng (tiêu đề, đoạn, gạch đầu dòng mọi cấp, bảng) có
-   một mã. Phần dư chưa có mã phải rỗng.
+   một mã. Phần dư chưa có mã phải rỗng. Kế hoạch chuyển dòng phải chứa đúng SHA-256 của tệp tại lúc tách.
 2. Bảng ánh xạ, mỗi mã một bản ghi `{ma, che_do: giu|chuyen, dich, neo}`:
    - `giu`: dòng ở nguyên văn trong mục lục;
    - `chuyen`: dòng chép NGUYÊN VĂN, nguyên khối, sang tệp chủ đề `dich`. Mục lục có dòng trỏ
@@ -34,8 +34,12 @@ Số đo 21/12: 32.029 byte, 76 dòng không rỗng, 73 gạch đầu dòng, 44 
 4. Thay bản thật, chỉ sau khi duyệt, do Thủy Còi hay chủ máy làm, bằng `goi_nho.py lap`:
    - so SHA-256 `MEMORY.md` hiện hành với bản chụp lúc `tach`. Lệch thì DỪNG, liệt kê dòng mới để đưa vào lượt
      sau; không ghi đè;
-   - sao lưu bản cũ sang `<lam_viec>/sao-luu/MEMORY-<thời điểm>.md` (tạo độc quyền), rồi ghi an toàn;
-   - tệp chủ đề mới chỉ được tạo mới: tên trùng tệp đã có trong `memory/` thì `kiem` trượt.
+   - khi áp thật cần `--bot <tên> --xac-nhan`, đúng thư mục bot và có sẵn lõi bài học;
+   - sao lưu bản cũ sang `<lam_viec>/sao-luu/MEMORY-<thời điểm>.md` và tạo các chủ đề, đều tạo độc quyền.
+     Tên trùng tệp đã có trong `memory/` thì `kiem` trượt;
+   - bỏ từng dòng chuyển bằng `orca bot memory forget --bot <tên> --fact <nguyên dòng>`. Sau từng lượt,
+     đọc lại và dừng nếu phần còn lại khác dự kiến. Chỉ sau đó mới ghi an toàn mục lục và kiểm lại.
+     Cờ `--mo-phong` chỉ dùng trên bản sao ngoài thư mục bot, dùng hàm giả thay cho Orca.
 
 ## Bất biến
 1. Bảo toàn theo BỘI SỐ. Mỗi dòng không rỗng của bản gốc (chuẩn hóa khoảng trắng) có số lần xuất hiện ở bản mới
@@ -72,8 +76,10 @@ Số đo 21/12: 32.029 byte, 76 dòng không rỗng, 73 gạch đầu dòng, 44 
 - Ca sai về liên kết và tệp: liên kết hỏng; tệp chủ đề trùng tên đã có; tệp chủ đề quá cỡ.
 - Ca sai về `lap`: `MEMORY.md` đổi sau `tach` mà vẫn ghi.
 - Thử dùng 20 câu:
-  - Đáp án chuẩn lấy từ TOÀN VĂN bản gốc 32 KB, không cắt.
-  - Bên soát đặt câu, không phải bên gọt, chia nhóm: ít nhất 4 câu về quy tắc lõi giữ tại chỗ; ít nhất 4 câu về
+  - Đáp án chuẩn lấy từ TOÀN VĂN bản gốc hiện hành, không cắt.
+  - Theo quy trình chốt ngày 21/12, lập đề và đáp án trước khi gọt. Hai phiên mới độc lập trả lời,
+    mỗi phiên chỉ đọc đề và một bản. Chấm từ khóa bằng script và chuyển bảng lệch cho bên soát xác nhận.
+    Chia nhóm gồm ít nhất 4 câu về quy tắc lõi giữ tại chỗ, ít nhất 4 câu về
     ý nằm sau mốc 25.000 byte của bản gốc; ít nhất 10 câu về ý đã chuyển sang tệp chủ đề (kiểm câu móc);
     2 câu ngoài bộ nhớ.
   - Chạy trong thư mục thử cô lập `goi-nho/thu-<ban>/`: bản sao thư mục bot, một bản cũ, một bản mới. Các phiên
