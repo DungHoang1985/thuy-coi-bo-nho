@@ -63,6 +63,9 @@ Claude Code và Orca chỉ tự nạp `MEMORY.md`. Mục lục (việc 3) có m�
 - Dòng `trang-thai: tat` là dấu sửa tay. Bài vẫn được theo dõi, tính hạn mức và giữ ràng buộc
   `an-toan` ở lõi. `kiem` trả 1 mỗi lượt. `xem` nêu mã, tệp và cảnh báo chờ xác nhận.
   Bản kê hay cờ kiểm cũ không hợp thức hóa trạng thái này. `khoi-tao-lai` từ chối dựng khi còn dấu tắt.
+- Khi có dấu tắt tay, lệnh ghi khác giữ trạng thái trước đó của từng mã bài trong bản kê.
+  Gỡ dấu bằng cách trả đúng trạng thái cũ (`theo-doi` hoặc `da-chan`) và bỏ các dòng `ngay-tat`,
+  `duyet-tat` tự thêm. Các thay đổi `chan` hợp lệ trong lúc có dấu tắt vẫn được giữ.
 - Riêng dấu tắt là lỗi quyết định, không khóa ghi. Vẫn kiểm thay đổi khác như sửa `chan`, cắt liên kết
   gộp, xóa lịch sử hoặc đưa bài an toàn khỏi lõi. `gap` mới hợp lệ đưa bài về `theo-doi`, dọn
   thông tin tắt cũ và đếm lại cả nhóm. `bat` không thay thế `gap`.

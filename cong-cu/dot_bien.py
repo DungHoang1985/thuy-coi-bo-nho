@@ -347,6 +347,15 @@ DOT_BIEN = [
      'if luat and b.hieu_luc() and not b.tat_tay:', "tat_tay_chua_qua_han", "test_bai_hoc.py"),
     ("cong-cu/bai_hoc.py", '"skipUnless", "skipTest", "xfail"',
      '"skipUnless", "xfail"', "chan_phep_thu_skiptest", "test_bai_hoc.py"),
+    # ---- việc 5, Duet 5ed55c4
+    ("cong-cu/bai_hoc.py", 'vd["trang-thai"] = "da-chan" if trang_thai_cu == "da-chan" else "theo-doi"', 'pass',
+     "go_dau_tat_sau_khi_ghi", "test_bai_hoc.py"),
+    ("cong-cu/bai_hoc.py", 'cu_vd.get(b.ma)', 'None',
+     "go_dau_tat_sau_khi_ghi", "test_bai_hoc.py"),
+    ("cong-cu/bai_hoc.py", 'vd["ngay-tat"] = vd["duyet-tat"] = None', 'return cu',
+     "go_dau_tat_giu_chan_moi", "test_bai_hoc.py"),
+    ("cong-cu/bai_hoc.py", 'if b.tat_tay and vd.get("trang-thai")', 'if vd.get("trang-thai")',
+     "go_dau_tat_khac_trang_thai_cu", "test_bai_hoc.py"),
 ]
 
 

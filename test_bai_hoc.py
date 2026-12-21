@@ -806,6 +806,47 @@ def test_tat_tay_khong_khoa_ghi(m, cu, sai):
     assert (lan_dau and ghi and xem and m.chay("kiem") == 1 and bao in m.ra) != sai
 
 
+def _vong_doi_bh1(m):
+    so = json.loads(nc.duong_so(m.lv, "bai-hoc--bot-thu").read_bytes())
+    return next(e["vong_doi"] for e in so["dong"] if e["muc"] == "bai" and e["ma"] == "BH-1")
+
+
+@pytest.mark.parametrize("da_chan", [False, True])
+def test_go_dau_tat_sau_khi_ghi(m, da_chan, sai):
+    assert m.tao() == 0
+    if da_chan:
+        _anh_xa(m)
+        assert m.chay("chan", "BH-1", "--gia-tri", "may phep-thu: chu/kho:test_a.py::test_co_that", "--da-chan") == 0
+    truoc = _vong_doi_bh1(m)
+    _tat_tay(m, cu=da_chan)
+    assert m.tao("bài mới") == 0
+    giu = _vong_doi_bh1(m) == truoc
+    bao = m.chay("kiem") == 1 and "bị tắt tay" in m.ra
+    m.viet([d.replace("trang-thai: tat", "trang-thai: " + truoc["trang-thai"])
+            for d in m.dong() if not d.startswith(("- ngay-tat:", "- duyet-tat:"))])
+    ghi = m.gap("BH-2", 1) == 0
+    het = m.chay("kiem") == 0 and "bị tắt tay" not in m.ra
+    assert (giu and bao and ghi and het) != sai
+
+
+def test_go_dau_tat_khac_trang_thai_cu(m, sai):
+    assert m.tao() == 0
+    _tat_tay(m)
+    assert m.tao("bài mới") == 0
+    m.viet([d.replace("trang-thai: tat", "trang-thai: da-chan") for d in m.dong()])
+    assert (m.gap("BH-2", 1) == 1 and "khác bản kê" in m.ra) != sai
+
+
+def test_go_dau_tat_giu_chan_moi(m, sai):
+    assert m.tao() == 0
+    _tat_tay(m)
+    chan = "chua chờ (hạn xét: 2026-06-20)"
+    assert m.chay("chan", "BH-1", "--gia-tri", chan) == 0
+    m.viet([d.replace("trang-thai: tat", "trang-thai: theo-doi") for d in m.dong()])
+    vd = _vong_doi_bh1(m)
+    assert (vd["chan"] == chan and vd["ngay-chua-dau"] == HOM_NAY and m.chay("kiem") == 0) != sai
+
+
 def test_tat_tay_khong_rua_chan(m, sai):
     assert m.tao() == 0
     _tat_tay(m)

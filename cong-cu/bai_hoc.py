@@ -552,16 +552,27 @@ def _noi_dung_tep(tep, ds_bai):
     return (f"# Sổ bài học · {tep}\n\n" + "\n".join(_khoi_bai(b) for b in ds_bai)).encode("utf-8")
 
 
-def _vong_doi(b):
-    return {k: b.meta.get(k) for k in VONG_DOI}
+def _vong_doi_cu(ban_ke):
+    return {e.get("ma"): e.get("vong_doi") for e in (ban_ke or {}).get("dong", []) if e["muc"] == "bai"}
 
 
-def _ban_ke_moi(so, theo_tep):
+def _vong_doi(b, cu):
+    vd = {k: b.meta.get(k) for k in VONG_DOI}
+    if b.tat_tay:
+        # Giữ trạng thái trước dấu tắt theo mã bài, kể cả khi đổi tệp. Các thay đổi
+        # hợp lệ khác (chan, ngoại lệ...) vẫn phải vào bản kê của lượt ghi này.
+        trang_thai_cu = cu.get("trang-thai") if isinstance(cu, dict) else None
+        vd["trang-thai"] = "da-chan" if trang_thai_cu == "da-chan" else "theo-doi"
+        vd["ngay-tat"] = vd["duyet-tat"] = None
+    return vd
+
+
+def _ban_ke_moi(cu_vd, theo_tep):
     dong = []
     for tep, ds in sorted(theo_tep.items()):
         for b in ds:
             dong.append({"tep": tep, "bam": nc.bam_dong(b.dong), "muc": "bai", "ma": b.ma,
-                         "vong_doi": _vong_doi(b)})
+                         "vong_doi": _vong_doi(b, cu_vd.get(b.ma))})
             dong += [{"tep": tep, "bam": nc.bam_dong(d), "muc": m["loai"], "ma": b.ma} for m, d in b.ghi]
     return dong
 
@@ -580,7 +591,7 @@ def _ghi(so, theo_tep, ch):
             tep.append((so.duong(t), du, so.bam.get(t), t))
     so_moi = {k: v for k, v in (so.so or {}).items() if k != "dang_ghi"}
     so_moi.update({"phien_ban": nc.PHIEN_BAN_SO, "ten": so.ten_so, "goc": str(so.thu_muc.resolve()),
-                   "dong": _ban_ke_moi(so, theo_tep)})
+                   "dong": _ban_ke_moi(_vong_doi_cu(so.so), theo_tep)})
     nc.ghi_co_ban_ke(so.lam_viec, so.ten_so, so.so, so.bam_so, so_moi, tep)
     nc.luu_xac_minh_nhieu(so.lam_viec, list(ch.cho_luu))
 
@@ -834,7 +845,8 @@ def lenh_khoi_tao_lai(ch, a):
         sao = _ban_ke_trong_goi(a.tu_goi, so.ten_so)
         if sao is None:
             raise nc.LoiNho(f"gói {a.tu_goi} không có bản kê {so.ten_so}: không dựng lại, xử lý tay")
-        moi = _ban_ke_moi(so, theo_tep)
+        cu_vd = _vong_doi_cu(sao)
+        moi = _ban_ke_moi(cu_vd, theo_tep)
         con = collections.Counter((e["bam"], e["muc"]) for e in moi)
         thieu = []
         for e in sao["dong"]:
@@ -856,7 +868,6 @@ def lenh_khoi_tao_lai(ch, a):
                          and bd.hieu_luc() and bd.tep != LOI]
         if gop_ngoai_loi:
             raise nc.LoiNho("bài an-toan ở lõi trong bản sao đã gộp ra ngoài lõi: " + ", ".join(gop_ngoai_loi))
-        cu_vd = {e.get("ma"): e.get("vong_doi") for e in sao["dong"] if e["muc"] == "bai"}
         doi_vd = sum(1 for e in moi if e["muc"] == "bai" and e["ma"] in cu_vd and cu_vd[e["ma"]] != e["vong_doi"])
         so.so = {"phien_ban": nc.PHIEN_BAN_SO, "ten": so.ten_so, "goc": str(so.thu_muc.resolve()), "dong": moi,
                  "khoi_tao_lai": (sao.get("khoi_tao_lai") or []) + [{

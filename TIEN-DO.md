@@ -1,6 +1,6 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 10:26 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 11:52 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
@@ -16,7 +16,7 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 | 2. Hồ sơ theo việc | Mã ĐÃ GỘP (PR #3, `edd6c31`; Neon + Helium DUYỆT `5335786`). Chạy thật 21/12: 2 hồ sơ thật, gói nhớ lên Drive đọc lại khớp, thử 10 câu 10/10 (tự đặt câu, chưa phải thử mù). CHƯA có lịch chạy: chờ Thủy Còi tạo automation (lệnh ở mục «Chạy thật việc 2»). |
 | 3. Gọt tệp nhớ chính < 25 KB | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-3.md` + `docs/THIET-KE-CHUNG-2-5.md` |
 | 4. Hook UserPromptSubmit | Thiết kế bản 3, chờ xác nhận hẹp: PR nháp #2, `docs/THIET-KE-VIEC-4.md` + `docs/THIET-KE-CHUNG-2-5.md` |
-| 5. Sổ bài học | PR nháp #5, nhánh `viec-5-so-bai-hoc`. Sau Duet `a1976bf`, chọn C giai đoạn 1. `tat` chỉ in đề nghị (mã 1), bài tắt tay vẫn tính như đang theo dõi. Giai đoạn 2 chờ kênh xác nhận độc lập. Kiểm lại CI Windows và Ubuntu (mốc 396 ca cố ý sai) và xin Duet xác nhận hẹp trên SHA mới. Chưa áp lên bot thật. |
+| 5. Sổ bài học | PR nháp #5, nhánh `viec-5-so-bai-hoc`. Sau Duet `a1976bf`, chọn C giai đoạn 1. `tat` chỉ in đề nghị (mã 1), bài tắt tay vẫn tính như đang theo dõi. Giai đoạn 2 chờ kênh xác nhận độc lập. Sau Duet `5ed55c4`, giữ trạng thái cũ trong bản kê để gỡ dấu tắt tay sau lượt ghi khác. Kiểm lại CI Windows và Ubuntu (mốc 400 ca cố ý sai) và xin Duet xác nhận hẹp trên SHA mới. Chưa áp lên bot thật. |
 
 ## Đã làm khi tách dự án (20/12/2026)
 
