@@ -36,6 +36,7 @@ class Ban:
             p.parent.mkdir(parents=True)
             p.write_bytes(b"# Kho\n")
         self.p.write_bytes(CU)
+        (bot / "bot.json").write_text(json.dumps(dict(id="gia", name="mau")), "utf8")
         self.orca = Mock(side_effect=RuntimeError("cấm gọi Orca"))
 
     def chay(self, ten, *args):
@@ -79,7 +80,6 @@ def ban(tmp_path, monkeypatch):
 def bot(ban, tmp_path, monkeypatch):
     b = Ban(tmp_path, g.BOTS / "mau")
     monkeypatch.setattr(g.subprocess, "run", b.orca)
-    (b.bot / "bot.json").write_text(json.dumps(dict(id="gia", name="mau")), "utf8")
     assert b.tach() == 0
     return b
 
