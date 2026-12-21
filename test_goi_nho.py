@@ -412,7 +412,7 @@ def test_chu_de_lien_ket(bot, tmp_path, monkeypatch, loai, sai):
 
 
 @pytest.mark.parametrize("loai", ["cung", "treo"])
-def test_lap_chan_lien_ket_giua_luot(bot, tmp_path, monkeypatch, loai, sai):
+def test_lap_chan_lien_ket_giua_luot(bot, capsys, tmp_path, monkeypatch, loai, sai):
     def gia(cmd, **kw):
         if cmd[:3] == ["orca", "bot", "list"]:
             _dat_lien_ket(loai, bot.bot / A, (bot.n / A).read_bytes(), tmp_path, monkeypatch)
@@ -421,7 +421,8 @@ def test_lap_chan_lien_ket_giua_luot(bot, tmp_path, monkeypatch, loai, sai):
 
     bot.orca.side_effect = gia
     rc = bot.ap("--ten-orca", "Trợ Lý Mẫu")
-    assert (rc == 1 and bot.orca.call_count == 1
+    err = capsys.readouterr().err
+    assert (rc == 1 and "là liên kết" in err and bot.orca.call_count == 1
             and not (bot.bot / B).exists()
             and bot.p.read_bytes() == CU) != sai
 
