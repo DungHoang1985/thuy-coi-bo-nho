@@ -1,6 +1,6 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 02:42 ngày 22/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 02:59 ngày 22/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
@@ -9,6 +9,17 @@ orca-cli, skill-creator (sửa skill), lap-pdx-skill (đề xuất skill dùng c
 thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 
 ## Trả nợ nhẹ trên nhánh tra-no-nhe ngày 22/12/2026
+
+- Sau soát Muse trên `5e869b3`, đã xử lý cả năm điểm VỪA. Khi gỡ theo băm, chỉ nhận
+  tên Python theo mẫu (python, python3, python3.14 và các biến thể có đuôi .exe hoặc
+  hậu tố t sau số phiên bản). Vẫn cần kiểm tra đường dẫn hiển thị vì tên không xác minh
+  nội dung tệp thực thi. Đã thử đường dẫn tương đối, tên gần giống, đổi đích và hai nhóm.
+- Quét tên riêng không phân biệt hoa thường, chặn cả tên trần của liên kết và gitlink.
+  Thử quét nội dung tệp tên có dấu và tên chứa LF (chỉ Linux). Nhật ký nhóm trùng phải
+  giữ đủ mã dòng và đếm theo lệnh. Thêm 11 đột biến và 13 ca cố ý sai chung, Linux thêm một ca.
+- Ba điểm NHẸ của lượt soát thêm còn để sau. Bổ sung báo lỗi ghi nhật ký kèm số lượt và
+  thử tệp đã tồn tại, dịch lỗi thiếu Orca và thử thêm thông báo, thử liên kết thư mục
+  cùng đích con trong Drive. Không chạy trên bot thật trong lượt này.
 
 - PR #8 và mục 3 trước khi áp của PR #6. Tên gần khớp chỉ hiện hướng dẫn chép đúng tên.
   Dòng mở đầu bằng dấu gạch dùng `--fact=<nguyên dòng>`. Đã thử Orca tới bước báo tên bot

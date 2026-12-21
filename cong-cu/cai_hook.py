@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -63,6 +64,9 @@ def _duong_cu(x, ten, tep):
         lenh = x["hooks"][0]
         python, script = lenh["command"], lenh["args"][3]
         if not (Path(python).is_absolute() and Path(script).is_absolute() and Path(script).name == tep):
+            return False
+        # Đường cũ có thể đã mất. Chỉ nhận tên trình thông dịch quen thuộc, không chạy thử.
+        if not re.fullmatch(r"python(?:3(?:\.[0-9]+t?)?)?(?:\.exe)?", Path(python).name, re.I | re.ASCII):
             return False
     except (KeyError, IndexError, TypeError):
         return False

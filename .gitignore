@@ -4,8 +4,8 @@ __pycache__/
 .pytest_cache/
 
 # Dữ liệu: KHÔNG BAO GIỜ đưa lên repo (repo công khai)
-khao-sat/
-memory/
+[Kk][Hh][Aa][Oo]-[Ss][Aa][Tt]
+[Mm][Ee][Mm][Oo][Rr][Yy]
 *.db
 *.db-*
 *.sqlite*

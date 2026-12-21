@@ -282,6 +282,25 @@ def test_goi_y_ten(bot, capsys, ten, sai):
             and not (bot.lv / "sao-luu").exists() and bot.p.read_bytes() == CU) != sai
 
 
+def test_nhat_ky_trung(ban, monkeypatch, sai):
+    bot = Ban(ban.lv.parent, g.BOTS / "mau")
+    bot.p.write_bytes(CU.replace(NANG.encode(), (MUA + "\r\n" + NANG).encode()))
+    assert bot.tach([dict(KE[0], ma=["D0004", "D0005"]), dict(KE[1], ma=["D0006"])]) == 0
+    goi = []
+
+    def gia(cmd, **kw):
+        if cmd[:3] == ["orca", "bot", "list"]:
+            return _ket_qua_list(["mau"])
+        goi.append(cmd[-1])
+        g._gia(bot.p, cmd[-1])
+
+    monkeypatch.setattr(g.subprocess, "run", gia)
+    assert bot.ap() == 0
+    so = [json.loads(p.read_bytes()) for p in sorted((bot.lv / "sao-luu").glob("*.forget-*.json"))]
+    assert (goi == [MUA, NANG] and so == [dict(dong=["D0004", "D0005"], tong=2, xong=True),
+                                         dict(dong=["D0006"], tong=2, xong=True)]) != sai
+
+
 @pytest.mark.parametrize("loi", ["ma", "gio", "mat-loi", "dat"])
 def test_nhat_ky_forget(ban, monkeypatch, capsys, loi, sai):
     bot = Ban(ban.lv.parent, g.BOTS / "mau")

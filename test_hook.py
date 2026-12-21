@@ -260,6 +260,71 @@ def test_go_duong_cu(tmp_path, capsys, doi, doi_gi):
             and bak.read_bytes() == du and json.loads(p.read_bytes()) == {"hooks": {cai.SU_KIEN: []}, "giu": 1})
 
 
+@pytest.mark.parametrize("kieu", ["lenh-la", "python-tuong-doi", "script-tuong-doi", "ten-gan"])
+def test_go_tu_choi(tmp_path, kieu, doi):
+    p = tmp_path / "settings.local.json"
+    x = cai.nhom(False)
+    lenh = x["hooks"][0]
+    lenh["command"] = str(tmp_path / "python3.14")
+    if kieu == "lenh-la":
+        lenh["command"] = str(tmp_path / "python-khac.exe")
+    elif kieu == "python-tuong-doi":
+        lenh["command"] = "python"
+    elif kieu == "script-tuong-doi":
+        lenh["args"][3] = "hook_nhac.py"
+    else:
+        lenh["args"][3] = str(tmp_path / "khac_hook_nhac.py")
+    du = json.dumps({"hooks": {cai.SU_KIEN: [x]}}).encode()
+    p.write_bytes(du)
+    ma = cai.nc.bam(str(p.resolve()).encode() + b"\0" + du)
+    with pytest.raises(ValueError, match="kiểm tra tay"):
+        cai.sua(tmp_path, p, False, bam_go=ma)
+    doi(p.read_bytes() == du and not (tmp_path / "sao-luu").exists())
+
+
+def test_go_doi_dich(tmp_path, doi):
+    x = cai.nhom(False)
+    x["hooks"][0]["command"] = str(tmp_path / "Python.EXE")
+    du = json.dumps({"hooks": {cai.SU_KIEN: [x]}}).encode()
+    p = tmp_path / "settings.local.json"
+    q = tmp_path / "khac" / p.name
+    q.parent.mkdir()
+    p.write_bytes(du)
+    q.write_bytes(du)
+    with pytest.raises(ValueError, match="--bam-go") as loi:
+        cai.sua(tmp_path, p, False)
+    ma = str(loi.value).split()[-1]
+    with pytest.raises(ValueError, match="--bam-go"):
+        cai.sua(tmp_path, q, False, bam_go=ma)
+    doi(q.read_bytes() == du and not (tmp_path / "sao-luu").exists())
+
+
+@pytest.mark.parametrize("la", [False, True])
+def test_go_hai_nhom(tmp_path, monkeypatch, capsys, doi, la):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    p = tmp_path / ".orca" / "bots" / cai.BOT / ".claude" / "settings.local.json"
+    p.parent.mkdir(parents=True)
+    ds = {ten: [cai.nhom(False, ten)] for ten in (cai.SU_KIEN, cai.DAU)}
+    for ten in ds:
+        ten_lenh = "khac" if la and ten == cai.DAU else "python3.14"
+        ds[ten][0]["hooks"][0]["command"] = str(tmp_path / ten_lenh)
+    du = json.dumps({"hooks": ds}).encode()
+    p.write_bytes(du)
+    ma = cai.nc.bam(str(p.resolve()).encode() + b"\0" + du)
+    if la:
+        with pytest.raises(ValueError, match="kiểm tra tay"):
+            cai.sua(tmp_path, p, False, bam_go=ma)
+        doi(p.read_bytes() == du and not (tmp_path / "sao-luu").exists())
+    else:
+        with pytest.raises(ValueError, match=ma):
+            cai.sua(tmp_path, p, False)
+        out = capsys.readouterr().out
+        assert p.read_bytes() == du
+        bak = cai.sua(tmp_path, p, False, bam_go=ma)
+        doi("hook_nhac.py" in out and "hook_dau_phien.py" in out and bak.read_bytes() == du
+            and json.loads(p.read_bytes()) == {"hooks": {cai.SU_KIEN: [], cai.DAU: []}})
+
+
 def test_bam_bak(tmp_path, monkeypatch, doi):
     p = tmp_path / "settings.local.json"
     p.write_bytes(b"{}")

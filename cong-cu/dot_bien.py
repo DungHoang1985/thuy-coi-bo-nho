@@ -15,6 +15,19 @@ GOC = pathlib.Path(__file__).resolve().parent.parent
 
 # (tệp, đoạn gốc, đoạn đột biến, -k chọn ca thường[, tệp phép thử; mặc định test_sua_kiem_mu.py])
 DOT_BIEN = [
+    ("cong-cu/cai_hook.py", "if not re.fullmatch(", "if False and not re.fullmatch(", "go_tu_choi", "test_hook.py"),
+    ("cong-cu/cai_hook.py", "Path(python).is_absolute()", "True", "go_tu_choi", "test_hook.py"),
+    ("cong-cu/cai_hook.py", "Path(script).is_absolute()", "True", "go_tu_choi", "test_hook.py"),
+    ("cong-cu/cai_hook.py", "Path(script).name == tep", "True", "go_tu_choi", "test_hook.py"),
+    ("cong-cu/cai_hook.py", 'str(p.resolve()).encode() + b"\\0" + du', "du", "go_doi_dich", "test_hook.py"),
+    ("cong-cu/cai_hook.py", 'print(ten, json.dumps(ung_vien[0], sort_keys=True))', "pass", "go_hai_nhom", "test_hook.py"),
+    ("cong-cu/kiem_rieng_tu.py", "re.IGNORECASE", "0", "bat_duoc", "test_rieng_tu.py"),
+    ("cong-cu/kiem_rieng_tu.py", "lam-nho)(/|$)", "lam-nho)/", "lien_ket_git", "test_rieng_tu.py"),
+    ("cong-cu/kiem_rieng_tu.py", '"ls-files", "-z"', '"ls-files"', "ten_git", "test_rieng_tu.py"),
+    ("cong-cu/goi_nho.py", "dong=ma, tong=tong, xong=True", "dong=ma[:1], tong=tong, xong=True",
+     "nhat_ky_trung", "test_goi_nho.py"),
+    ("cong-cu/goi_nho.py", "_nhat_ky(sao, i, len(bo), ma)", "_nhat_ky(sao, i, len(chuyen), ma)",
+     "nhat_ky_trung", "test_goi_nho.py"),
     ("cong-cu/cai_hook.py", "if bam_go != ma:", "if False:", "go_duong_cu", "test_hook.py"),
     ("cong-cu/cai_hook.py", "if x == mau:\n            return True", "if True:\n            return True",
      "go_duong_cu", "test_hook.py"),

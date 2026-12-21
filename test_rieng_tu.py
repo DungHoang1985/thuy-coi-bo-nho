@@ -1,4 +1,5 @@
 """Phép kiểm repo công khai không chứa dữ liệu riêng; ca cố ý sai phải trượt."""
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -32,6 +33,8 @@ def _repo(tmp_path, ten, noi_dung):
     ("lam/cho-1", "x\n"),
     ("mẫu/khao-sat/a.txt", "x\n"),
     ("mẫu/memory/mưa.md", "x\n"),
+    ("Memory/mua.md", "x\n"),
+    ("thu/KHAO-SAT/x.txt", "x\n"),
     # việc 2–5: tệp nhớ thật và dữ liệu làm việc
     ("ho-so/du-an--viec.md", "x\n"),
     ("memory/ho-so/luu-tru/a--b.md", "x\n"),
@@ -54,6 +57,28 @@ def _repo(tmp_path, ten, noi_dung):
 def test_bat_duoc(tmp_path, ten, noi_dung, sai):
     loi = _repo(tmp_path, ten, noi_dung)
     assert (loi == []) if sai else loi
+
+
+@pytest.mark.parametrize("ten", ["ghi chú.md", pytest.param("hai\ndòng.md", marks=pytest.mark.skipif(
+    os.name == "nt", reason="Windows không cho đặt tên tệp chứa LF"))])
+@pytest.mark.parametrize("sai", [False, pytest.param(True, marks=sai_co_y, id="sai-co-y")])
+def test_ten_git(tmp_path, ten, sai):
+    loi = _repo(tmp_path, ten, "dòng đầu\ngh" + "p_" + "B" * 30 + "\n")
+    assert (loi == [f"{ten}:2"]) != sai
+
+
+@pytest.mark.parametrize("mode,ten", [("120000", "mẫu/memory"), ("160000", "khao-sat")])
+@pytest.mark.parametrize("sai", [False, pytest.param(True, marks=sai_co_y, id="sai-co-y")])
+def test_lien_ket_git(tmp_path, mode, ten, sai):
+    # Tạo mục chỉ trong chỉ mục Git, kể cả khi Windows không cho tạo symlink trên đĩa.
+    git = ["git", "-C", str(tmp_path)]
+    subprocess.run([*git, "init", "-q"], check=True)
+    oid = subprocess.run([*git, "hash-object", "-w", "--stdin"], input=b"ngoai",
+                         capture_output=True, check=True).stdout.decode().strip()
+    if mode == "160000":
+        oid = "1" * len(oid)  # commit của kho con không cần có ở kho cha
+    subprocess.run([*git, "update-index", "--add", "--cacheinfo", mode, oid, ten], check=True)
+    assert (kiem_rieng_tu.quet(tmp_path) == [f"{ten}: tệp dữ liệu"]) != sai
 
 
 def test_mau_gia_khong_bao(tmp_path):
