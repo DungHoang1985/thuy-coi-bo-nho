@@ -95,6 +95,15 @@ Hook mới đứng cạnh, không thay hook đó. Bật làm hai bước: 4a tr�
   dưới `~/.orca/bots`. Đọc `memory/viec-dang-do.md` và phần tiêu đề chứa «đọc trước tiên» của
   `memory/ban-giao-*.md` cuối theo tên ngày giờ. Chia đều 6.000 byte UTF-8, tính cả nhãn và chú thích cắt.
   Thiếu một nguồn, không rõ mục hoặc lỗi thì im lặng mã 0. Thủy Còi tự cài sau duyệt.
+- Sao lưu tay SessionStart trước khi cài **và** trước khi gỡ
+  1. Dừng các lượt sửa cấu hình, kiểm đúng thư mục bot và tệp `.claude/settings.local.json`.
+     Nếu tệp chưa có, ghi nhận trạng thái chưa có trong thư mục sao lưu.
+  2. Với tệp đã có, đọc byte và tính SHA-256. Chép nguyên byte vào tệp mới tạo độc quyền
+     `<lam_viec>/sao-luu/settings.local.json-<giờ>-<uuid>.bak` trên ổ D. Đọc lại so SHA-256.
+     Dừng nếu sao lưu lỗi, băm lệch hoặc tệp gốc thay đổi trước khi ghi.
+  3. Chỉ thêm hoặc gỡ nhóm riêng có lệnh hook_dau_phien.py trong hooks.SessionStart. Giữ các nhóm khác.
+     Ghi qua tệp tạm cùng thư mục, đọc lại JSON và đối chiếu các khóa còn lại với bản sao.
+     Nếu cần phục hồi, chỉ dùng bản sao khi phần ngoài nhóm đó chưa đổi. Nếu đã đổi, đối chiếu tay.
 - Cả hai sự kiện dùng JSON hookSpecificOutput với hookEventName và additionalContext.
 - Kiểm tra chỉ đọc ngày 21/12 thấy hai tiến trình Claude do Orca runtime mở trực tiếp đều ở thư mục bot,
   có --settings, không đặt CLAUDE_CONFIG_DIR. Chọn settings.local.json của từng bot, kiểm lại khi cài.

@@ -206,6 +206,90 @@ def test_bak(tmp_path, monkeypatch, doi):
     doi(bak.read_bytes() == b"a")
 
 
+@pytest.mark.parametrize("ds", [[cai.nhom(False)] * 2, [{"hooks": [{"command": "hook_nhac.py"}]}]])
+def test_nhom_bat_thuong(tmp_path, ds, doi):
+    p = tmp_path / "settings.local.json"
+    du = json.dumps({"hooks": {cai.SU_KIEN: ds}}).encode()
+    p.write_bytes(du)
+    try:
+        cai.sua(tmp_path, p, True)
+    except ValueError as e:
+        doi("Hook đã thay đổi" in str(e) and p.read_bytes() == du and not (tmp_path / "sao-luu").exists())
+    else:
+        doi(False)
+
+
+def test_bam_bak(tmp_path, monkeypatch, doi):
+    p = tmp_path / "settings.local.json"
+    p.write_bytes(b"{}")
+    doc = cai.nc.doc_tep
+
+    def lam_hong(tep):
+        if Path(tep).suffix == ".bak":
+            Path(tep).write_bytes(b"hong")
+        return doc(tep)
+
+    monkeypatch.setattr(cai.nc, "doc_tep", lam_hong)
+    try:
+        cai.sua(tmp_path, p, True)
+    except ValueError as e:
+        doi("Bản sao không khớp" in str(e) and p.read_bytes() == b"{}")
+    else:
+        doi(False)
+
+
+def test_chen_cau_hinh(tmp_path, monkeypatch, doi):
+    p = tmp_path / "settings.local.json"
+    p.write_bytes(b"{}")
+    sao = cai.sao_luu
+    chen = b'{"khac":true}'
+
+    def sau_sao(*args):
+        bak = sao(*args)
+        p.write_bytes(chen)
+        return bak
+
+    monkeypatch.setattr(cai, "sao_luu", sau_sao)
+    try:
+        cai.sua(tmp_path, p, True)
+    except cai.nc.LoiNho as e:
+        doi("ghi chen" in str(e) and p.read_bytes() == chen)
+    else:
+        doi(False)
+
+
+def test_nul(tmp_path, doi):
+    r = chay(json_tin(prompt="xin\0chào"))
+    doi(r.returncode == 0 and not r.stdout and not r.stderr and not list(tmp_path.iterdir()))
+
+
+def test_sid_trong(tmp_path, doi):
+    thu = tmp_path / "memory"
+    thu.mkdir()
+    (thu / "viec-dang-do.md").write_text("A", "utf8")
+    (thu / "ban-giao-01.md").write_text("## Đọc trước tiên\nB", "utf8")
+    o = dict(hook_event_name="SessionStart", cwd=str(tmp_path), session_id="  ")
+    doi(dau.noi_dung(o, tmp_path) is None)
+
+
+def test_moc_hong(tmp_path, doi):
+    p = tmp_path / "hook-luot" / (SID + ".txt")
+    p.parent.mkdir()
+    p.write_bytes(b"\xff")
+    chu = nhac.xu_ly(TIN, False, GIO)
+    doi("12:04" in chu and "cách" not in chu and p.read_bytes() == GIO.isoformat().encode())
+
+
+@pytest.mark.parametrize("loi", [nhac.nc.LoiNho, PermissionError])
+def test_loi_trang_thai(monkeypatch, loi, doi):
+    def ban(*args):
+        raise loi("bận")
+
+    monkeypatch.setattr(nhac, "cap_nhat", ban)
+    chu = nhac.xu_ly(TIN, False, GIO)
+    doi("12:04" in chu and "cách" not in chu)
+
+
 def test_dau(tmp_path, doi):
     thu = tmp_path / "memory"
     thu.mkdir()

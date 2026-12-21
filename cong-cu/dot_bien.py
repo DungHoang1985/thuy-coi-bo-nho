@@ -15,6 +15,15 @@ GOC = pathlib.Path(__file__).resolve().parent.parent
 
 # (tệp, đoạn gốc, đoạn đột biến, -k chọn ca thường[, tệp phép thử; mặc định test_sua_kiem_mu.py])
 DOT_BIEN = [
+    ("cong-cu/cai_hook.py", "nc.doc_tep(bak)[1] != nc.bam(du)", "False", "test_bam_bak", "test_hook.py"),
+    ("cong-cu/cai_hook.py", "len(cu) > 1 or any", "any", "test_nhom_bat_thuong", "test_hook.py"),
+    ("cong-cu/cai_hook.py", 'any("hook_nhac.py" in json.dumps(x) and x not in cu for x in ds)',
+     "False", "test_nhom_bat_thuong", "test_hook.py"),
+    ("cong-cu/cai_hook.py", ".encode(), h)", ".encode(), nc.doc_tep(p)[1])", "test_chen_cau_hinh", "test_hook.py"),
+    ("cong-cu/nhac.py", r' or "\0" in s', "", "test_nul", "test_hook.py"),
+    ("cong-cu/hook_dau_phien.py", ' or not o["session_id"].strip()', "", "test_sid_trong", "test_hook.py"),
+    ("cong-cu/nhac.py", "giay = -1  # Mốc", "raise  # Mốc", "test_moc_hong", "test_hook.py"),
+    ("cong-cu/nhac.py", "pass  # Đã lọc", "raise  # Đã lọc", "test_loi_trang_thai", "test_hook.py"),
     ("cong-cu/nhac.py", "if len(raw) > 8192 and", "if False and", "test_cat_giua_tu", "test_hook.py"),
     ("cong-cu/hook_nhac.py", "len(raw) > 65536", "False", "test_im", "test_hook.py"),
     ("cong-cu/nhac.py", "len(prompt.encode()) > 50 * 1024", "False", "test_im", "test_hook.py"),

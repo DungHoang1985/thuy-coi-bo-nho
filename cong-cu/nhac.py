@@ -113,7 +113,10 @@ def cap_nhat(goc, sid, luc, ma):
             p = thu / (sid.lower() + ".txt")
             cu, h = nc.doc_tep(p)
             if cu:
-                giay = int((luc - datetime.fromisoformat(cu.decode())).total_seconds())
+                try:
+                    giay = int((luc - datetime.fromisoformat(cu.decode())).total_seconds())
+                except (ValueError, TypeError, OverflowError):
+                    giay = -1  # Mốc hỏng hoặc thiếu múi giờ, thay theo băm đã đọc.
                 if giay >= 0:
                     cach = f", cách lượt trước {giay // 60} phút"
             nc.ghi_an_toan(p, luc.isoformat().encode(), h)
@@ -146,5 +149,10 @@ def xu_ly(o, phan_xa, luc=None):
     thu = ("Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật")[luc.weekday()]
     h = luc.hour
     buoi = "đêm" if h < 5 else "sáng" if h < 11 else "trưa" if h < 13 else "chiều" if h < 18 else "tối"
-    cach = cap_nhat(goc, o["session_id"], luc, ma) if ma is not None or PHIEN.fullmatch(o["session_id"]) else ""
+    cach = ""
+    if ma is not None or PHIEN.fullmatch(o["session_id"]):
+        try:
+            cach = cap_nhat(goc, o["session_id"], luc, ma)
+        except (OSError, nc.LoiNho):
+            pass  # Đã lọc và dò xong, lỗi trạng thái chỉ làm mất khoảng cách.
     return "\n".join([f"{thu}, {luc:%d/%m/%Y %H:%M} giờ Việt Nam, buổi {buoi}{cach}", *tep])

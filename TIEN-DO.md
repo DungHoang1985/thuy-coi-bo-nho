@@ -1,6 +1,6 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 21:42 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 22:37 ngày 21/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
@@ -9,6 +9,16 @@ orca-cli, skill-creator (sửa skill), lap-pdx-skill (đề xuất skill dùng c
 thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 
 ## Việc 4 ngày 21/12/2026
+
+- Duet DUYỆT `0826d3c` (0 nặng, 1 vừa, 3 nhẹ). Vừa đã bổ sung trong test_hook.py và dot_bien.py
+  cho băm bản sao, nhóm lạ và trùng, ghi chen cấu hình, NUL và mã phiên trống. Cùng sửa nhẹ 1,
+  thêm tổng cộng 9 ca cố ý sai và 8 đột biến (mốc 524 và 239).
+- Nhẹ 1 đã sửa trong nhac.py. Mốc hỏng được thay theo băm cũ, khóa bận hay lỗi ghi vẫn có giờ
+  sau khi đầu vào đã qua lọc, không báo khoảng cách. Nhẹ 3 đã ghi các bước sao lưu và gỡ tay
+  SessionStart trong docs/THIET-KE-VIEC-4.md.
+- Nợ nhẹ 2 ở cai_hook.py. Khi đổi Python hoặc chuyển repo, --go dừng nếu nhóm khác mẫu lúc chạy.
+  Giữ chốt từ chối nhóm lạ để tránh gỡ nhầm. Trước khi chuyển nên gỡ bằng bản cài cũ.
+  Còn thiết kế bước hiển thị và xác nhận đúng nhóm theo băm khi đường dẫn cũ không còn.
 
 - Đối chiếu [Hooks reference](https://code.claude.com/docs/en/hooks#userpromptsubmit-input)
   ngày 21/12. «For command hooks, input arrives on stdin.» JSON gồm session_id, cwd, hook_event_name,
