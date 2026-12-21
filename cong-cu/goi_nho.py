@@ -5,6 +5,7 @@ các tệp đã áp theo chứng từ ở <lam-viec>/goi-nho. co chỉ đo MEMOR
 lap cần duyệt riêng. Không dùng Orca cho bản sao thử.
 """
 import argparse
+from contextlib import contextmanager
 import collections
 import json
 import os
@@ -198,17 +199,31 @@ def _con_nguyen(p, cu):
 
 def _kiem_ten_orca(ten):
     if not isinstance(ten, str) or not ten.strip() or ten != ten.strip() or ten.startswith("-"):
-        raise nc.LoiDoiSo("tên Orca không hợp lệ")
+        raise nc.LoiDoiSo("tên Orca không hợp lệ. Chép đúng tên từ orca bot list, không thêm khoảng trắng")
     if any(unicodedata.category(c)[0] == "C" or unicodedata.category(c) in ("Zl", "Zp") for c in ten):
         raise nc.LoiDoiSo("tên Orca không được chứa ký tự điều khiển")
     return ten
 
 
+def _loi_orca(e):
+    if isinstance(e, subprocess.TimeoutExpired):
+        return f"quá giờ ({e.timeout}s)"
+    if isinstance(e, subprocess.CalledProcessError):
+        # Không in argv, stderr thô hay tên bot. Chỉ dịch các lỗi đã biết.
+        loi = str(e.stderr or "").lower()
+        goi_y = next((s for k, s in (("no bot named", "không tìm thấy bot"),
+                                     ("permission denied", "thiếu quyền"),
+                                     ("invalid_argument", "đối số không hợp lệ"))
+                      if k in loi), "không có mô tả an toàn")
+        return f"mã thoát {e.returncode}, {goi_y}"
+    return type(e).__name__
+
+
 def _kiem_bot_orca(ten_orca):
     try:
         r = subprocess.run(["orca", "bot", "list", "--json"], check=True, capture_output=True, timeout=30)
-    except subprocess.SubprocessError as e:
-        raise nc.LoiNho("không gọi được orca bot list, chưa ghi gì") from e
+    except (OSError, subprocess.SubprocessError) as e:
+        raise nc.LoiNho(f"orca bot list: {_loi_orca(e)}, chưa ghi gì") from e
     raw = r.stdout.decode("utf-8-sig") if isinstance(r.stdout, (bytes, bytearray)) else (r.stdout or "")
     try:
         du = json.loads(raw)
@@ -216,13 +231,34 @@ def _kiem_bot_orca(ten_orca):
         raise nc.LoiNho("không đọc được danh sách bot Orca") from e
     bots = (du.get("result", {}).get("bots")
             if isinstance(du, dict) and du.get("ok") is True and isinstance(du.get("result"), dict) else None)
-    can(isinstance(bots, list) and any(isinstance(b, dict) and b.get("name") == ten_orca for b in bots),
-        f"không thấy bot Orca tên «{ten_orca}», dừng trước khi ghi")
+    if isinstance(bots, list) and any(isinstance(b, dict) and b.get("name") == ten_orca for b in bots):
+        return
+    if isinstance(bots, list) and any(isinstance(item, dict) and isinstance(item.get("name"), str)
+                                      and nc.chuan(item["name"]) == nc.chuan(ten_orca) for item in bots):
+        raise nc.LoiNho("Tên khác dạng Unicode hoặc khoảng trắng. Chép đúng tên từ orca bot list, chưa ghi gì")
+    raise nc.LoiNho("không thấy bot Orca, dừng trước khi ghi")
 
 
 def _forget(ten_orca, fact):
-    subprocess.run(["orca", "bot", "memory", "forget", "--bot", ten_orca, "--fact", fact],
+    args = ["--fact=" + fact] if fact.startswith("-") else ["--fact", fact]
+    subprocess.run(["orca", "bot", "memory", "forget", "--bot", ten_orca, *args],
                    check=True, capture_output=True, timeout=90)
+
+
+@contextmanager
+def _nhat_ky(sao, i, tong, ma):
+    """Một tệp mỗi lệnh. Mã dòng trỏ vào bản sao, kể cả nhóm trùng."""
+    p = sao.with_suffix(f".forget-{i}.json")
+    buoc = f"forget {i}/{tong}"
+    print(f"{buoc}: {p.name}", file=sys.stderr, flush=True)
+    cho = json.dumps(dict(dong=ma, tong=tong, xong=False)).encode()
+    nc.ghi_an_toan(p, cho, None)
+    try:
+        yield
+    except (OSError, subprocess.SubprocessError) as e:
+        raise nc.LoiNho(f"{buoc}: {_loi_orca(e)}. Đối chiếu bản sao trước khi tiếp tục") from e
+    nc.ghi_an_toan(p, json.dumps(dict(dong=ma, tong=tong, xong=True)).encode(), nc.bam(cho))
+    print(f"{buoc} thành công, đang kiểm các dòng còn lại", file=sys.stderr, flush=True)
 
 
 def _con_lai(du, fact):
@@ -257,6 +293,9 @@ def lap(a, that, nhap, lv):
     _con_nguyen(p, goc)
     # Orca bỏ mọi dòng trùng. Không bao giờ dựa vào việc viết lại để cứu bản giữ.
     bo = collections.Counter(chuyen.values())
+    luot = {d: (i, []) for i, d in enumerate(bo, 1)}
+    for ma, d in chuyen.items():
+        luot[d][1].append(ma)
     cu = collections.Counter(ma_dong(goc).values())
     can(all(bo[x] == cu[x] for x in bo), "phải chuyển cả nhóm dòng trùng hoặc giữ tất cả")
     if not a.mo_phong:
@@ -278,7 +317,9 @@ def lap(a, that, nhap, lv):
         if a.mo_phong:
             _gia(p, fact)
         else:
-            _forget(ten_orca, fact)
+            i, ma = luot[fact]
+            with _nhat_ky(sao, i, len(bo), ma):
+                _forget(ten_orca, fact)
         sau = doc(p)
         con = [d for d in _con_lai(hien, fact) if d.strip()]
         can(list(ma_dong(sau).values()) == con, "sau forget có dòng khác bị mất, đổi hoặc thêm, dừng ngay")

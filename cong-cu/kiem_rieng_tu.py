@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 TEP_CAM = re.compile(
+    r"(^|/)(khao-sat|memory)/|"
     r"\.(db|jsonl|zst|tar|sqlite)$|(^|/)(lam|goi|chup|hoi-thoai|bo-nho-chi-muc)/"
     # việc 2–5: tệp nhớ thật và dữ liệu làm việc của chúng (docs/THIET-KE-CHUNG-2-5.md «Riêng tư»)
     r"|(^|/)(ho-so|bai-hoc|goi-nho|hook-luot|hook-thong-ke|so-dong|sao-luu|khoa|lam-nho)/"
@@ -31,8 +32,8 @@ DUOI_CHU = (".py", ".md", ".yml", ".yaml", ".txt", ".json", ".toml", ".cfg", ".i
 
 def quet(goc):
     goc = Path(goc)
-    tep = subprocess.run(["git", "-C", str(goc), "ls-files"], capture_output=True, text=True,
-                         encoding="utf-8", check=True).stdout.splitlines()
+    tep = subprocess.run(["git", "-C", str(goc), "ls-files", "-z"], capture_output=True,
+                         check=True).stdout.decode("utf-8", "surrogateescape").split("\0")[:-1]
     loi = [f"{t}: tệp dữ liệu" for t in tep if TEP_CAM.search(t)]
     for t in tep:
         if t.endswith(DUOI_CHU):

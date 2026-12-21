@@ -229,6 +229,37 @@ def test_nhom_bat_thuong(tmp_path, ds, doi):
         doi(False)
 
 
+@pytest.mark.parametrize("doi_gi", ["python", "kho", "chen", "la", "trung"])
+def test_go_duong_cu(tmp_path, capsys, doi, doi_gi):
+    p = tmp_path / "settings.local.json"
+    x = cai.nhom(True)
+    lenh = x["hooks"][0]
+    lenh["command"] = str(tmp_path / "python")
+    if doi_gi == "kho":
+        lenh["command"] = sys.executable
+        lenh["args"][3] = str(tmp_path / "hook_nhac.py")
+    if doi_gi == "la":
+        lenh["args"].append("--khac")
+    ds = [x, x] if doi_gi == "trung" else [x]
+    du = json.dumps({"hooks": {cai.SU_KIEN: ds}, "giu": 1}).encode()
+    p.write_bytes(du)
+    ma = cai.nc.bam(str(p.resolve()).encode() + b"\0" + du)
+    with pytest.raises(ValueError) as loi:
+        cai.sua(tmp_path, p, False)
+    assert p.read_bytes() == du and not (tmp_path / "sao-luu").exists()
+    if doi_gi == "chen":
+        du += b" "
+        p.write_bytes(du)
+    if doi_gi in ("la", "trung", "chen"):
+        with pytest.raises(ValueError):
+            cai.sua(tmp_path, p, False, bam_go=ma)
+        doi(p.read_bytes() == du and not (tmp_path / "sao-luu").exists())
+    else:
+        bak = cai.sua(tmp_path, p, False, bam_go=ma)
+        doi(ma in str(loi.value) and "hook_nhac.py" in capsys.readouterr().out
+            and bak.read_bytes() == du and json.loads(p.read_bytes()) == {"hooks": {cai.SU_KIEN: []}, "giu": 1})
+
+
 def test_bam_bak(tmp_path, monkeypatch, doi):
     p = tmp_path / "settings.local.json"
     p.write_bytes(b"{}")

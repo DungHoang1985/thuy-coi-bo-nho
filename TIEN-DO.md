@@ -1,12 +1,31 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 00:03 ngày 22/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 02:42 ngày 22/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
 Kỹ năng nên gọi: update-config (việc 4), thuy-coi-bo-nho-chay-luot, thuy-coi-bo-nho-tra-hoi-thoai, orchestration (giao việc, kiểm mù),
 orca-cli, skill-creator (sửa skill), lap-pdx-skill (đề xuất skill dùng chung), security-review (trước khi đẩy
 thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
+
+## Trả nợ nhẹ trên nhánh tra-no-nhe ngày 22/12/2026
+
+- PR #8 và mục 3 trước khi áp của PR #6. Tên gần khớp chỉ hiện hướng dẫn chép đúng tên.
+  Dòng mở đầu bằng dấu gạch dùng `--fact=<nguyên dòng>`. Đã thử Orca tới bước báo tên bot
+  không tồn tại và đối chiếu các dòng còn lại bằng bot giả. Còn thử trọn lệnh trên bot thử
+  tách biệt trước khi áp thật. Lượt này không ghi vào bot nào.
+- Mục 4 trước khi áp và mục 6 còn lại của PR #6. Trong `sao-luu/`, mỗi lệnh có tệp
+  `MEMORY-*.forget-<i>.json` ghi mã dòng của bản sao và tổng số lượt. `xong=false` nghĩa là
+  chưa rõ kết quả, `true` chỉ xác nhận lệnh thành công. Khi dừng, xem lượt i/N, đối chiếu
+  bản sao, chủ đề và tệp hiện tại trước khi tiếp tục. Không tự chạy lại. Lỗi chỉ hiện mô tả
+  từ danh sách cho phép, mã thoát nếu có hoặc thời gian chờ.
+- Mục 3 và 5 còn lại của PR #6. Đã chặn khao-sat/ và memory/ kể cả đường dẫn có dấu,
+  thêm ca và đột biến cho thư mục lồng, Drive, liên kết tệp chính và mất lõi trước khi ghi.
+- Nhẹ 2 của hook. Khi đổi đường dẫn, chạy `--go`, kiểm các nhóm in ra rồi thêm
+  `--bam-go <băm>` nếu đúng. Băm gắn với đích và toàn bộ cấu hình. Nhóm lạ, trùng vẫn dừng.
+- Mục 4 còn lại của PR #6 thuộc PR #10 (chứng từ hậu kiểm khi dùng nháp riêng).
+  Để PR đó xử lý. Các mục VỪA không thuộc lượt này. 4b còn chờ mẫu độc lập.
+  Các mục dưới ghi lịch sử tại thời điểm soát. Chờ CI và Duet trên SHA của nhánh.
 
 ## Sau kiểm mù PR #9 ngày 22/12/2026
 

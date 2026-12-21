@@ -30,6 +30,8 @@ def _repo(tmp_path, ten, noi_dung):
     ("a.txt", "gh" "p_" + "A" * 30 + "\n"),
     ("du-lieu/x.jsonl", "{}\n"),
     ("lam/cho-1", "x\n"),
+    ("mẫu/khao-sat/a.txt", "x\n"),
+    ("mẫu/memory/mưa.md", "x\n"),
     # việc 2–5: tệp nhớ thật và dữ liệu làm việc
     ("ho-so/du-an--viec.md", "x\n"),
     ("memory/ho-so/luu-tru/a--b.md", "x\n"),
