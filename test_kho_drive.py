@@ -966,6 +966,71 @@ def test_nhan_lich_su_kho(k, nguoc):
     assert kiem(k)["day_du"] != nguoc
 
 
+@pytest.mark.parametrize("nguoc", [False, pytest.param(True, marks=sai_co_y, id="sai-co-y")])
+def test_nhan_lich_su_kho_cli(k, nguoc, monkeypatch):
+    cli = _dong_bo(k.tmp, monkeypatch)
+    k.drive = k.drive / "kho"
+    monkeypatch.setattr(cli, "CauHinh", lambda: SimpleNamespace(nguon=k.nguon, drive=k.drive, lam_viec=k.lv))
+    dat(k.p, b"A1\n", T0)
+    goi.dong_goi(k.nguon, k.drive, k.lv)
+    db = k.lv / goi.TEN_DANH_MUC
+    db.unlink()
+    goi.dong_goi(k.nguon, k.drive, k.lv)
+    assert kiem(k)["danh_muc_trong"]
+    assert cli.main(["--da-doi-chieu-lich-su", "--ly-do", "đã so qua cli"]) == 0
+    with sqlite3.connect(db) as c:
+        assert c.execute("SELECT loai, ly_do FROM xac_nhan").fetchall() == [("lich_su", "đã so qua cli")]
+    assert kiem(k)["day_du"] != nguoc
+
+
+@pytest.mark.parametrize("nguoc", [False, pytest.param(True, marks=sai_co_y, id="sai-co-y")])
+def test_doi_so_xac_nhan(k, nguoc, monkeypatch):
+    cli = _dong_bo(k.tmp, monkeypatch)
+    cac_loi = [
+        ["--xac-nhan-vang", "claude/a/s.jsonl"],
+        ["--da-doi-chieu-lich-su"],
+        ["--xac-nhan-vang", "claude/a/s.jsonl", "--ly-do", "x", "--kiem"],
+        ["--da-doi-chieu-lich-su", "--ly-do", "x", "--chep"],
+        ["--xac-nhan-vang", "claude/a/s.jsonl", "--da-doi-chieu-lich-su", "--ly-do", "x"],
+        ["--ly-do", "x"],
+    ]
+    chan = 0
+    for argv in cac_loi:
+        try:
+            cli.main(argv)
+        except SystemExit as e:
+            if e.code == 2:
+                chan += 1
+    assert (chan == len(cac_loi)) != nguoc
+
+
+@pytest.mark.parametrize("nguoc", [False, pytest.param(True, marks=sai_co_y, id="sai-co-y")])
+def test_kiem_goi_y_xac_nhan(k, nguoc, monkeypatch, capsys):
+    cli = _dong_bo(k.tmp, monkeypatch)
+    k.drive = k.drive / "kho"
+    monkeypatch.setattr(cli, "CauHinh", lambda: SimpleNamespace(nguon=k.nguon, drive=k.drive, lam_viec=k.lv))
+    dat(k.p, b"A1\n", T0)
+    goi.dong_goi(k.nguon, k.drive, k.lv)
+    k.p.unlink()
+    assert cli.main(["--kiem"]) == 1
+    out1 = capsys.readouterr().out
+    dl1 = goi.dung_lai_chi_muc(k.drive, k.lv, str(k.lv / "d1.db"), k.nguon)
+    (k.lv / goi.TEN_DANH_MUC).unlink()
+    goi.dong_goi(k.nguon, k.drive, k.lv)
+    assert cli.main(["--kiem"]) == 1
+    out2 = capsys.readouterr().out
+    dl2 = goi.dung_lai_chi_muc(k.drive, k.lv, str(k.lv / "d2.db"), k.nguon)
+    ok = (
+        "--xac-nhan-vang" in out1
+        and "--da-doi-chieu-lich-su" in out2
+        and any(x.startswith("nguon_vang:") for x in dl1["can_xu_ly_tay"])
+        and not any(x.startswith("nguon_vang:") for x in dl1["can_thu_lai"])
+        and any(x.startswith("danh_muc_trong:") for x in dl2["can_xu_ly_tay"])
+        and not any(x.startswith("danh_muc_trong:") for x in dl2["can_thu_lai"])
+    )
+    assert ok != nguoc
+
+
 def test_danh_muc_mat_bao_dong(k):
     dat(k.p, b"A1\n", T0)
     k.chay()
@@ -1724,14 +1789,22 @@ CHO_PHEP = {
         "DanhMuc._nhap_cu": ["sqlite3.connect@mode=ro"],
         "_xoa_cuc_bo": ["shutil.rmtree@(t)", "os.remove@(t)"], "_xoa_tep_chup": ["os.remove@duong_dai(p)"],
         "_dong_tar": ["open:?@fileobj=ra"],
-        "dung_lai_chi_muc": ["os.rename@os.path.join(xep", "os.utime@dich"]},
+        "_doc_muc": ["gán lại:ghi_muc"],
+        "dung_lai_chi_muc": ["os.rename@os.path.join(xep", "os.utime@dich", "gán lại:bao"]},
     "dong-bo.py": {
+        "main": ["gán lại:khoa_mot_ban@khoa_mot_ban(ch.lam_viec / ten)"],
         "_ghi_trang_thai": ["os.replace@duong_dai(tam), duong_dai(tt)"],
         "lich_orca": ["subprocess.run@automations"]},
     "chi_muc.py": {"mo_db": ["os.rename@dinh-danh", "os.rename@cat", "sqlite3.connect@duong_dan"],
-                   "_nhan_lich_cu": ["sqlite3.connect@mode=ro"]},
+                   "_nhan_lich_cu": ["sqlite3.connect@mode=ro"],
+                   "_mo_dong": ["gán lại:zstd@zstd.open("],
+                   "doc_claude": ["gán lại:dinh_danh"], "doc_codex": ["gán lại:dinh_danh"],
+                   "cap_nhat": ["gán lại:bao", "gán lại:doc@doc(b[1]"],
+                   "thong_ke": ["gán lại:mot"]},
     "tra.py": {"mo_chi_muc": ["sqlite3.connect@mode=ro"]},
-    "cong-cu/do_dung_luong.py": {ham: ["open:ab@tep.open", "os.utime@(tep,"] for ham in ("_do", "do_nghi")},
+    "cong-cu/do_dung_luong.py": {
+        "do.dem_chup": ["gán lại:that"],
+        **{ham: ["open:ab@tep.open", "os.utime@(tep,"] for ham in ("_do", "do_nghi")}},
     "cong-cu/kiem_tang_them.py": {"main": ["subprocess.run@dong-bo.py"]},
     "cong-cu/kiem_rieng_tu.py": {"quet": ["subprocess.run@ls-files"], "git": ["subprocess.run@['git', *args]"]},  # chỉ đọc danh sách tệp git
     # Chỉ ghi bản sao trong thư mục tạm của chính nó (tam / ...), không đụng tệp của kho.
@@ -1740,7 +1813,8 @@ CHO_PHEP = {
     # việc 2: ghi tệp nhớ qua tệp tạm cùng thư mục rồi os.replace (chỉ ổ máy, không Drive); chỉ mục mở chỉ đọc
     "nho_chung.py": {"ghi_an_toan": ["os.replace@duong_dai(tam), duong_dai(dich)", "os.remove@duong_dai(tam)"],
                      "_don_tam_sot": ["os.remove@dich.parent / t"],  # chỉ tệp tạm .<tên đích>.<uuid>.ghi-tam
-                     "_mo_chi_muc": ["sqlite3.connect@mode=ro"], "_chay_gh": ["subprocess.run@['gh'"]},
+                     "_mo_chi_muc": ["sqlite3.connect@mode=ro"], "_chay_gh": ["subprocess.run@['gh'"],
+                     "_loi_tu_phien": ["gán lại:doc@doc(p,"], "_gh_json": ["gán lại:chay"]},
     "cong-cu/ho_so.py": {"_ban_ke_trong_goi": ["open:r:zst@duong_dai(goi)"]},  # chỉ đọc gói; ghi qua nho_chung
     "cong-cu/bai_hoc.py": {},  # việc 5: mọi ghi đi qua nho_chung.ghi_an_toan
     "cong-cu/hook_dau_phien.py": {},
@@ -1752,9 +1826,11 @@ CHO_PHEP = {
     "cong-cu/goi_nho.py": {
         "_kiem_bot_orca": ["subprocess.run@['orca', 'bot', 'list', '--json']"],
         "_forget": ["subprocess.run@['orca', 'bot', 'memory', 'forget', '--bot', ten_orca, *args]"],
+        "bo_do": ["Path.unlink@cho_p.unlink()"],
     },
     # Drive chỉ qua an_toan.tao_moi; tar mới mở 'xb' trên ổ làm việc, xóa bản cục bộ sau khi đưa lên
-    "cong-cu/chep_nho.py": {"_dong_goi": ["open:w:zst@fileobj=ra"], "_kiem_goi": ["open:r:zst@duong_dai(duong_tar)"],
+    "cong-cu/chep_nho.py": {"_gom_cay": ["gán lại:bo"],
+                            "_dong_goi": ["open:w:zst@fileobj=ra"], "_kiem_goi": ["open:r:zst@duong_dai(duong_tar)"],
                             "chep": ["os.remove@duong_dai(tar_tam)", "os.remove@duong_dai(t)"]},
     "chung.py": {},
     "loc.py": {},
@@ -1815,7 +1891,7 @@ tempfile.TemporaryDirectory tempfile.mkdtemp ten_bi_loai ten_la ten_manifest tep
 theo_ngay thong_tin tieu_de tieu_de_luu tim time.monotonic time.perf_counter time.sleep time.time time.time_ns trich
 truoc_day tuple type types.SimpleNamespace unicodedata.category unicodedata.normalize utc uuid.uuid4
 van_ban_mang xac_minh zip
-_sach_unicode _tiep co_du_lieu_rieng
+_sach_unicode _tiep co_du_lieu_rieng _bo_tien_to _chuan_duong _ten_loi_utf8 bo_do
 """.split())
 _PHUONG_THUC = set("""
 __init__ __new__ _ghi _nhap_cu _q add add_argument add_mutually_exclusive_group add_parser add_subparsers
@@ -1824,14 +1900,43 @@ db_drive decode doc doi_chieu don dong dong_bam duong elements encode end endswi
 executemany executescript exists expand extend extractfile fetchall fetchone fileno findall finditer flush
 fullmatch get getmember ghi_goi glob group groupdict groups hexdigest hieu_luc index insert is_absolute is_dir
 is_file is_relative_to isfile isoformat isprintable items iterdir join keys lich ljust lower lstrip match
-mkdir parse_args partition phan_tich pop randbytes read read_bytes read_text readinto relative_to remove
-replace resolve rfind rpartition rsplit rstrip search seek setdefault sort split splitlines start startswith
+mkdir parse_args partition phan_tich pop randbytes read read_bytes read_text readinto relative_to
+resolve rfind rpartition rsplit rstrip search seek setdefault sort split splitlines start startswith
 stat strftime strip sub tep thay them timestamp total_seconds update values weekday with_name with_suffix xong
 """.split())
 _THUOC_TINH = set("""
 chi_nguoi_dung filename kiem_mang ma st_birthtime_ns st_file_attributes
 """.split())
 _MO_DOC = {"r", "rb", "rt", "br", "tr", "xb", "r:*", "r|*"}  # đọc, hoặc tạo mới độc quyền (không đè được tệp có sẵn)
+
+
+def _ten_bi_gan(nut):
+    """Mọi tên bị gán lại trong tầm vực hiện tại (không chui vào def/class/lambda con)."""
+    ra = set()
+    if isinstance(nut, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+        a = nut.args
+        for x in (*a.posonlyargs, *a.args, *a.kwonlyargs, a.vararg, a.kwarg):
+            if x is not None:
+                ra.add(x.arg)
+
+    def di(n):
+        for con in ast.iter_child_nodes(n):
+            if isinstance(con, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+                continue
+            if isinstance(con, ast.Name) and isinstance(con.ctx, ast.Store):
+                ra.add(con.id)
+            elif isinstance(con, ast.ExceptHandler) and con.name:
+                ra.add(con.name)
+            di(con)
+
+    di(nut)
+    return ra
+
+
+def _goc_ten(f):
+    while isinstance(f, ast.Attribute):
+        f = f.value
+    return f.id if isinstance(f, ast.Name) else None
 
 
 def tim_thao_tac_pha(ten, ma, cho_phep):
@@ -1855,18 +1960,22 @@ def tim_thao_tac_pha(ten, ma, cho_phep):
                     bi_danh[dich.id] = ten_goc or "Path." + n.value.attr
     ra = []
 
-    def duyet(nut, ham):
+    def duyet(nut, ham, bi_gan, moi_tam_vuc=False):
+        gan = bi_gan | _ten_bi_gan(nut) if moi_tam_vuc else bi_gan
         for con in ast.iter_child_nodes(nut):
             if isinstance(con, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-                duyet(con, f"{ham}.{con.name}" if ham else con.name)
+                duyet(con, f"{ham}.{con.name}" if ham else con.name, gan, True)
+                continue
+            if isinstance(con, ast.Lambda):
+                duyet(con, ham, gan, True)
                 continue
             if isinstance(con, ast.Call):
-                tt = _ten_thao_tac(con, bi_danh)
+                tt = _ten_thao_tac(con, bi_danh, gan)
                 if tt and not any(_khop_cho_phep(tt, con, x) for x in cho_phep.get(ham, [])):
                     ra.append((con.lineno, ham, tt))
-            duyet(con, ham)
+            duyet(con, ham, gan)
 
-    duyet(cay, "")
+    duyet(cay, "", frozenset(), True)
     return ra
 
 
@@ -1893,8 +2002,14 @@ def _ten_day_du(f, bi_danh):
             return goc + "." + f.attr
 
 
-def _ten_thao_tac(c, bi_danh):
+def _ten_thao_tac(c, bi_danh, bi_gan=()):
     f = c.func
+    if isinstance(f, ast.Name) and f.id in bi_gan:
+        return f"gán lại:{f.id}"
+    if isinstance(f, ast.Attribute):
+        goc = _goc_ten(f)
+        if goc and goc in bi_danh and goc in bi_gan:
+            return f"gán lại:{goc}"
     ten = _ten_day_du(f, bi_danh)
     if isinstance(f, ast.Name) and not ten:
         ten = f.id
@@ -1962,9 +2077,28 @@ def test_moi_tep_ma_deu_duoc_quet():
     "p.ghi_moi()",
     "p.write(b'x')",
     "def ghi(p, m):\n    open(p, m)\n",
+    "import os\nlen, _ = os.remove, 0\nlen(p)\n",
+    "import os\nfor len in [os.remove]:\n    len(p)\n",
+    "import os\ndef f(len=os.remove):\n    len(p)\n",
+    "with ctx as len:\n    len(p)\n",
+    "import os\nlen: object = os.remove\nlen(p)\n",
+    "import os\nopen, _ = os.remove, 0\nopen(p)\n",
+    "import os\nos, _ = x, 1\nos.path.exists(p)\n",
 ])
 def test_quet_bat_duoc_thao_tac_pha(doan):
     assert tim_thao_tac_pha("x.py", doan, {}) != []
+
+
+@sai_co_y
+def test_sai_quet_bo_sot_gan_lai_ham():
+    mau = [
+        "import os\nlen, _ = os.remove, 0\nlen(p)\n",
+        "import os\nfor len in [os.remove]:\n    len(p)\n",
+        "import os\ndef f(len=os.remove):\n    len(p)\n",
+        "with ctx as len:\n    len(p)\n",
+        "import os\nlen: object = os.remove\nlen(p)\n",
+    ]
+    assert any(tim_thao_tac_pha("x.py", m, {}) == [] for m in mau)
 
 
 def test_cho_phep_rang_buoc_theo_tep_dich():

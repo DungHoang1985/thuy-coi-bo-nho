@@ -1,12 +1,30 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 05:00 ngày 22/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 07:35 ngày 22/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
 Kỹ năng nên gọi: update-config (việc 4), thuy-coi-bo-nho-chay-luot, thuy-coi-bo-nho-tra-hoi-thoai, orchestration (giao việc, kiểm mù),
 orca-cli, skill-creator (sửa skill), lap-pdx-skill (đề xuất skill dùng chung), security-review (trước khi đẩy
 thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
+
+## Trả nợ nhẹ PR #12 và PR #13 ngày 22/12/2026
+
+Đối chiếu mã thật toàn bộ 11 điểm NHẸ Duet nêu sau PR #12 (7 điểm) và PR #13 (4 điểm) trên nhánh riêng từ `9757265`:
+
+- **PR #12 NHẸ 1** (`cong-cu/kiem_rieng_tu.py`): đã sửa — `truoc_day` kiểm `git cat-file -t <moi>^{}`, chỉ nhận `commit` (kể cả tag trỏ tới commit), chặn `blob`/`tree` và báo loại đối tượng.
+- **PR #12 NHẸ 2** (`cong-cu/kiem_rieng_tu.py`): đã sửa — bắt `CalledProcessError` ở `cat-file`/`rev-list` (force-push khi máy thiếu commit cũ của remote), in hướng dẫn `git fetch <remote>` và trả mã 1, không traceback.
+- **PR #12 NHẸ 3** (`test_kho_drive.py`): đã sửa phần gán lại `_HAM`/`open`/`getattr` và bí danh mô-đun theo tầm vực (`Name(Store)`, `arg`, `ExceptHandler`, gồm tuple, `for`, tham số mặc định, `with...as`, `AnnAssign`); xóa `remove`/`replace` thừa khỏi `_PHUONG_THUC`; duyệt tường minh các callback/hàm cục bộ hợp lệ trong `CHO_PHEP`. Giới hạn AST không biết kiểu lúc chạy của `_PHUONG_THUC` là đặc tính quét tĩnh (đã có lớp chặn lúc chạy).
+- **PR #12 NHẸ 4** (`goi.py`, `dong-bo.py`): đã sửa — đưa `nguon_vang` và `danh_muc_trong` vào `XU_LY_TAY` kèm gợi ý `--xac-nhan-vang` / `--da-doi-chieu-lich-su`, nên `--kiem` in hướng dẫn và `dung_lai_chi_muc` xếp vào `can_xu_ly_tay`.
+- **PR #12 NHẸ 5** (`dong-bo.py`, `test_kho_drive.py`): đã sửa — thêm ca thử kiểm đối số dòng lệnh và gọi `--da-doi-chieu-lich-su` qua `dong-bo.py`.
+- **PR #12 NHẸ 6** (`.github/workflows/kiem-thu.yml`): PR #13 đã thay chú thích cũ của PR #11; PR này tiếp tục cập nhật chú thích và mốc `TOI_THIEU` lên 678 (Windows) / 679 (Linux) khớp 11 ca cố ý sai mới.
+- **PR #12 NHẸ 7** (`cong-cu/kiem_tang_them.py`): đã xác minh trên Windows Python 3.14 rằng `Path("\\\\?\\...").resolve()` không khớp đường dẫn ngắn; đã sửa bằng `_bo_tien_to`/`_chuan_duong` cho nhật ký tệp tạm và đích Drive.
+- **PR #13 NHẸ 1** (`loc.py`): giữ nguyên thiết kế luật 12, không sửa mã — chỉ mục thật hiện còn ở luật 11 (0 tin khớp `_TIEU_DE_WORKER`), bản ghi `cli`/`codex` từ `orca terminal send` không có trường cấu trúc chỉ nguồn gửi Orca, lọc không điều kiện sẽ vi phạm bất biến «lọc thừa tác tử còn hơn mất lời người dùng» và đảo ngược VỪA 2 của PR #13; tin `cli`/`codex` vốn đã không làm được chứng từ `phien:`. Theo dõi: đếm lại trên chỉ mục thật sau lượt `--chi-muc` đầu tiên chạy luật 12.
+- **PR #13 NHẸ 2** (`cong-cu/goi_nho.py`, `README.md`): đã sửa — thêm lệnh `bo-do --that ... [--lam-viec ...]`, chỉ xóa `.cho` khi `MEMORY.md` còn nguyên đúng bản sao lưu (khác thì từ chối, buộc đối chiếu tay), ghi chú nếu còn chủ đề đã tạo trước khi dừng; cập nhật `README.md` và `CHO_PHEP`.
+- **PR #13 NHẸ 3** (`chi_muc.py`): đã sửa — phát hiện tên tệp chứa surrogate không phải UTF-8 trong `cap_nhat`, đưa vào `loi_doc` với tên đã làm sạch để không hỏng cả lượt và các tệp hợp lệ vẫn vào chỉ mục; làm sạch `_ma`.
+- **PR #13 NHẸ 4** (`.github/workflows/kiem-thu.yml`): đã thêm `--durations=20` vào bước `pytest` trên CI (Windows + Ubuntu) để ghi nhận chính xác các ca chậm nhất trên Windows.
+
+Bổ sung 11 ca cố ý sai và 12 đột biến mới (`dot_bien.py`, tổng 346 đột biến). Chưa áp thật, không đụng thư mục bot.
 
 ## Kiểm toán lõi từ f745cb0 ngày 22/12/2026
 
@@ -147,6 +165,12 @@ Lịch sử Git giữ nguyên, chờ chủ kho quyết định về email cũ.
 | 5. Sổ bài học | Đã gộp PR #5 (`5ab09b6`). Giai đoạn 1, `tat` chỉ in đề nghị (mã 1), bài tắt tay vẫn tính như đang theo dõi. Giai đoạn 2 chờ kênh xác nhận độc lập. Chưa áp lên bot thật. |
 
 ## Nợ giai đoạn
+
+### PR #12 và PR #13 · nợ NHẸ ngày 22/12/2026
+
+- Đã đóng bằng mã + phép thử + đột biến: PR #12 NHẸ 1–7, PR #13 NHẸ 2–4 (kèm `--durations=20` trên CI).
+- Còn theo dõi sau khi chạy thật: PR #13 NHẸ 1 (đếm tin khớp `_TIEU_DE_WORKER` trên chỉ mục thật sau lượt
+  `--chi-muc` đầu tiên chạy luật 12; không mở rộng lọc nếu chưa có dấu cấu trúc chắc chắn).
 
 ### PR #10 · soát bổ sung tại `0ff4728` ngày 22/12/2026
 

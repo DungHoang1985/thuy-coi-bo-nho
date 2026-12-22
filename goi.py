@@ -847,9 +847,13 @@ BAO_DONG = ("goi_thieu", "goi_hong", "manifest_le", "manifest_loi", "danh_muc_tr
 
 
 # Báo động thử lại không gỡ được: cần người xem rồi xử lý tay.
-XU_LY_TAY = {"tep_la": "tên lạ trong goi/ (bản sao xung đột Drive?): so với gói gốc rồi dời ra ngoài goi/",
-             "nen_cut": "tệp .zst nguồn cụt, đã lưu nguyên byte: dời nguồn cụt ra khỏi thư mục phiên khi đã xem",
-             "cho_mo_coi": "bản chờ không còn trong danh mục: so với gói trên Drive rồi mới xóa tay"}
+XU_LY_TAY = {
+    "tep_la": "tên lạ trong goi/ (bản sao xung đột Drive?): so với gói gốc rồi dời ra ngoài goi/",
+    "nen_cut": "tệp .zst nguồn cụt, đã lưu nguyên byte: dời nguồn cụt ra khỏi thư mục phiên khi đã xem",
+    "cho_mo_coi": "bản chờ không còn trong danh mục: so với gói trên Drive rồi mới xóa tay",
+    "nguon_vang": "nguồn đã vắng trên máy (bản đã lưu còn trong gói): kiểm tra rồi chạy dong-bo.py --xac-nhan-vang <khóa> --ly-do \"...\"",
+    "danh_muc_trong": "mất lịch sử danh mục: khôi phục bản sao danh mục, hoặc đối chiếu độc lập toàn bộ lịch sử rồi chạy dong-bo.py --da-doi-chieu-lich-su --ly-do \"...\"",
+}
 
 
 def _dau_tep(st):

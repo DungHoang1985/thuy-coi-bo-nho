@@ -455,6 +455,28 @@ def lap(a, that, nhap, lv):
     print(("Mô phỏng" if a.mo_phong else "Áp") + f" đạt: {len(tep[CHINH])} byte")
 
 
+def bo_do(that, lv):
+    nc.ngoai_drive(lv)
+    moc = _luot(lv, that)
+    cho_p = moc.with_suffix(".cho")
+    an_toan.kiem_lien_ket(cho_p)
+    dang_do, bam_cho = _dang_do(moc)
+    can(dang_do, "không có lượt dở")
+    cho, _, _ = dang_do
+    goc, bang = _doc_luot(lv, that, cho)
+    tep_chinh = that / CHINH
+    an_toan.kiem_lien_ket(tep_chinh)
+    can(nc.bam(doc(tep_chinh)) == nc.bam(goc),
+        "MEMORY.md đã khác bản sao lưu, không thể bỏ lượt dở; đối chiếu bản sao lưu rồi dùng lap --tiep hoặc xử lý tay")
+    can(nc.doc_tep(cho_p)[1] == bam_cho, "mốc chờ vừa bị thay đổi")
+    cho_p.unlink()
+    thu_tu = json.loads(bang).get("thu_tu") or []
+    co_san = [t for t in thu_tu if os.path.lexists(that / t)]
+    if co_san:
+        print("Lưu ý: chủ đề đã tạo trước khi dừng vẫn còn trong thư mục đích: " + ", ".join(co_san))
+    print("Đã bỏ mốc lượt dở")
+
+
 def co(that):
     du = doc(that / CHINH)
     n = len(du)
@@ -466,11 +488,12 @@ def co(that):
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="lenh", required=True)
-    for ten in ("tach", "kiem", "lap", "co"):
+    for ten in ("tach", "kiem", "lap", "co", "bo-do"):
         q = sub.add_parser(ten)
         q.add_argument("--that", type=Path, required=True, help="thư mục bot hoặc bản sao")
         if ten != "co":
             q.add_argument("--lam-viec", type=Path)
+        if ten in ("tach", "kiem", "lap"):
             q.add_argument("--nhap", type=Path, help="với kiem, bỏ cờ này để kiểm bản đã áp")
         if ten == "tach":
             q.add_argument("--ke-hoach", type=Path, help="JSON các nhóm chuyển, mặc định giữ nguyên tất cả")
@@ -490,7 +513,7 @@ def main(argv=None):
         if a.lenh == "co":
             return co(that)
         lv = (a.lam_viec or Path(CauHinh().lam_viec)).resolve()
-        nhap = (a.nhap or lv / "goi-nho").resolve()
+        nhap = (a.nhap or lv / "goi-nho").resolve() if a.lenh != "bo-do" else None
         if a.lenh == "kiem":
             _, tep, chuyen, _ = kiem(that, nhap if a.nhap else lv, a.nhap is not None)
             if not a.nhap:
@@ -498,13 +521,16 @@ def main(argv=None):
             print(f"Đạt: {len(tep[CHINH])} byte, chuyển {len(chuyen)} dòng, {len(tep)-1} chủ đề")
             return 0
         # Bản sao thử được đặt trong goi-nho/thu-... nhưng không được dùng chung cây chủ đề.
-        can(not nhap.is_relative_to(that) and not that.is_relative_to(nhap / "memory"),
-            "bản nháp và dữ liệu bot phải tách rời")
+        if nhap is not None:
+            can(not nhap.is_relative_to(that) and not that.is_relative_to(nhap / "memory"),
+                "bản nháp và dữ liệu bot phải tách rời")
         can(not lv.is_relative_to(that) and not lv.is_relative_to(BOTS.resolve())
-            and not nhap.is_relative_to(BOTS.resolve()), "thư mục làm việc và nháp phải ngoài bot")
+            and (nhap is None or not nhap.is_relative_to(BOTS.resolve())), "thư mục làm việc và nháp phải ngoài bot")
         with nc.giu_khoa(lv, "goi-nho"):
             if a.lenh == "tach":
                 tach(that, nhap, json.loads(doc(a.ke_hoach)) if a.ke_hoach else None)
+            elif a.lenh == "bo-do":
+                bo_do(that, lv)
             else:
                 lap(a, that, nhap, lv)
         return 0
