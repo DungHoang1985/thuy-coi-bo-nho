@@ -101,7 +101,7 @@ def test_orca_phan_may_khong_lam_chung(m, ca, sai):
 
 NOI = {
     "dan": "{}<pasted_content>chữ dán mẫu</pasted_content>{}",
-    "nhac": "{}<system-reminder>nhắc mẫu</system-reminder>{}",
+    "nhac": "{} <system-reminder>nhắc mẫu</system-reminder> {}",
     "khoi": "{}\n[Orca: nhắc việc mẫu]\n{}",
     "thu": "{}\n" + thu("thân thư mẫu") + "\n{}",
     "soul": "{}\n" + SOUL + "- hết: or what your owner asks now.\n{}",
