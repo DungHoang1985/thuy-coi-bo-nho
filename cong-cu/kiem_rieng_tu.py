@@ -70,8 +70,8 @@ def truoc_day(dong, remote):
             dich = moi
             while (loai_doi := git("cat-file", "-t", dich).decode().strip()) == "tag":
                 dau, _, tin = git("cat-file", "tag", dich).partition(b"\n\n")
-                for i, s in enumerate(tin.decode("utf-8", "replace").splitlines(), 1):
-                    if co_du_lieu_rieng(s):
+                for i, cau in enumerate(tin.decode("utf-8", "replace").splitlines(), 1):
+                    if co_du_lieu_rieng(cau):
                         loi.append(f"{dich[:10]} tag:{i}")
                 dich = dau.splitlines()[0].split()[1].decode()
         except subprocess.CalledProcessError:
@@ -97,8 +97,8 @@ def truoc_day(dong, remote):
         for ma in cac_ma:
             # Chỉ đọc phần sau tiêu đề Git để không quét nhầm địa chỉ tác giả.
             tin = git("cat-file", "commit", ma).partition(b"\n\n")[2]
-            for i, s in enumerate(tin.decode("utf-8", "replace").splitlines(), 1):
-                if co_du_lieu_rieng(s):
+            for i, cau in enumerate(tin.decode("utf-8", "replace").splitlines(), 1):
+                if co_du_lieu_rieng(cau):
                     loi.append(f"{ma[:10]} commit:{i}")
             for muc in git("ls-tree", "-rz", ma).split(b"\0")[:-1]:
                 meta, ten = muc.split(b"\t", 1)

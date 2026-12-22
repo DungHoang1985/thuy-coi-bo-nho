@@ -457,7 +457,6 @@ def lap(a, that, nhap, lv):
 
 def bo_do(that, lv):
     nc.ngoai_drive(lv)
-    nc.ngoai_drive(that)
     moc = _luot(lv, that)
     cho_p = moc.with_suffix(".cho")
     an_toan.kiem_lien_ket(cho_p)
@@ -471,6 +470,7 @@ def bo_do(that, lv):
     # Thư mục POSIX thường có nhiều liên kết cứng. Hai gốc đã resolve ở main.
     for thu in (that / "memory", lv / "sao-luu"):
         can(thu.resolve() == thu, f"từ chối dời qua thư mục liên kết: {thu}")
+        nc.ngoai_drive(thu)
     # Kiểm lại cả hai mốc trước mỗi lần dời và lần cuối trước khi bỏ mốc chờ.
     mau.pop(CHINH)
     for ten in [*mau, None]:
@@ -479,23 +479,24 @@ def bo_do(that, lv):
         can(nc.doc_tep(cho_p)[1] == bam_cho, "mốc chờ vừa bị thay đổi")
         if ten is None:
             break
-        p = that / ten
-        if not os.path.lexists(p):
+        chu_de = that / ten
+        if not os.path.lexists(chu_de):
             continue
-        sao = lv / "sao-luu" / (cho.split()[0].decode() + "-" + p.name)
+        sao = lv / "sao-luu" / (cho.split()[0].decode() + "-" + chu_de.name)
         try:
-            an_toan.kiem_lien_ket(p)
-            if not p.is_file() or ten.casefold() in goc.decode().casefold() or nc.bam(doc(p)) != nc.bam(mau[ten]):
+            an_toan.kiem_lien_ket(chu_de)
+            if (not chu_de.is_file() or ten.casefold() in goc.decode().casefold()
+                    or nc.bam(doc(chu_de)) != nc.bam(mau[ten])):
                 print(f"Giữ nguyên {ten}, đối chiếu với nháp và MEMORY.md trước khi lập lại.")
                 continue
-            an_toan._doi_ten_khong_de(p, sao)
+            an_toan._doi_ten_khong_de(chu_de, sao)
         except OSError as e:
             print(f"Không dời {ten}, hãy đối chiếu và sao lưu thủ công trước khi lập lại: {e}")
             continue
         if nc.bam(doc(sao)) != nc.bam(mau[ten]) or doc(tep_chinh) != goc:
             # Ghi chen trong lúc dời. Không ghi đè nếu tên cũ đã được tạo lại.
             print(f"Có ghi chen, đối chiếu {ten} và {sao} trước khi lập lại.")
-            an_toan._doi_ten_khong_de(sao, p)
+            an_toan._doi_ten_khong_de(sao, chu_de)
             continue
         print(f"Đã dời {ten} vào {sao}")
     cho_p.unlink()
