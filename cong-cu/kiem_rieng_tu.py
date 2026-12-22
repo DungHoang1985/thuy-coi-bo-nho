@@ -66,20 +66,40 @@ def truoc_day(dong, remote):
         if not moi.strip("0"):
             continue
         try:
-            loai_doi = git("cat-file", "-t", f"{moi}^{{}}").decode("utf-8", "replace").strip()
+            # Thẻ chú thích có thể trỏ tới thẻ khác, kể cả trên commit đã công bố.
+            dich = moi
+            while (loai_doi := git("cat-file", "-t", dich).decode().strip()) == "tag":
+                dau, _, tin = git("cat-file", "tag", dich).partition(b"\n\n")
+                for i, s in enumerate(tin.decode("utf-8", "replace").splitlines(), 1):
+                    if co_du_lieu_rieng(s):
+                        loi.append(f"{dich[:10]} tag:{i}")
+                dich = dau.splitlines()[0].split()[1].decode()
         except subprocess.CalledProcessError:
             loi.append(f"{moi[:10]}: không đọc được đối tượng git, hãy chạy 'git fetch {remote}' rồi thử lại")
             continue
         if loai_doi != "commit":
             loi.append(f"{moi[:10]}: chỉ cho phép đẩy commit hoặc tag trỏ tới commit (gặp {loai_doi})")
             continue
-        tru = ["^" + cu] if cu.strip("0") else ["--not", "--remotes=" + remote]
         try:
+            if cu.strip("0"):
+                tru = ["^" + cu]
+            else:
+                # URL hoặc remote mới chưa có nhánh theo dõi. Chỉ dùng mốc
+                # công khai origin/main đã fetch, không bỏ qua nhánh cục bộ.
+                moc = git("for-each-ref", "--format=%(objectname)", "refs/remotes/" + remote + "/")
+                if not moc:
+                    moc = git("for-each-ref", "--format=%(objectname)", "refs/remotes/origin/main")
+                tru = ["^" + oid for oid in moc.decode().splitlines()]
             cac_ma = git("rev-list", moi, *tru).decode().splitlines()
         except subprocess.CalledProcessError:
             loi.append(f"{moi[:10]}: thiếu lịch sử remote trên máy, hãy chạy 'git fetch {remote}' rồi đẩy lại")
             continue
         for ma in cac_ma:
+            # Chỉ đọc phần sau tiêu đề Git để không quét nhầm địa chỉ tác giả.
+            tin = git("cat-file", "commit", ma).partition(b"\n\n")[2]
+            for i, s in enumerate(tin.decode("utf-8", "replace").splitlines(), 1):
+                if co_du_lieu_rieng(s):
+                    loi.append(f"{ma[:10]} commit:{i}")
             for muc in git("ls-tree", "-rz", ma).split(b"\0")[:-1]:
                 meta, ten = muc.split(b"\t", 1)
                 t = ten.decode("utf-8", "replace")

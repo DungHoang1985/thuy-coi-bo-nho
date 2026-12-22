@@ -690,8 +690,17 @@ def _dong_goi(nguon, drive, lam_viec, lich, du_trong, du_trong_drive, luc, muc_n
     nho = {}
     # Bản mồ côi đã có bản chờ thay thế trong danh mục: thu hồi trước khi đo chỗ trống để chụp.
     _thu_hoi_mo_coi(lam_viec, dm, set(), kq, nho)
-    ds = chi_muc.liet_ke(nguon, loi=kq["loi"])
-    kq["tep_nguon"] = len(ds)
+    nguon_thay = chi_muc.liet_ke(nguon, loi=kq["loi"])
+    kq["tep_nguon"] = len(nguon_thay)
+    # SQLite và manifest cùng cần khóa UTF-8. Giữ lỗi để không báo đủ.
+    ds = []
+    for muc in nguon_thay:
+        try:
+            muc[0].encode("utf-8")
+        except UnicodeEncodeError:
+            kq["loi"].append(f"Tên tệp không hợp lệ UTF-8: {muc[0]!a}")
+        else:
+            ds.append(muc)
     with dm.db:
         dm.db.executemany("INSERT OR IGNORE INTO lich VALUES(?,?)", [(dm.goc, x) for x in lich])
     _giu_nguon(dm, ds, lam, luc, du_trong, kq)
