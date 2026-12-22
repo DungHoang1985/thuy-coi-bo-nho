@@ -52,6 +52,8 @@ class Moi:
             ("a2", K2, "2026-06-14T04:00:00Z", CAU_2, "", chi_muc.NGUOI)])
         db.commit()
         db.close()
+        self.phien_tep(K1, _tin_cl(CAU_1, "a1"))
+        self.phien_tep(K2, _tin_cl(CAU_2, "a2"))
         self.gh = {}
 
     def chay_gh(self, doi_so):
@@ -173,14 +175,14 @@ def _loi_dang(m, doi):
 @pytest.mark.parametrize("muc", ["chot", "bac"])
 def test_suy_ra_trong_da_chot(m, muc, sai):
     _co_du(m)
-    tt = {"chot": ("- C-1 [NGƯỜI DÙNG]", "- C-1 [SUY RA]"), "bac": ("- B-1 ", "- B-1 [SUY RA] ")}[muc]
+    tt = {"chot": ("- C-1 [CHƯA RÕ NGƯỜI GÕ]", "- C-1 [SUY RA]"), "bac": ("- B-1 ", "- B-1 [SUY RA] ")}[muc]
     loi = _loi_dang(m, lambda d: d.replace(*tt) if d.startswith(tt[0]) else d)
     assert any("không được ở mục" in x for x in loi) != sai
 
 
 def test_chot_khong_nhan(m, sai):
     _co_du(m)
-    loi = _loi_dang(m, lambda d: d.replace(" [NGƯỜI DÙNG]", ""))
+    loi = _loi_dang(m, lambda d: d.replace(" [CHƯA RÕ NGƯỜI GÕ]", ""))
     assert any("sai dạng" in x for x in loi) != sai
 
 
@@ -1084,22 +1086,6 @@ def test_chep_nho_nha_khoa_ho_so_khi_tai_len(nho, monkeypatch, sai):
     monkeypatch.setattr(chep_nho.an_toan, "tao_moi", tai_len)
     chep_nho.chep(bot, drive, lv, du_trong_drive=0)
     assert (ghi_duoc == [True]) != sai
-
-
-@pytest.mark.parametrize("tep", [False, True])
-@pytest.mark.parametrize("dan", [False, True])
-def test_chung_tu_nguoi_go(m, tep, dan, sai):
-    m.tao()
-    if tep:
-        tin = json.loads(_tin_cl(f"<pasted_content>{CAU_1}</pasted_content>" if dan else CAU_1, "gia"))
-        if not dan:
-            tin.update(entrypoint="cli", origin=None)
-        m.phien_tep(K_MOI, json.dumps(tin) + "\n")
-    else:
-        with chi_muc.mo_db(str(m.db)) as db:
-            db.execute("UPDATE tin SET goc=?,nguon=? WHERE khoa=?",
-                       ("[dán] " + CAU_1 if dan else CAU_1, chi_muc.NGUOI if dan else "", K1))
-    assert (_chot(m, nguon="phien:" + (K_MOI if tep else K1)) == 1) != sai
 
 
 @pytest.mark.parametrize("chep", [True, False])

@@ -8,6 +8,13 @@ Kỹ năng nên gọi: update-config (việc 4), thuy-coi-bo-nho-chay-luot, thuy
 orca-cli, skill-creator (sửa skill), lap-pdx-skill (đề xuất skill dùng chung), security-review (trước khi đẩy
 thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 
+## Trích đoạn làm chứng (PR #19) ngày 22/12/2026
+
+`ho_so.py kiem` từng báo «không có» cho trích đoạn có thật trong phiên Orca. Nay so trên chữ thô của tệp phiên gốc,
+khớp thì luôn là «chưa rõ người gõ», xem phần chung 3 của `docs/THIET-KE-CHUNG-2-5.md`. Bản đầu của PR thử tách lời người
+khỏi lời máy trong cùng một tin: đã bỏ vì kiểm mù vẫn tìm ra câu ghép được nhận. Kèm hai nợ nhẹ của `--kiem`:
+nhắc khi phiên Codex chưa lưu phần mới, không sập vì tên tệp không hợp lệ UTF-8.
+
 ## Xử lý lượt dở sau PR #15 ngày 22/12/2026
 
 Từ `a5df58f`, bổ sung chép khác ổ và khôi phục khi dừng giữa hai tên tệp. Xem README mục

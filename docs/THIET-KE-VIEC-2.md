@@ -21,6 +21,7 @@ Phiên sau tìm được «đã chốt gì, đã bác gì và vì sao» theo VI�
 
 ## Cấu trúc dòng (mỗi dòng có mã `C-<n>`, `B-<n>`, …)
 - Đã chốt: `- C-<n> [NGƯỜI DÙNG] «nguyên văn» — <ngày> — <nguồn>`. Nguồn theo phần chung 3.
+  Mức «chưa rõ» thì nhãn là `[CHƯA RÕ NGƯỜI GÕ]`. `xem` hiện nhãn theo kết quả kiểm lúc xem, tệp giữ nguyên.
 - Đổi ý: thêm dòng mới `C-<m> … [THAY CHO C-<n>]`, không sửa dòng cũ. `ho_so.py xem` chỉ hiện dòng còn hiệu
   lực, và ghi rõ dòng nào bị thay.
 - Đã bác: `- B-<n> <phương án> — bác bởi <ai> <ngày> vì <lý do> — <nguồn>`. Mở lại thì thêm `B-<m> [MỞ LẠI B-<n>] …`.
@@ -28,7 +29,7 @@ Phiên sau tìm được «đã chốt gì, đã bác gì và vì sao» theo VI�
 - Lỗi đã mắc: trước việc 5 dùng dạng tạm (phần chung, mục phụ thuộc), sau đó là `BH-<số>`.
 
 ## Bất biến
-1. Đã chốt chỉ nhận `[NGƯỜI DÙNG]` có nguồn kiểm được theo phần chung 3. Nguồn `phien:` có trích đoạn nằm trong
+1. Đã chốt chỉ nhận dòng `[NGƯỜI DÙNG]` hay `[CHƯA RÕ NGƯỜI GÕ]` có nguồn kiểm được theo phần chung 3. Nguồn `phien:` có trích đoạn nằm trong
    ĐÚNG phiên ghi trên dòng, đủ 4 từ và 16 ký tự, khớp nguyên văn NFC.
 2. Đã chốt và Đã bác chỉ thêm. Không xóa, không sửa, không chuyển lưu trữ (`cho_phep_chuyen=False`). Đã bác luôn
    nằm trọn trong tệp chính.

@@ -38,12 +38,13 @@ MUC = [("tu-khoa", "Từ khóa"), ("muc-tieu", "Mục tiêu"), ("chot", "Đã ch
        ("loi", "Lỗi đã mắc"), ("cho", "Đang chờ"), ("nguon", "Nguồn")]
 TIEN_TO = {"tu-khoa": "K", "muc-tieu": "M", "chot": "C", "bac": "B", "loi": "L", "cho": "D", "nguon": "N"}
 CHO_PHEP_CHUYEN = {"cho": "luu-tru"}  # chỉ Đang chờ đã xong; Đã chốt, Đã bác cấm chuyển
+NHAN_CHUA_RO = "CHƯA RÕ NGƯỜI GÕ"  # khớp với nc.CHUA_RO: không phải lời đã chứng minh
 _NGAY = r"(?P<ngay>\d{4}-\d{2}-\d{2})"
 _TU_DO = r"[^—«»\[\]\n]+?"  # chữ tự do: không «—», «», [] (để tách trường không nhập nhằng)
 MAU_DONG = {
     "tu-khoa": re.compile(rf"- K-(?P<so>\d+) (?P<noi>{_TU_DO})"),
     "muc-tieu": re.compile(rf"- M-(?P<so>\d+) \[SUY RA\] (?P<noi>{_TU_DO})"),
-    "chot": re.compile(rf"- C-(?P<so>\d+) \[NGƯỜI DÙNG\] «(?P<trich>[^«»\n]+)» — {_NGAY} — (?P<nguon>\S+)"
+    "chot": re.compile(rf"- C-(?P<so>\d+) \[(?P<bc>NGƯỜI DÙNG|CHƯA RÕ NGƯỜI GÕ)\] «(?P<trich>[^«»\n]+)» — {_NGAY} — (?P<nguon>\S+)"
                        r"(?: — câu «(?P<cau>[^«»\n]+)»)?(?: \[THAY CHO C-(?P<thay>\d+)\])?"),
     "bac": re.compile(rf"- B-(?P<so>\d+) (?:\[MỞ LẠI B-(?P<mo>\d+)\] )?(?P<pa>{_TU_DO}) — "
                       rf"(?P<dt>bác|mở) bởi (?P<ai>{_TU_DO}) {_NGAY} vì (?P<ly_do>{_TU_DO}) — (?P<nguon>\S+)"),
@@ -133,8 +134,8 @@ def kiem_dang(ho, hom_nay):
         if "[SUY RA]" in d and muc not in ("muc-tieu", "cho", "loi"):
             loi.append(f"[SUY RA] không được ở mục {dict(MUC)[muc]}: {d[:80]}")
             continue
-        if "[NGƯỜI DÙNG]" in d and muc != "chot":
-            loi.append(f"[NGƯỜI DÙNG] chỉ dùng ở Đã chốt: {d[:80]}")
+        if ("[NGƯỜI DÙNG]" in d or f"[{NHAN_CHUA_RO}]" in d) and muc != "chot":
+            loi.append(f"nhãn bằng chứng chỉ dùng ở Đã chốt: {d[:80]}")
             continue
         m = MAU_DONG[muc].fullmatch(d)
         if not m:
@@ -190,7 +191,7 @@ def kiem_nguon_chot(m, ch, hom_nay):
     if loai != "hoi" and m["cau"]:
         return "«câu» chỉ dùng với nguồn hoi:", None
     if loai == "phien":
-        return nc.kiem_trich_phien(d["khoa"], m["trich"], ngay, ch.chi_muc, ch.nguon_phien, hom_nay,
+        return nc.kiem_trich_phien(d["khoa"], m["trich"], ngay, ch.nguon_phien, hom_nay,
                                    an_han=not ch.dang_ghi)
     if loai == "hoi":
         if not m["cau"]:
@@ -259,6 +260,7 @@ def kiem_day_du(ho, ch, hom_nay, nguon=True):
     loi += l2
     canh += c2
     if nguon:
+        cap = []
         for muc, ds in theo_muc.items():
             for m, _ in ds:
                 if muc == "chot":
@@ -269,7 +271,8 @@ def kiem_day_du(ho, ch, hom_nay, nguon=True):
                     continue
                 ma = f"{TIEN_TO[muc]}-{m['so']}"
                 loi += [f"{ma}: {e}"] if e else []
-                canh += [f"{ma}: {c}"] if c else []
+                cap += [(ma, c)] if c else []
+        canh += nc.gom_canh(cap)
     return loi, canh
 
 
@@ -396,6 +399,8 @@ def lenh_them_chot(ch, a):
         loi, canh = kiem_nguon_chot(m, ch_ghi, ch.hom_nay)
         if loi:
             raise nc.LoiNho(f"không nhận Đã chốt: {loi}")
+        if canh == nc.CHUA_RO:  # ghi loại bằng chứng ngay trên dòng
+            dong = dong.replace("[NGƯỜI DÙNG]", f"[{NHAN_CHUA_RO}]", 1)
         if loai == "hoi":
             ch.cho_luu.append((a.nguon, _trich_hoi(cau, trich)))
         dong_chinh, so_dong = _them_dong(ho, "chot", dong, a.nguon)
@@ -521,6 +526,16 @@ def hieu_luc(theo_muc):
     return thay, mo
 
 
+def _nhan_luc_xem(m, d, ch):
+    """Dòng Đã chốt với nhãn theo kết quả kiểm nguồn LÚC NÀY (tệp và sổ giữ nguyên nhãn lúc ghi)."""
+    try:
+        loi, canh = kiem_nguon_chot(m, ch, ch.hom_nay)
+    except nc.LoiNho as e:  # tệp phiên hỏng: vẫn hiện các dòng khác
+        loi, canh = str(e), None
+    nhan = NHAN_CHUA_RO if canh == nc.CHUA_RO else "CHƯA KIỂM LẠI ĐƯỢC NGUỒN" if loi or canh else "NGƯỜI DÙNG"
+    return d.replace(f"[{m['bc']}]", f"[{nhan}]", 1) + (f"   ({loi or canh})" if loi or canh else "")
+
+
 def lenh_xem(ch, a):
     ho = HoSo(ch.bot, a.ten, ch.lam_viec).doc()
     loi, _ = kiem_day_du(ho, ch, ch.hom_nay, nguon=False)
@@ -535,6 +550,8 @@ def lenh_xem(ch, a):
         ma = ma_dong(d) if muc != "dau" else ""
         if muc == "chot" and ma in thay:
             continue  # chỉ hiện dòng còn hiệu lực
+        if muc == "chot" and (m := MAU_DONG["chot"].fullmatch(d)):
+            d = _nhan_luc_xem(m, d, ch)
         print(d + (f"   (đã mở lại bởi {mo[ma]})" if muc == "bac" and ma in mo else ""))
         if d == "## Đã chốt" and thay:
             print("  (không còn hiệu lực: " + ", ".join(f"{c} bị thay bởi {m}" for c, m in sorted(thay.items())) + ")")

@@ -31,6 +31,7 @@ from chung import VN, CauHinh, duong_dai, tach_tu
 AN_HAN_NGAY = 2  # phiên chưa vào chỉ mục: cảnh báo trong 2 ngày kể từ <ngày> trên dòng, quá hạn thì lỗi
 TU_TOI_THIEU, KY_TU_TOI_THIEU = 4, 16
 PHIEN_BAN_SO = 1
+CHUA_RO = "có trong phiên, CHƯA rõ người gõ (có thể là lời máy; cần chắc thì mở phiên)"
 TEN_NGUON_XAC_MINH = "nguon-da-xac-minh.json"
 
 
@@ -374,19 +375,11 @@ def co_trich(g, t):
     return re.search(r"(?<!\w)" + re.escape(t) + r"(?!\w)", g) is not None
 
 
-def _xet_tin(cac_chu, t, ra):
-    """Cập nhật ra['khop'] / ra['lech_dau'] với các lời người dùng `cac_chu`."""
-    kd = tach_tu(t)
-    from chi_muc import NGUOI
-    for goc, nguon in cac_chu:
-        if nguon != NGUOI or goc.lstrip().startswith("[dán]"):
-            continue
-        g = chuan(goc)
-        if co_trich(g, t):
-            ra["khop"] = True
-            return
-        if kd and _co_cum(tach_tu(g), kd):
-            ra["lech_dau"] = True
+def gom_canh(cap):
+    """[(mã dòng, cảnh báo)] -> [câu]. Mọi cảnh báo CHUA_RO gộp thành MỘT câu, cảnh báo khác giữ nguyên."""
+    ro = [ma for ma, c in cap if c == CHUA_RO]
+    return [f"{ma}: {c}" for ma, c in cap if c != CHUA_RO] + (
+        [f"{len(ro)} dòng {CHUA_RO}: {', '.join(ro)}"] if ro else [])
 
 
 def _loi_doc_phien():
@@ -394,59 +387,99 @@ def _loi_doc_phien():
     return (*chi_muc._LOI_DOC, ValueError, UnicodeDecodeError)
 
 
-def _loi_tu_phien(khoa, nguon_phien):
-    """Lời người dùng đọc thẳng từ tệp phiên gốc (cùng bộ lọc với chỉ mục), hoặc None nếu không có tệp."""
+_LUOT_MAY = ("scheduled", "task_notification", "peer", "host_synthetic", "auto_continuation", "system")
+
+
+def _lay(o, ten, kieu, so):
+    """o[ten] đúng kiểu, thiếu hay null thì giá trị rỗng. Sai kiểu: ValueError nêu số dòng và tên trường, không nêu nội
+    dung; nơi đọc tệp đổi thành LoiNho kèm khóa phiên."""
+    x = o.get(ten)
+    if x is not None and not isinstance(x, kieu):
+        raise ValueError(f"dòng {so}: trường {ten} sai kiểu")
+    return {dict: {}, list: [], str: ""}[kieu] if x is None else x
+
+
+def _khoi_chu(o, ten, so):
+    """Các khối chữ của trường nội dung (chuỗi, hoặc danh sách khối); khối không phải chữ thì bỏ."""
+    if isinstance(o.get(ten), str):
+        return [o[ten]]
+    nd = _lay(o, ten, list, so)
+    if not all(isinstance(x, dict) for x in nd):
+        raise ValueError(f"dòng {so}: trường {ten} sai kiểu")
+    return [_lay(x, "text", str, so) for x in nd if x.get("type") == "text"]
+
+
+def _chu_tho(o, so):
+    """Các khối chữ THÔ của một bản ghi vai người dùng Claude; bản ghi mà trường cấu trúc nói rõ là máy thì [].
+    Không lọc, không gỡ và không đoán gì theo nội dung chữ."""
+    dinh = _lay(o, "attachment", dict, so) if o.get("type") == "attachment" else {}
+    if dinh.get("type") == "queued_command":
+        nguon, noi, ten = dinh, dinh, "prompt"
+    elif o.get("type") == "user" and o.get("toolUseResult") is None:
+        nguon, noi, ten = o, _lay(o, "message", dict, so), "content"
+    else:
+        return []
+    kieu = _lay(nguon, "origin", dict, so).get("kind")
+    if (o.get("isSidechain") or o.get("isCompactSummary") or o.get("isVisibleInTranscriptOnly")
+            or o.get("promptSource") == "system" or dinh.get("commandMode") == "task-notification"
+            or kieu not in (None, "human", "channel")
+            or kieu != "channel" and (o.get("isMeta") or dinh.get("isMeta") or o.get("turnOrigin") in _LUOT_MAY)):
+        return []
+    return _khoi_chu(noi, ten, so)
+
+
+def _tin_tho(khoa, nguon_phien):
+    """[khối chữ thô] của mọi tin vai người dùng, đọc thẳng tệp phiên gốc; None nếu không có tệp.
+    Mỗi khối đứng riêng: trích đoạn không được ghép qua hai khối."""
     import chi_muc
     p = tep_phien(khoa, nguon_phien)
     if p is None or not os.path.isfile(duong_dai(p)):
         return None
-    doc = chi_muc.doc_claude if khoa.startswith("claude/") else chi_muc.doc_codex
+    ra = []
     try:
-        return [x[2:4] for x in doc(p, khoa.endswith(".zst"))[4]]
+        with chi_muc._mo_dong(p, khoa.endswith(".zst")) as f:
+            for so, dong in enumerate(chi_muc._cac_dong(f, None), 1):
+                if khoa.startswith("claude/"):
+                    if chi_muc._LA_USER.search(dong) or b"queued_command" in dong:
+                        ra += _chu_tho(chi_muc._json(dong) or {}, so)
+                elif any(x in dong for x in (b"UserMessage", b"user_message", b"session_meta")):
+                    o = chi_muc._json(dong) or {}
+                    p2 = _lay(o, "payload", dict, so)
+                    if o.get("type") == "session_meta" and p2.get("thread_source") not in (None, "user"):
+                        return []  # phiên con
+                    if p2.get("type") == "user_message":
+                        ra.append(_lay(p2, "message", str, so))
+                    elif _lay(p2, "item", dict, so).get("type") == "UserMessage":
+                        ra += _khoi_chu(p2["item"], "content", so)
     except _loi_doc_phien() as e:
         raise LoiNho(f"không đọc được tệp phiên {khoa}: {e}") from e
+    return ra
 
 
-def kiem_trich_phien(khoa, trich, ngay, chi_muc_db=None, nguon_phien=None, hom_nay=None, an_han=True):
-    """Kiểm trích đoạn nằm trong lời người dùng của ĐÚNG phiên `khoa`. Trả (lỗi | None, cảnh báo | None).
+def kiem_trich_phien(khoa, trich, ngay, nguon_phien=None, hom_nay=None, an_han=True):
+    """Trích đoạn phải có NGUYÊN VĂN, LIỀN MẠCH trong chữ thô của một tin vai người dùng ở ĐÚNG phiên `khoa`. Trả
+    (lỗi | None, cảnh báo | None).
 
-    Tra chỉ mục (mode=ro) theo đúng khóa; chưa khớp thì đọc tệp phiên gốc (phiên đang chạy, chỉ mục chưa bắt kịp).
-    Bỏ dấu chỉ để tìm ứng viên: khớp khi bỏ dấu mà lệch dấu thì báo, không nhận. Phiên không có ở chỉ mục lẫn trên
-    máy: cảnh báo trong 2 ngày kể từ <ngày>, quá hạn thì lỗi. Lúc ghi (`an_han=False`) phiên phải thấy được."""
+    Luôn đọc tệp phiên gốc; chỉ mục đã lọc và nối chữ nên không dùng để kết luận. Khớp thì LUÔN là (None, CHUA_RO):
+    tệp phiên chỉ nói ai gửi tin, không nói ai viết câu đó. Không còn tệp gốc: không kiểm lại được, cảnh báo trong 2 ngày kể từ <ngày>, quá hạn thì lỗi; lúc ghi (`an_han=False`) thì lỗi ngay."""
     t = chuan(trich)
     if not du_dai(t):
         return f"trích đoạn quá ngắn (cần ít nhất {TU_TOI_THIEU} từ và {KY_TU_TOI_THIEU} ký tự): «{t}»", None
-    ra = {"khop": False, "lech_dau": False}
-    co_phien = False
-    db = _mo_chi_muc(chi_muc_db)
-    if db is not None:
-        try:
-            cur = db.execute("SELECT goc,nguon FROM tin WHERE khoa=?", (khoa,))  # con trỏ từng dòng
-            for tin in cur:
-                co_phien = True
-                _xet_tin([tin], t, ra)
-                if ra["khop"]:
-                    return None, None
-        except sqlite3.Error as e:
-            raise LoiNho(f"không đọc được chỉ mục: {e}") from e
-        finally:
-            db.close()
-    tu_phien = _loi_tu_phien(khoa, nguon_phien)
-    if tu_phien is not None:
-        co_phien = True
-        _xet_tin(tu_phien, t, ra)
-        if ra["khop"]:
-            return None, None
-    if ra["lech_dau"]:
-        return f"trích đoạn lệch dấu so với lời trong phiên {khoa}: không nhận", None
-    if co_phien:
-        return f"trích đoạn không có trong lời người dùng của phiên {khoa}", None
-    if not an_han:
-        return f"không thấy phiên {khoa} ở chỉ mục lẫn trên máy: lúc ghi phải thấy được phiên", None
-    tre = ((hom_nay or datetime.now(VN).date()) - ngay).days
-    if tre <= AN_HAN_NGAY:
-        return None, f"phiên {khoa} chưa có trong chỉ mục lẫn trên máy: ân hạn tới {AN_HAN_NGAY} ngày sau {ngay}"
-    return f"phiên {khoa} không có trong chỉ mục sau {tre} ngày (quá ân hạn {AN_HAN_NGAY} ngày)", None
+    tin = _tin_tho(khoa, nguon_phien)
+    if tin is None:
+        if not an_han:
+            return f"không thấy tệp phiên {khoa} trên máy: lúc ghi phải đọc được phiên", None
+        tre = ((hom_nay or datetime.now(VN).date()) - ngay).days
+        loi = f"không kiểm lại được: không còn tệp phiên {khoa} trên máy"
+        if tre <= AN_HAN_NGAY:
+            return None, f"{loi} (ân hạn tới {AN_HAN_NGAY} ngày sau {ngay})"
+        return f"{loi} (quá ân hạn {AN_HAN_NGAY} ngày)", None
+    if any(co_trich(chuan(x), t) for x in tin):
+        return None, CHUA_RO
+    kd = tach_tu(t)
+    if kd and any(_co_cum(tach_tu(x), kd) for x in tin):
+        return f"trích đoạn lệch dấu, lệch dấu câu hoặc không liền mạch so với lời trong phiên {khoa}: không nhận", None
+    return f"trích đoạn không có nguyên văn, liền mạch trong tin người dùng nào của phiên {khoa}", None
 
 
 def phien_co_that(khoa, ngay, chi_muc_db=None, nguon_phien=None, hom_nay=None, an_han=True):
@@ -487,7 +520,7 @@ def kiem_hoi(khoa, uid, cau, phuong_an, nguon_phien=None):
 def _tim_hoi(f, khoa, uid, cau, phuong_an):
     can = uid.encode()
     with f:
-        for dong in f:
+        for so, dong in enumerate(f, 1):
             if can not in dong:
                 continue
             try:
@@ -503,7 +536,7 @@ def _tim_hoi(f, khoa, uid, cau, phuong_an):
             for q in r["questions"]:
                 if not isinstance(q, dict) or not isinstance(q.get("question"), str):
                     continue
-                if chuan(cau) in (chuan(q["question"]), chuan(q.get("header") or "")):
+                if chuan(cau) in (chuan(q["question"]), chuan(_lay(q, "header", str, so))):
                     tl = r["answers"].get(q["question"])
                     if isinstance(tl, str) and chuan(tl) == chuan(phuong_an) and chuan(phuong_an):
                         return None

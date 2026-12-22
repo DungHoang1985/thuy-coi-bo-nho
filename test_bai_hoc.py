@@ -33,6 +33,11 @@ class Moi:
                        [(f"t{i}", K[i], "2026-06-01T03:00:00Z", CAU[i], "", chi_muc.NGUOI) for i in range(6)])
         db.commit()
         db.close()
+        for i in range(6):
+            p = tmp / "phien" / K[i]
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps({"type": "user", "entrypoint": "claude-desktop", "origin": {"kind": "human"},
+                                     "message": {"content": CAU[i]}}) + "\n", encoding="utf-8")
         self.gh = {}
 
     def chay_gh(self, doi_so):

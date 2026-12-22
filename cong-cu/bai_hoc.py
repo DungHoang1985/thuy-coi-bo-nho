@@ -453,7 +453,7 @@ def kiem_day_du(so, ch, hom_nay, nguon=True, luat=True):
         if e["tep"] == LOI and b.tep != LOI and b.nhom == "an-toan" and b.hieu_luc():
             loi.append(f"{b.ma}: bài an-toan đang hiệu lực bị đưa khỏi lõi")
     anh_xa = _doc_anh_xa(ch.lam_viec)
-    da_thay = set()
+    da_thay, cap = set(), []
     for b in bai.values():
         if not TRANG_THAI.fullmatch(b.trang_thai):
             loi.append(f"{b.ma}: trạng thái không hợp lệ: {b.trang_thai}")
@@ -498,7 +498,7 @@ def kiem_day_du(so, ch, hom_nay, nguon=True, luat=True):
                 e, c = kiem_nguon_chot({"nguon": m["nguon"], "ngay": m["ngay"], "trich": m["trich"],
                                         "cau": m["cau"]}, ch, hom_nay)
                 loi += [f"{b.ma} {m['loai']}: {e}"] if e else []
-                canh += [f"{b.ma} {m['loai']}: {c}"] if c else []
+                cap += [(f"{b.ma} {m['loai']}", c)] if c else []
         if b.meta.get("chan") is not None and phan_tich_chan(b.meta["chan"]) is None and luat:
             loi.append(f"{b.ma}: chan sai cấu trúc: {b.meta['chan'][:80]}")
         if luat and b.hieu_luc():
@@ -511,6 +511,7 @@ def kiem_day_du(so, ch, hom_nay, nguon=True, luat=True):
                 loi.append(f"{b.ma}: ngoại lệ lõi đã quá hạn {b.meta['ngoai-le-den']}")
             if not b.tat_tay:
                 canh += de_xuat_30_ngay(b, ch, hom_nay)
+    canh += nc.gom_canh(cap)
     if luat:
         loi += kiem_loi_han_muc(so, theo_tep, hom_nay)
     return loi, canh
@@ -696,7 +697,8 @@ def lenh_ghi(ch, a):
         _ghi(so, theo_tep, ch)
         n = dem_gap(bai, b.ma)
     print(f"đã ghi {a.lenh} cho {b.ma}; số lần lặp: {n}" + (" — từ lần 2 phải có chan hợp lệ" if n >= 2 and not
-                                                           b.meta.get("chan") else ""))
+                                                           b.meta.get("chan") else "")
+          + (f" (cảnh báo: {canh})" if canh else ""))
 
 
 def lenh_chan(ch, a):

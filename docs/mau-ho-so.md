@@ -4,7 +4,7 @@
 ## Mục tiêu
 - M-1 [SUY RA] chọn cách lưu bản thử mà không tốn máy chủ riêng
 ## Đã chốt
-- C-1 [NGƯỜI DÙNG] «giữ nguyên cách đặt tên tệp theo ngày tháng như cũ» — 2026-06-14 — phien:claude/du-an-mau/00000000-0000-4000-8000-000000000002.jsonl
+- C-1 [CHƯA RÕ NGƯỜI GÕ] «giữ nguyên cách đặt tên tệp theo ngày tháng như cũ» — 2026-06-14 — phien:claude/du-an-mau/00000000-0000-4000-8000-000000000002.jsonl
 - C-2 [NGƯỜI DÙNG] «Phương án A» — 2026-06-14 — hoi:claude/du-an-mau/00000000-0000-4000-8000-000000000002.jsonl:00000000-0000-4000-8000-0000000000aa — câu «Chọn cách lưu nào?»
 - C-3 [NGƯỜI DÙNG] «đổi sang đặt tên theo mã việc từ tuần sau» — 2026-06-15 — chu-mau/kho-mau#7 [THAY CHO C-1]
 ## Đã bác và vì sao

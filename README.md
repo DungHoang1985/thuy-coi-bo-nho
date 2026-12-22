@@ -194,11 +194,18 @@ Thiết kế: `docs/THIET-KE-VIEC-2.md`, phần chung `docs/THIET-KE-CHUNG-2-5.m
 Hồ sơ ở `<bot>/memory/ho-so/<du-an>--<viec>.md`, ghi CHỈ qua `cong-cu/ho_so.py` (lệnh `tao`, `them-chot`,
 `them-bac`, `them-cho`, `xong-cho`, `them-loi`; đọc bằng `xem`, `kiem`). Đọc đầu tệp để biết đối số.
 
-- Đã chốt chỉ nhận `[NGƯỜI DÙNG] «nguyên văn»` có nguồn kiểm được: `phien:<khóa>` (tin có dấu người dùng theo `bang_chung_nguoi`, loại đoạn dán, trích ít nhất 4 từ và 16 ký
-  tự, nằm trong lời người dùng của ĐÚNG phiên đó, khớp NFC; tra chỉ mục chỉ đọc, chưa có thì đọc tệp phiên gốc),
-  `hoi:<khóa>:<uuid>` kèm `--cau` (câu trả lời hộp hỏi), `<owner>/<repo>#<số>` hay `@<sha>` (kiểm qua `gh` lúc ghi,
-  `kiem` ngoại tuyến so băm đã lưu, `--kiem-mang` để kiểm lại trực tuyến). Phiên chưa có ở chỉ mục lẫn trên máy:
-  cảnh báo 2 ngày kể từ ngày trên dòng, quá hạn thì lỗi.
+- Đã chốt chỉ nhận trích đoạn có nguồn kiểm được. Nguồn `phien:<khóa>`: trích ít nhất 4 từ và 16 ký tự, có NGUYÊN
+  VĂN, LIỀN MẠCH (chỉ chuẩn hóa khoảng trắng và NFC) trong chữ thô của một tin vai người dùng ở ĐÚNG phiên đó, đọc
+  thẳng tệp phiên gốc. Tin mà trường cấu trúc nói rõ là máy thì bỏ. Khớp thì dòng LUÔN mang nhãn
+  `[CHƯA RÕ NGƯỜI GÕ]`: tệp phiên chỉ nói ai gửi tin, không nói ai viết câu đó (có thể là lời máy hay đoạn dán), nên
+  cần chắc thì mở phiên. `kiem` vẫn đạt, kèm một câu cảnh báo gộp cho mỗi hồ sơ. `[NGƯỜI DÙNG]` chỉ còn cho nguồn
+  `hoi:` và GitHub bên dưới.
+
+  Dòng cũ có thể mang nhãn `[NGƯỜI DÙNG]` dù chỉ ở mức chưa rõ: `xem` hiện nhãn theo kết quả kiểm lúc xem, tệp giữ
+  nguyên. Không còn tệp phiên gốc thì báo «không kiểm lại được»: cảnh báo 2 ngày kể từ ngày trên dòng, quá hạn thì
+  lỗi. `bai_hoc.py` dùng cùng luật.
+- Nguồn khác: `hoi:<khóa>:<uuid>` kèm `--cau` (câu trả lời hộp hỏi), `<owner>/<repo>#<số>` hay `@<sha>` (kiểm qua `gh`
+  lúc ghi, `kiem` ngoại tuyến so băm đã lưu, `--kiem-mang` để kiểm lại trực tuyến).
 - Đã chốt và Đã bác chỉ thêm, không chuyển. Đổi ý: `them-chot --thay-cho C-<n>` (`xem` chỉ hiện dòng còn hiệu
   lực); mở lại: `them-bac --mo-lai B-<n>`. Chỉ Đang chờ đã xong (`xong-cho`) chuyển nguyên văn sang `luu-tru/`.
 - Bản kê băm từng dòng ở `<lam_viec>/so-dong/`: `kiem` bắt dòng mất, sửa tại chỗ, chuyển sai, dòng thêm tay.

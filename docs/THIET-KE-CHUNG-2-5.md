@@ -18,11 +18,25 @@ tới đây, không chép lại. Đánh số việc theo `docs/KE-HOACH.md`: 3 l
    - tệp đã có mà bản kê thiếu hay hỏng: mã 1, không coi là rỗng. Dựng lại bằng `khoi-tao-lai --xac-nhan`, chỉ
      sau khi khôi phục từ bản sao Drive.
 3. **Nguồn kiểm được** (một bộ phân tích chung):
-   - `phien:<khóa đầy đủ>` kèm trích đoạn ít nhất 4 từ và 16 ký tự. Tra chỉ mục việc 1 ở chế độ `mode=ro`,
-     theo ĐÚNG `khoa` (bảng `tin`), so nguyên văn NFC sau chuẩn hóa khoảng trắng.
-     - Bỏ dấu chỉ dùng để tìm ứng viên; ứng viên lệch dấu thì báo, không nhận.
-     - Phiên chưa vào chỉ mục (đang chạy): `kiem` báo cảnh báo, mã 0, trong 2 ngày kể từ `<ngày>` ghi trên
-       dòng; quá 2 ngày mà vẫn chưa có thì mã 1. KHÔNG có nhãn tạm, nên không bao giờ phải sửa dòng.
+   - `phien:<khóa đầy đủ>` kèm trích đoạn ít nhất 4 từ và 16 ký tự. Mối nguy cần chặn: tác tử bịa hay ghép câu rồi
+     ghi là lời chủ máy. Luật: trích đoạn phải có nguyên văn, liền mạch trong chữ THÔ của một bản ghi vai người dùng
+     ở ĐÚNG phiên, trước mọi bước lọc; chỉ chuẩn hóa khoảng trắng và NFC.
+     - Luôn đọc tệp phiên gốc. Chỉ mục đã lọc và nối chữ nên không dùng để kết luận. Mỗi khối chữ của tin đứng riêng.
+     - Khớp thì LUÔN là «chưa rõ người gõ», ở mọi loại phiên, kể cả Claude Desktop có `origin=human`: trường đó chỉ nói
+       ai gửi tin, không nói ai viết câu (tin có thể chứa đoạn dán). Không trượt, nhưng luôn kèm cảnh báo và nhãn riêng.
+     - Chỉ bỏ bản ghi khi trường cấu trúc nói rõ là máy (`promptSource=system`, task-notification, phiên con, meta, bản
+       tóm tắt, kết quả công cụ, lượt hẹn giờ). Không dò theo chữ và không tách lời người với lời máy trong một tin.
+     - **Giới hạn chấp nhận, không phải lỗi:** câu khớp có thể là lời máy (thư tác tử, lịch, hook, lời giao worker) hay
+       đoạn dán. Người đọc phải mở phiên khi cần chắc.
+     - Lệch dấu hay không liền mạch thì báo, không nhận.
+     - Không còn tệp gốc: «không kiểm lại được», cảnh báo trong 2 ngày kể từ `<ngày>` trên dòng, quá hạn thì mã 1;
+       lúc ghi thì từ chối ngay.
+     - Tệp phiên có trường sai kiểu: mã 1, nêu khóa, số dòng và tên trường, không in nội dung; các hồ sơ sau vẫn được
+       kiểm.
+     - **Nợ (22/12/2026, chỉ gây từ chối oan hoặc rất hiếm):**
+       - nửa UTF-16 lẻ trong tệp phiên bị thay bằng U+FFFD trước khi so, nên trích đoạn chứa đúng ký tự đó được nhận;
+       - tin vừa có kết quả công cụ (`toolUseResult`) vừa có khối chữ của người dùng bị bỏ cả tin;
+       - khóa phiên chỉ nhận ký tự ASCII, nên thư mục dự án có dấu bị từ chối.
    - `hoi:<khóa đầy đủ>:<uuid bản ghi>` cho câu trả lời hộp hỏi `AskUserQuestion`.
      - Chỉ mục việc 1 lọc loại này (`README.md:192`), nên đọc thẳng bản ghi trong tệp phiên gốc, chỉ đọc.
      - Khớp nguyên văn phương án đã chọn kèm tiêu đề câu hỏi; không áp ngưỡng 4 từ, vì phương án thường ngắn.
