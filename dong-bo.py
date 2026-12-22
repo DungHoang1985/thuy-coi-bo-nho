@@ -64,6 +64,7 @@ def lich_orca(db, canh=None):
 
 
 def bao(s):
+    s = str(s).encode("utf-8", "backslashreplace").decode("utf-8")  # tên tệp không hợp lệ UTF-8 không được làm sập lệnh
     print(f"{datetime.now(VN):%H:%M:%S} {s}", flush=True)
 
 
@@ -154,6 +155,9 @@ def _chay(ch, a, phien):
                 bao(f"BÁO ĐỘNG {k}: {x}")
             if kq[k] and k in goi.XU_LY_TAY:
                 bao(f"  cách gỡ ({k}): {goi.XU_LY_TAY[k]}")
+        if any(x.startswith("codex/") for x in kq["chua_luu"] + kq["chua_co_ban"]):
+            bao("NHẮC: có phiên Codex chưa lưu phần mới. Chạy --chep sớm: tệp Codex có thể biến mất, khi đó phần này "
+                "không lấy lại được")
         bao(kq["ket_luan"])
         for x in kq["codex_vang"][:5]:
             bao(f"  không còn trên máy (đã xem thì --xac-nhan-vang được): {x}")

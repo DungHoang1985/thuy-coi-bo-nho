@@ -2082,7 +2082,7 @@ tempfile.TemporaryDirectory tempfile.mkdtemp ten_bi_loai ten_la ten_manifest tep
 theo_ngay thong_tin tieu_de tieu_de_luu tim time.monotonic time.perf_counter time.sleep time.time time.time_ns trich
 truoc_day tuple type types.SimpleNamespace unicodedata.category unicodedata.normalize utc uuid.uuid4
 van_ban_mang xac_minh zip
-dat_ket_luan goi.dat_ket_luan _sach_unicode _tiep co_du_lieu_rieng _bo_tien_to _chuan_duong _ten_loi_utf8 bo_do
+_loi_tu_phien _xet_orca loc.loi_orca bang_chung_nguoi chi_muc.doc_claude chi_muc.doc_codex doc_claude doc_codex loc_claude loi_orca nho_chung.gom_canh dat_ket_luan goi.dat_ket_luan _sach_unicode _tiep co_du_lieu_rieng _bo_tien_to _chuan_duong _ten_loi_utf8 bo_do
 """.split())
 _PHUONG_THUC = set("""
 __init__ __new__ _ghi _nhap_cu _q add add_argument add_mutually_exclusive_group add_parser add_subparsers

@@ -20,6 +20,15 @@ tới đây, không chép lại. Đánh số việc theo `docs/KE-HOACH.md`: 3 l
 3. **Nguồn kiểm được** (một bộ phân tích chung):
    - `phien:<khóa đầy đủ>` kèm trích đoạn ít nhất 4 từ và 16 ký tự. Tra chỉ mục việc 1 ở chế độ `mode=ro`,
      theo ĐÚNG `khoa` (bảng `tin`), so nguyên văn NFC sau chuẩn hóa khoảng trắng.
+     - Loại bằng chứng: tin có `bang_chung_nguoi` là chứng minh được. Tin phiên Orca (`entrypoint=orca`,
+       `promptSource=sdk`, không có origin) ghi lời chủ máy và lời máy gửi hộ cùng một dạng, nên chỉ là «chưa rõ»
+       (`nho_chung.CHUA_RO`): không trượt, luôn kèm cảnh báo. Loại này chỉ xét trên tệp phiên gốc, vì chỉ mục
+       không giữ entrypoint; phiên gốc đã mất thì từ chối.
+     - `loc.loi_orca` tách phần máy theo hướng ngược với bộ lọc chỉ mục: chỗ không chắc ranh giới thì bỏ. Trích
+       đoạn không được nối qua phần đã gỡ. Tin còn sót dấu máy ở đầu dòng thì bỏ cả tin. Bỏ phiên worker, prompt
+       lịch có trong chỉ mục, bình luận trên Item không phải của chủ máy.
+     - Giới hạn: lời tác tử gửi vào phiên Orca mà không mang dấu nào thì vẫn thuộc loại «chưa rõ». Tin Telegram
+       trong Orca có thể của người khác trong nhóm. Vì vậy loại này không bao giờ được coi là đã chứng minh.
      - Bỏ dấu chỉ dùng để tìm ứng viên; ứng viên lệch dấu thì báo, không nhận.
      - Phiên chưa vào chỉ mục (đang chạy): `kiem` báo cảnh báo, mã 0, trong 2 ngày kể từ `<ngày>` ghi trên
        dòng; quá 2 ngày mà vẫn chưa có thì mã 1. KHÔNG có nhãn tạm, nên không bao giờ phải sửa dòng.

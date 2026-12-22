@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 
 from chung import BAN_LUU, chuan_utc, duong_dai, tach_tu
-from loc import (PHIEN_BAN_LUAT, bang_chung_nguoi, chu_tho_claude, dau_may, la_loi_giao_worker, loc_claude,
+from loc import (PHIEN_BAN_LUAT, bang_chung_nguoi, chu_tho_claude, dau_may, la_loi_giao_worker, loc_claude, loi_orca,
                  loc_codex, mo_phien_api_cli)
 
 _SO_DO = """
@@ -184,10 +184,11 @@ def _tho(o):
                       else (o.get("attachment") or {}).get("prompt"), ensure_ascii=False, sort_keys=True)
 
 
-def doc_claude(duong_dan, nen=False, da_xet=None, cut=None, bi_danh=None):
+def doc_claude(duong_dan, nen=False, da_xet=None, cut=None, bi_danh=None, orca=None):
     """Trả (mã phiên, dự án, bắt đầu, kết thúc, [(định danh, giờ, chữ, nguồn)]).
 
-    da_xet: tập nhận định danh của MỌI bản ghi tin người dùng đã xét (kể cả bị lọc)."""
+    da_xet: tập nhận định danh của MỌI bản ghi tin người dùng đã xét (kể cả bị lọc).
+    orca: danh sách nhận phần lời có thể là người gõ của tin phiên Orca (loc.loi_orca), chỉ để kiểm trích đoạn."""
     ma = _ma(duong_dan)
     du_an, dau, tin, api_cli, worker = "", "", [], False, False
     co_gio = collections.deque(maxlen=16)
@@ -210,6 +211,8 @@ def doc_claude(duong_dan, nen=False, da_xet=None, cut=None, bi_danh=None):
             api_cli = api_cli or mo_phien_api_cli(o)
             worker = worker or la_loi_giao_worker(chu_tho_claude(o))
             chu, _ = loc_claude(o, api_cli=api_cli, worker=worker)
+            if orca is not None and chu and (x := loi_orca(o, worker)):
+                orca.append(x)
             uid = o.get("uuid") or dinh_danh(o.get("timestamp"), _tho(o))
             if da_xet is not None:
                 da_xet.add(uid)
