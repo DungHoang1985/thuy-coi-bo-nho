@@ -89,6 +89,7 @@ Thiếu bản ngoài thì lượt chép tạo bù từ gói tốt. Bản ngoài 
   bằng bản đã ghi xuống đĩa, đọc lại, khớp tiền tố và ghi nhận trong giao dịch SQLite. Khi nguồn mất,
   chạy lại `--chep` để đưa bản chờ lên Drive rồi khôi phục. Phiên cụt, đổi tiền tố hoặc vắng vẫn báo
   động dù phiên bản trước đã có trong gói. Nếu nguồn vắng, kiểm tra cả trường hợp ứng dụng tự dọn.
+  Riêng phiên Codex vắng có thể được lượt chép tự nhận khi đủ chứng cứ (xem «Xác nhận sau khi kiểm kho»).
 - Mỗi lượt tạo tối đa một gói tự đứng. Lưu ngay dòng đầu. Phiên nối đúng tiền tố được hoãn khi
   thêm dưới 1 MiB và gói gần nhất chưa đủ 2 giờ, nếu còn đang ghi hoặc phần nối chỉ bằng tối đa 1%
   bản trong gói. Khi tệp yên 10 phút và phần nối lớn hơn 1%, chép ngay ở lượt kế. Khoảng mất: phần
@@ -320,6 +321,11 @@ hai loại dưới đây, xử lý lỗi trước. Mã trả về phản ánh l�
 - Với `nguon_vang`, dùng `python dong-bo.py --xac-nhan-vang KHOA --ly-do "lý do lưu trữ"`
   cho từng khóa báo vắng sau khi kiểm tra. Chỉ áp dụng cho bản có cùng băm đã lưu.
   Mất gói, thiếu phần đuôi hay phiên bản mới vẫn báo.
+- Riêng nguồn `codex/`, lượt chép không lỗi tự nhận tệp vắng khi hai lượt đã thấy cùng cỡ và băm, tệp yên
+  ít nhất 24 giờ và bản đó đọc lại đúng trong gói. Số vừa nhận ghi ở `tu_xac_nhan_vang` trong
+  `trang-thai.json`, chứng cứ ghi ở bảng `xac_nhan` loại `tu_vang`. Thấy nội dung khác, đọc lỗi hay thấy
+  lại tệp thì dấu cũ bị hủy. Vắng quá 120 tệp hoặc quá 25% số phiên đang theo dõi thì không nhận tệp nào,
+  xác nhận tay từng khóa như trên. `--kiem` chỉ đọc, không tự nhận. Chi tiết: `docs/THIET-KE-NGUON-VANG.md`.
 
 ## Quét riêng tư trước khi đẩy
 

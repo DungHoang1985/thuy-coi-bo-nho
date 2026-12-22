@@ -128,6 +128,13 @@ class DanhMuc:
     def cho(self):
         return self._q("SELECT khoa,n,sha,ten,size,mt,tao,luc FROM cho WHERE goc=? ORDER BY rowid")
 
+    def huy_dau(self, cac_khoa):
+        """Bỏ dấu quan sát và hiệu lực tự nhận. Ghi cả khi chưa có dòng, để nhánh danh mục cũ (giờ ISO) cũng bị
+        chặn. Chốt giao dịch ngay: lỗi ở phần sau của lượt không được hoàn lại việc hủy."""
+        with self.db:
+            self.db.executemany("INSERT OR REPLACE INTO quan_sat VALUES(?,?,NULL,NULL,NULL,NULL,0)",
+                                [(self.goc, k) for k in cac_khoa])
+
     def ghi_goi(self, goi, manifest, moi_dong=True):
         ten, sha, size, mt = goi
         luc = manifest.get("luc_ns", 0)
@@ -686,6 +693,11 @@ def _giu_nguon(dm, ds, lam, luc, du_trong, kq, bat_buoc=()):
             kq["loi"].append(f"{k}: {e}")
 
 
+def _codex_doc_loi(thay, loi):
+    """Khóa codex/ đã biết có lỗi riêng «khóa: ...» khi liệt kê hay đọc."""
+    return [k for k in thay if k.startswith("codex/") and any(x.startswith(k + ": ") for x in loi)] if loi else []
+
+
 def _dong_goi(nguon, drive, lam_viec, lich, du_trong, du_trong_drive, luc, muc_nen, kq, dm, da_doc):
     lam = _thu_muc_lam(lam_viec)
     # Dọn trước khi đo chỗ trống và trước nhánh Drive vắng: rác lượt bị ngắt không được chặn lượt này.
@@ -710,9 +722,8 @@ def _dong_goi(nguon, drive, lam_viec, lich, du_trong, du_trong_drive, luc, muc_n
         "SELECT khoa,n,sha,luc,da_nhan FROM quan_sat WHERE goc=?")}
     with dm.db:
         dm.db.executemany("INSERT OR IGNORE INTO lich VALUES(?,?)", [(dm.goc, x) for x in lich])
-        # Thấy lại thì hết hiệu lực ngay, kể cả khi chụp lỗi hoặc máy tắt giữa lượt.
-        dm.db.executemany("INSERT OR REPLACE INTO quan_sat VALUES(?,?,NULL,NULL,NULL,NULL,0)",
-                          [(dm.goc, k) for k, _ in codex])
+    # Thấy lại thì hết hiệu lực ngay, kể cả khi chụp lỗi hoặc máy tắt giữa lượt. Không đọc được cũng vậy.
+    dm.huy_dau([k for k, _ in codex] + _codex_doc_loi(dm.thay(), kq["loi"]))
     _giu_nguon(dm, ds, lam, luc, du_trong, kq)
     if codex and not kq["loi"]:
         thay = dm.thay()
@@ -978,8 +989,11 @@ class Kho:
         for x in m["tep"]:
             self.muc[x["khoa"]][x["size"], x["sha256"]] = m.get("luc_ns", 0)
 
-    def doi_chieu(self, dm, nguon, hoan, tu_nhan=False):
+    def doi_chieu(self, dm, nguon, hoan, tu_nhan=None):
+        """tu_nhan: None chỉ đọc; False (lượt chép có lỗi) chỉ hủy dấu quan sát; True được tự nhận nguồn vắng."""
         dc, thay = self.dc, dm.thay()
+        dau = {} if tu_nhan is None else {r[0]: r[1:] for r in dm._q(
+            "SELECT khoa,n,sha,da_nhan FROM quan_sat WHERE goc=?")}
         if dm.lich() - self.lich:
             dc["lich_thieu"].append("còn lịch chưa có trong gói tốt")
         con, xac_nhan = set(), set()
@@ -989,6 +1003,10 @@ class Kho:
             con.add(k)
             try:
                 sha, n, _ = bam_on_dinh(p)
+                # Không chắc đã lưu đủ thì không bao giờ tự nhận là vắng: tệp đang thấy khác bản đã quan sát.
+                if tu_nhan is not None and k.startswith("codex/") and \
+                        dau.get(k) not in ((n, sha, 0), (None, None, 0)):
+                    dm.huy_dau([k])
                 c = thay.get(k)
                 if c and (n < c[0] or (c[3] is not None and sha != c[3] and
                                        not _dau_trung(duong_dai(p), c[2], c[3]))):
@@ -1003,6 +1021,8 @@ class Kho:
                         dc["chua_co_dong"].append(k)
             except OSError as e:
                 dc["loi_duyet"].append(f"{k}: {e}")
+        if tu_nhan is not None:
+            dm.huy_dau(_codex_doc_loi(thay, dc["loi_duyet"]))
         for k, (size, _, n, sha, _) in thay.items():
             if (n, sha) not in self.muc[k]:
                 if k not in con:
@@ -1061,7 +1081,8 @@ class Kho:
                 if (so, bam) != (n, sha):
                     continue
             else:
-                # Danh mục đời cũ ghi giờ ISO. Chỉ dùng gói tạo TRƯỚC lần thấy đó.
+                # Cột luc kiểu TEXT: dòng ghi tới 20/12/2026 là giờ ISO, về sau là nano giây dạng chữ số. Dòng ISO còn
+                # nguyên tới khi tệp được chụp lại; dòng chữ số không đọc được thành giờ nên phải xác nhận tay. Chỉ dùng gói tạo TRƯỚC lần thấy đó.
                 if x["size_nguon"] != n or x["mtime_ns"] != mt or x["dang_ghi"]:
                     continue
                 try:
@@ -1125,10 +1146,11 @@ def _doc_kho(drive, lam_viec, nguon=(), hoan=None, da_doc=None):
         return kho
 
 
-def kiem(nguon, drive, lam_viec, hoan=None, da_doc=None, *, tu_nhan=False):
-    if tu_nhan:
+def kiem(nguon, drive, lam_viec, hoan=None, da_doc=None, *, tu_nhan=None):
+    """Lượt chép truyền tu_nhan True/False (mở danh mục để ghi, xem Kho.doi_chieu); mặc định chỉ đọc."""
+    if tu_nhan is not None:
         with closing(DanhMuc(Path(lam_viec) / TEN_DANH_MUC, drive)) as dm, dm.db:
-            dc = Kho(dm, drive, da_doc=da_doc).doi_chieu(dm, nguon, hoan or {}, True)
+            dc = Kho(dm, drive, da_doc=da_doc).doi_chieu(dm, nguon, hoan or {}, tu_nhan)
     else:
         dc = _doc_kho(drive, lam_viec, nguon, hoan, da_doc).dc
     dc["tep_tam_tren_drive"] = [os.path.join(d, t) for d, _, ts in os.walk(duong_dai(drive)) for t in ts

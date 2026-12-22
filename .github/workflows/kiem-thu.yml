@@ -33,7 +33,8 @@ jobs:
           ca = [s for s in ET.parse("kq-pytest.xml").iter("skipped") if "ca cố ý sai" in (s.get("message") or "")]
           print("ca cố ý sai đã trượt đúng:", len(ca))
           # Sau PR #15 là 687/688. Thêm 18 ca chung và một ca WinError 17 trên Windows. PR này thêm 2 ca (liên kết mềm ở sao-luu, chủ đề đã xác nhận).
-          TOI_THIEU = 708
+          # PR #18: 15 ca tự nhận nguồn vắng, 13 ca hủy dấu quan sát, chặn cả đợt và chạy qua --chep.
+          TOI_THIEU = 736
           if len(ca) < TOI_THIEU:
               sys.exit(f"Chỉ còn {len(ca)} ca cố ý sai, cần ít nhất {TOI_THIEU}")
   # Đột biến chạy job riêng, song song với pytest: bước này từng chiếm phần lớn thời gian job Windows (hạn 25 phút).

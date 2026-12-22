@@ -25,6 +25,7 @@ sys.path.insert(0, str(THU_MUC))
 import an_toan  # noqa: E402
 import cau_hinh_claude  # noqa: E402
 import chi_muc  # noqa: E402
+import chung  # noqa: E402
 import goi  # noqa: E402
 
 sai_co_y = pytest.mark.xfail(strict=True, raises=AssertionError, reason="ca cố ý sai")
@@ -129,6 +130,127 @@ def test_tu_nhan_vang(k, ca, sai, monkeypatch):
         k.p.unlink()
         assert key in kiem(k, tu_nhan=True)["nguon_vang"]
     assert (key not in dc["nguon_vang"]) == (dung != sai)
+
+
+@pytest.fixture
+def cx(tmp_path, monkeypatch):
+    """Tám phiên Codex giả, chạy thật qua `dong-bo.py --chep`. `giua` chen việc vào giữa lúc chép và lúc kiểm;
+    `loi` là lỗi duyệt thoáng qua chỉ lúc chép thấy."""
+    m = _dong_bo(tmp_path, monkeypatch)
+    goc, lv = tmp_path / ".codex" / "sessions" / "a", tmp_path / "lv"
+    p = goc / "s.jsonl"
+    for q in (p, *(goc / f"m{i}.jsonl" for i in range(7))):
+        dat(q, _tin(), T0)
+    liet_ke, dong_goi = chi_muc.liet_ke, goi.dong_goi
+
+    def chep(giua=None, loi=None, bo=None):
+        def goi_gia(*a, **kw):
+            def liet_ke_loi(nguon, loi=None, **kw2):
+                loi.append(loi_gia)
+                return [x for x in liet_ke(nguon, loi=loi, **kw2) if x[0] != bo]
+            loi_gia = loi
+            with monkeypatch.context() as mp:
+                if loi:
+                    mp.setattr(chi_muc, "liet_ke", liet_ke_loi)
+                kq = dong_goi(*a, **kw)
+            if giua:
+                giua()
+            return kq
+        with monkeypatch.context() as mp:
+            mp.setattr(goi, "dong_goi", goi_gia)
+            ma = m.main(["--chep"])
+        tt = json.loads((lv / "trang-thai.json").read_bytes())
+        return ma, tt["tu_xac_nhan_vang"], tt["day_du"]
+
+    return SimpleNamespace(p=p, goc=goc, lv=lv, khoa="codex/a/s.jsonl", chep=chep, liet_ke=liet_ke)
+
+
+@pytest.mark.parametrize("sai", [False, pytest.param(True, marks=sai_co_y, id="sai-co-y")])
+def test_chep_tu_nhan_vang(cx, sai):
+    assert cx.chep() == cx.chep() == (0, 0, True)
+    cx.p.unlink()
+    assert cx.chep(loi="claude: lỗi duyệt giả") == (1, 0, False)  # lượt có lỗi: chưa nhận, dấu vẫn còn
+    assert (cx.chep() == (0, 1, True)) != sai
+    assert cx.chep() == (0, 0, True)
+
+
+# Lượt kiểm cuối lượt chép thấy tệp khác bản đã quan sát (hoặc không đọc được) rồi tệp mất: không được tự nhận.
+@pytest.mark.parametrize("sai", [False, pytest.param(True, marks=sai_co_y, id="sai-co-y")])
+@pytest.mark.parametrize("ca", ["them", "doc_loi", "stat_kiem", "stat_chep", "hien_lai", "hien_lai_khi_loi", "iso"])
+def test_huy_dau_quan_sat(cx, ca, sai, monkeypatch):
+    assert cx.chep() == cx.chep() == (0, 0, True)
+    them = lambda: dat(cx.p, _tin() * 2)  # noqa: E731
+    if ca == "them":
+        assert cx.chep(them) == (1, 0, False)
+    elif ca == "doc_loi":
+        bam = goi.bam_on_dinh
+
+        def hong(q):
+            if str(q).endswith("s.jsonl"):
+                raise PermissionError("khóa giả")
+            return bam(q)
+        with monkeypatch.context() as mp:
+            assert cx.chep(lambda: mp.setattr(goi, "bam_on_dinh", hong)) == (1, 0, False)
+    elif ca == "stat_kiem":
+        def thieu(nguon, loi=None, **kw):
+            loi.append(cx.khoa + ": stat lỗi giả")
+            return [x for x in cx.liet_ke(nguon, loi=loi, **kw) if x[0] != cx.khoa]
+        with monkeypatch.context() as mp:
+            assert cx.chep(lambda: mp.setattr(chi_muc, "liet_ke", thieu)) == (1, 0, False)
+    elif ca == "stat_chep":
+        assert cx.chep(cx.p.unlink, cx.khoa + ": stat lỗi giả", cx.khoa) == (1, 0, False)
+    else:
+        cx.p.unlink()
+        if ca == "iso":
+            with sqlite3.connect(cx.lv / goi.TEN_DANH_MUC) as db:
+                db.execute("DELETE FROM quan_sat WHERE khoa=?", (cx.khoa,))
+                gio = goi.datetime.fromtimestamp(time.time() + 1, goi.VN).isoformat(timespec="seconds")
+                db.execute("UPDATE thay SET luc=? WHERE khoa=?", (gio, cx.khoa))
+            db.close()
+            time.sleep(1.1)  # giờ ISO tròn giây phải sau gói và trước lúc kiểm
+            assert cx.chep(them) == (1, 0, False)
+        else:
+            assert cx.chep() == (0, 1, True)
+            loi = "claude: lỗi duyệt giả" if ca == "hien_lai_khi_loi" else None
+            assert cx.chep(lambda: dat(cx.p, _tin(), T0), loi)[0] == int(bool(loi))
+    if cx.p.exists():
+        cx.p.unlink()
+    assert (cx.chep() == (1, 0, False)) != sai
+    assert kiem_cx(cx) == [cx.khoa]
+
+
+def kiem_cx(cx):
+    ch = chung.CauHinh()
+    return goi.kiem(ch.nguon, ch.drive, ch.lam_viec)["nguon_vang"]
+
+
+# Mỗi điều kiện chặn cả đợt: đủ mọi thứ khác để tự nhận, chỉ vướng đúng điều kiện đó.
+@pytest.mark.parametrize("sai", [False, pytest.param(True, marks=sai_co_y, id="sai-co-y")])
+@pytest.mark.parametrize("ca", ["loi_chup", "chua_luu", "khac_nguon", "mau_so", "phan_hoan"])
+def test_chan_ca_dot(cx, ca, sai):
+    khac = cx.p.parents[3] / ".claude" / "projects" / "D--x" / "c.jsonl"
+    dat(khac, _tin(), T0)
+    assert cx.chep()[0] == 0
+    # Lỗi lúc chụp lượt hai: không ghi lần quan sát thứ hai.
+    assert cx.chep(loi="claude: lỗi duyệt giả" if ca == "loi_chup" else None)[0] == int(ca == "loi_chup")
+    m0 = cx.goc / "m0.jsonl"
+    cx.p.unlink()
+    if ca == "chua_luu":
+        kq = cx.chep(lambda: dat(m0, _tin() * 2))
+    elif ca == "khac_nguon":
+        khac.unlink()
+        kq = cx.chep()
+    elif ca == "mau_so":
+        assert cx.chep() == (0, 1, True)
+        m0.unlink()
+        (cx.goc / "m1.jsonl").unlink()  # 2 vắng, 7 còn theo dõi (tệp đã nhận không tính): trần 1
+        kq = cx.chep()
+    elif ca == "phan_hoan":  # đối chứng: phần hoãn hợp lệ của tệp khác không chặn
+        dat(m0, _tin() * 2)
+        kq = cx.chep()
+    else:
+        kq = cx.chep()
+    assert (kq == ((0, 1, False) if ca == "phan_hoan" else (1, 0, False))) != sai
 
 
 def cac_goi(k):
@@ -1953,14 +2075,14 @@ tempfile.TemporaryDirectory tempfile.mkdtemp ten_bi_loai ten_la ten_manifest tep
 theo_ngay thong_tin tieu_de tieu_de_luu tim time.monotonic time.perf_counter time.sleep time.time time.time_ns trich
 truoc_day tuple type types.SimpleNamespace unicodedata.category unicodedata.normalize utc uuid.uuid4
 van_ban_mang xac_minh zip
-_sach_unicode _tiep co_du_lieu_rieng _bo_tien_to _chuan_duong _ten_loi_utf8 bo_do
+_codex_doc_loi _sach_unicode _tiep co_du_lieu_rieng _bo_tien_to _chuan_duong _ten_loi_utf8 bo_do
 """.split())
 _PHUONG_THUC = set("""
 __init__ __new__ _ghi _nhap_cu _q add add_argument add_mutually_exclusive_group add_parser add_subparsers
 addfile append as_uri astimezone ban_ghi bao_tat_tay cac_goi casefold cho close co_bang commit count date
 db_drive decode doc doi_chieu don dong dong_bam duong elements encode end endswith enter_context error execute
 executemany executescript exists expand extend extractfile fetchall fetchone fileno findall finditer flush
-fullmatch get getmember ghi_goi glob group groupdict groups hexdigest hieu_luc index insert is_absolute is_dir
+fullmatch get getmember ghi_goi glob group groupdict groups hexdigest hieu_luc huy_dau index insert is_absolute is_dir
 is_file is_relative_to isfile isoformat isprintable items iterdir join keys lich ljust lower lstrip match
 mkdir parse_args partition phan_tich pop randbytes read read_bytes read_text readinto relative_to
 resolve rfind rpartition rsplit rstrip search seek setdefault sort split splitlines start startswith

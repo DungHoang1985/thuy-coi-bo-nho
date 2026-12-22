@@ -42,6 +42,9 @@ tệp trên Drive, trong `lam/`, hay danh mục `danh-muc-2.db`. Làm theo thứ
    chạy `--chep` để đưa bản chờ lên Drive, rồi `--khoi-phuc` ra tệp mới để người dùng xem.
 3. Gói thiếu hay hỏng SHA-256: kiểm ứng dụng Google Drive đã đồng bộ xong chưa (gói có thể chưa tải về máy).
    Không tạo lại gói bằng tay.
+   Riêng `nguon_vang` của khóa `codex/`: lượt chép tự nhận khi đủ chứng cứ, đọc số ở `tu_xac_nhan_vang` trong
+   `trang-thai.json` và báo người dùng nếu khác 0. Còn báo `nguon_vang` nghĩa là thiếu chứng cứ, có nguồn khác
+   cùng vắng hoặc vượt trần (120 tệp hay 25%): xem `docs/THIET-KE-NGUON-VANG.md`, không tự chạy `--xac-nhan-vang`.
 4. Danh mục trống hay mất khi Drive có gói: DỪNG, sao lưu thư mục làm việc, báo người dùng. Nhận lại gói cứu
    được dữ liệu nhưng không chứng minh đủ lịch sử.
 5. Còn báo động sau bước 1: báo người dùng nguyên văn dòng báo động và mã thoát; đề xuất bước, không tự làm
