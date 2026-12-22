@@ -157,7 +157,7 @@ def _loi_anh_tren_item(thu):
     return [x for x in ra if x]
 
 
-def _bo_than_tran(dong, i, chat=False):
+def _bo_than_tran(dong, i):
     """Trả (dòng tiếp theo cần xét, lời người gõ nằm lẫn trong đoạn này)."""
     n = len(dong)
     j = i + 1
@@ -166,8 +166,6 @@ def _bo_than_tran(dong, i, chat=False):
     het = [k for k in range(i, j) if _HET_THAN_TRAN.search(dong[k])]
     if het:
         return j, dong[het[-1] + 1:j]
-    if chat:  # không có mốc hết thân: phần dưới chỉ là phỏng đoán, không làm chứng được
-        return j, []
     if j < n:  # còn khối khác phía sau: lời người gõ (nếu có) nằm sau khối cuối
         return j, []
     # thân là phần cuối tin: giữ các đoạn cuối không phải gạch đầu dòng / tiêu đề
@@ -223,49 +221,33 @@ def _het_thu(dong, i):
     return cuoi
 
 
-NGAT = "\x00"  # chỗ phần máy bị gỡ (chế độ chặt): trích đoạn không được nối qua
-
-
-def go_boc(chu, chat=False):
-    """Gỡ khối Orca và thư tác tử, trả về phần người gõ.
-
-    chat (chỉ dùng để làm chứng, xem loi_orca): chỗ nào không chắc ranh giới phần máy thì BỎ thay vì giữ, và đặt
-    NGAT vào chỗ đã gỡ. Mặc định thì ngược lại: thà giữ thừa còn hơn mất lời người dùng."""
+def go_boc(chu):
+    """Gỡ khối Orca và thư tác tử, trả về phần người gõ."""
     dong = _bo_mo_dau(chu.replace("\r\n", "\n")).split("\n")
     giu, i, n = [], 0, len(dong)
     while i < n:
         d = dong[i]
         if d.lstrip().startswith("──── From:"):
             j = _het_thu(dong, i)
-            if chat:
-                giu.append(NGAT)
-            if not chat or any(x.startswith("Your owner ") for x in dong[i:j]):
-                giu.extend(_loi_anh_tren_item(dong[i:j]))
+            giu.extend(_loi_anh_tren_item(dong[i:j]))
             i = j + 1
             continue
         if d.startswith(_KHOI_THAN_TRAN) or _MO_DAU_BOT.match(d):
-            i, loi = _bo_than_tran(dong, i, chat)
-            giu.extend([NGAT] if chat else [])
+            i, loi = _bo_than_tran(dong, i)
             giu.extend(loi)
             continue
         if d.startswith(_DAU_KHOI):
-            giu.extend([NGAT] if chat else [])
             j = i
             if not d.rstrip().endswith("]"):  # khối nhiều dòng
                 k = i + 1
                 while k < n and k - i < 60 and not dong[k].rstrip().endswith("]"):
                     k += 1
-                if chat and not (k < n and k - i < 60):
-                    break  # khối không thấy chỗ đóng
                 j = k if k < n and k - i < 60 else i
-            dau_than = j + 1
             j = _het_than(dong, j + 1, d.startswith(("[Your MEMORY", "[Your memory")))
             if d.startswith("[Agent mail"):  # tiêu đề thư đứng trước: bỏ cả Subject và thân thư
                 k = next((x for x in range(j, n) if dong[x].strip()), n)
                 if k < n and dong[k].lstrip().startswith("Subject:"):
                     j = _het_thu(dong, k) + 1
-                elif chat and j == dau_than and k < n and not dong[k].lstrip().startswith("──── From:"):
-                    break  # thư không rõ thân tới đâu
                 # «──── From:» theo sau: để vòng chính xử lý (giữ lời anh trên thư ORCA:ITEMS)
             i = j
             continue
@@ -293,11 +275,10 @@ def _luat_may(chu, noi, cwd="", worker=False):
     return None
 
 
-def loc_noi_dung(chu, noi, cwd="", worker=False, chat=False):
+def loc_noi_dung(chu, noi, cwd="", worker=False):
     """Trả (lời anh, None) hoặc (None, tên luật đã loại). `noi`: entrypoint; `cwd`: thư mục phiên;
-    `worker`: phiên đã nhận lời giao worker (xem la_loi_giao_worker); `chat`: xem go_boc."""
-    trang = " \t\r\n" + NGAT if chat else None
-    chu = _NHAC.sub(f"\n{NGAT}\n" if chat else "", chu or "").strip(trang)
+    `worker`: phiên đã nhận lời giao worker (xem la_loi_giao_worker)."""
+    chu = _NHAC.sub("", chu or "").strip()
     if not chu:
         return None, "rong"
     kenh = _KENH.findall(chu)
@@ -305,7 +286,7 @@ def loc_noi_dung(chu, noi, cwd="", worker=False, chat=False):
         chu = "\n".join(x.strip() for x in kenh).strip()
     if _HEN_GIO.search(chu) or _CHAY_LICH.search(chu):
         return None, "lich"
-    chu = go_boc(chu, chat).strip(trang)
+    chu = go_boc(chu)
     if chu.startswith(_MO_PHIEN_API_CLI):
         chu = chu.partition(_CAU_CUA_TOI)[2].strip()
     if not chu:
@@ -322,7 +303,7 @@ def loc_noi_dung(chu, noi, cwd="", worker=False, chat=False):
     if luat:
         return None, luat
     # anh dán kèm lời: chỉ lấy lời gõ; chỉ dán không: giữ đầu đoạn dán
-    go = _DAN.sub(f"\n{NGAT}\n" if chat else " ", chu).strip(trang)
+    go = _DAN.sub(" ", chu).strip()
     if go:
         luat = _luat_may(go, noi, cwd, worker)
         if luat:
@@ -376,7 +357,7 @@ def chu_tho_claude(o):
     return _chu_cua((o.get("message") or {}).get("content"))
 
 
-def loc_claude(o, la_phu=False, api_cli=False, worker=False, chat=False):
+def loc_claude(o, la_phu=False, api_cli=False, worker=False):
     """Một bản ghi jsonl của Claude Code -> (lời anh, None) | (None, luật).
 
     api_cli: phiên này đã có bản ghi mở đầu của công cụ API-CLI (xem mo_phien_api_cli)."""
@@ -414,31 +395,7 @@ def loc_claude(o, la_phu=False, api_cli=False, worker=False, chat=False):
         return None, "luot_may"
     if noi == "claude-desktop" and kieu not in ("human", "channel"):
         return None, "desktop_khong_nguon"
-    return loc_noi_dung(chu, noi, o.get("cwd") or "", worker, chat)
-
-
-# dấu máy còn sót ở ĐẦU DÒNG sau khi gỡ: ranh giới phần máy không rõ, cả tin không làm chứng được
-_SOT_MAY = re.compile(
-    r"^[ \t]*(?:" + "|".join(re.escape(x) for x in _DAU_KHOI + _HE_THONG + (
-        "──── From:", "Subject:", "<<<", ">>>", "[Orca", "[dán]", "[phien-cache]", "<system-reminder",
-        "</system-reminder", "<pasted_content", "</pasted_content", "<scheduled-task", "<user-prompt-submit-hook",
-        "You are a worker started by Orca", "You are working inside Orca"))
-    + r"|=== [A-Z][A-Z -]+ ===|─{20,}|[A-Z]\w+(?::\S+)? hook (?:feedback|success|error|blocking|additional|stopped))",
-    re.M)
-
-
-def loi_orca(o, worker=False):
-    """Phần chữ của một tin người dùng trong phiên Orca có THỂ là lời người gõ, hoặc None.
-
-    Orca ghi lời chủ máy và lời máy gửi hộ cùng một dạng (entrypoint=orca, promptSource=sdk, không có origin), nên
-    kết quả KHÔNG phải bằng chứng người gõ như bang_chung_nguoi. Bỏ phiên worker, đoạn dán và mọi phần máy nhận ra
-    được trong tin; tin không tách sạch được thì bỏ cả."""
-    if worker or o.get("entrypoint") != "orca" or bang_chung_nguoi(o):
-        return None
-    if o.get("type") == "user" and o.get("promptSource") != "sdk":
-        return None
-    chu, _ = loc_claude(o, chat=True)
-    return None if not chu or _SOT_MAY.search(chu) else chu
+    return loc_noi_dung(chu, noi, o.get("cwd") or "", worker)
 
 
 def loc_codex(item, meta, worker=False):

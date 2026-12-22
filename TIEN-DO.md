@@ -8,12 +8,12 @@ Kỹ năng nên gọi: update-config (việc 4), thuy-coi-bo-nho-chay-luot, thuy
 orca-cli, skill-creator (sửa skill), lap-pdx-skill (đề xuất skill dùng chung), security-review (trước khi đẩy
 thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 
-## Bằng chứng trích đoạn từ phiên Orca ngày 22/12/2026
+## Trích đoạn làm chứng (PR #19) ngày 22/12/2026
 
-Từ `b960870`. `ho_so.py kiem` từng báo «không có» cho trích đoạn có thật trong phiên Orca. Nay có ba kết quả, xem
-README mục hồ sơ và phần chung 3 của `docs/THIET-KE-CHUNG-2-5.md`. Kèm hai nợ nhẹ: `--kiem` nhắc khi phiên Codex
-chưa lưu phần mới, và không sập vì tên tệp không hợp lệ UTF-8. Nợ: chỉ mục không giữ entrypoint, nên khi tệp phiên
-gốc mất thì loại «chưa rõ» bị từ chối; muốn giữ phải tăng `PHIEN_BAN_LUAT` và lập lại chỉ mục.
+`ho_so.py kiem` từng báo «không có» cho trích đoạn có thật trong phiên Orca. Nay so trên chữ thô của tệp phiên gốc,
+hai mức người gõ và chưa rõ, xem phần chung 3 của `docs/THIET-KE-CHUNG-2-5.md`. Bản đầu của PR thử tách lời người
+khỏi lời máy trong cùng một tin: đã bỏ vì kiểm mù vẫn tìm ra câu ghép được nhận. Kèm hai nợ nhẹ của `--kiem`:
+nhắc khi phiên Codex chưa lưu phần mới, không sập vì tên tệp không hợp lệ UTF-8.
 
 ## Xử lý lượt dở sau PR #15 ngày 22/12/2026
 

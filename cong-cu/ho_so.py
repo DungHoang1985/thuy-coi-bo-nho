@@ -38,13 +38,13 @@ MUC = [("tu-khoa", "Từ khóa"), ("muc-tieu", "Mục tiêu"), ("chot", "Đã ch
        ("loi", "Lỗi đã mắc"), ("cho", "Đang chờ"), ("nguon", "Nguồn")]
 TIEN_TO = {"tu-khoa": "K", "muc-tieu": "M", "chot": "C", "bac": "B", "loi": "L", "cho": "D", "nguon": "N"}
 CHO_PHEP_CHUYEN = {"cho": "luu-tru"}  # chỉ Đang chờ đã xong; Đã chốt, Đã bác cấm chuyển
-NHAN_CHUA_RO = "PHIÊN ORCA, CHƯA RÕ NGƯỜI GÕ"  # khớp với nc.CHUA_RO: không phải lời đã chứng minh
+NHAN_CHUA_RO = "CHƯA RÕ NGƯỜI GÕ"  # khớp với nc.CHUA_RO: không phải lời đã chứng minh
 _NGAY = r"(?P<ngay>\d{4}-\d{2}-\d{2})"
 _TU_DO = r"[^—«»\[\]\n]+?"  # chữ tự do: không «—», «», [] (để tách trường không nhập nhằng)
 MAU_DONG = {
     "tu-khoa": re.compile(rf"- K-(?P<so>\d+) (?P<noi>{_TU_DO})"),
     "muc-tieu": re.compile(rf"- M-(?P<so>\d+) \[SUY RA\] (?P<noi>{_TU_DO})"),
-    "chot": re.compile(rf"- C-(?P<so>\d+) \[(?P<bc>NGƯỜI DÙNG|PHIÊN ORCA, CHƯA RÕ NGƯỜI GÕ)\] «(?P<trich>[^«»\n]+)» — {_NGAY} — (?P<nguon>\S+)"
+    "chot": re.compile(rf"- C-(?P<so>\d+) \[(?P<bc>NGƯỜI DÙNG|CHƯA RÕ NGƯỜI GÕ)\] «(?P<trich>[^«»\n]+)» — {_NGAY} — (?P<nguon>\S+)"
                        r"(?: — câu «(?P<cau>[^«»\n]+)»)?(?: \[THAY CHO C-(?P<thay>\d+)\])?"),
     "bac": re.compile(rf"- B-(?P<so>\d+) (?:\[MỞ LẠI B-(?P<mo>\d+)\] )?(?P<pa>{_TU_DO}) — "
                       rf"(?P<dt>bác|mở) bởi (?P<ai>{_TU_DO}) {_NGAY} vì (?P<ly_do>{_TU_DO}) — (?P<nguon>\S+)"),
@@ -191,7 +191,7 @@ def kiem_nguon_chot(m, ch, hom_nay):
     if loai != "hoi" and m["cau"]:
         return "«câu» chỉ dùng với nguồn hoi:", None
     if loai == "phien":
-        return nc.kiem_trich_phien(d["khoa"], m["trich"], ngay, ch.chi_muc, ch.nguon_phien, hom_nay,
+        return nc.kiem_trich_phien(d["khoa"], m["trich"], ngay, ch.nguon_phien, hom_nay,
                                    an_han=not ch.dang_ghi)
     if loai == "hoi":
         if not m["cau"]:
@@ -526,6 +526,13 @@ def hieu_luc(theo_muc):
     return thay, mo
 
 
+def _nhan_luc_xem(m, d, ch):
+    """Dòng Đã chốt với nhãn theo kết quả kiểm nguồn LÚC NÀY (tệp và sổ giữ nguyên nhãn lúc ghi)."""
+    loi, canh = kiem_nguon_chot(m, ch, ch.hom_nay)
+    nhan = NHAN_CHUA_RO if canh == nc.CHUA_RO else "CHƯA KIỂM LẠI ĐƯỢC NGUỒN" if loi or canh else "NGƯỜI DÙNG"
+    return d.replace(f"[{m['bc']}]", f"[{nhan}]", 1) + (f"   ({loi or canh})" if loi or canh else "")
+
+
 def lenh_xem(ch, a):
     ho = HoSo(ch.bot, a.ten, ch.lam_viec).doc()
     loi, _ = kiem_day_du(ho, ch, ch.hom_nay, nguon=False)
@@ -540,6 +547,8 @@ def lenh_xem(ch, a):
         ma = ma_dong(d) if muc != "dau" else ""
         if muc == "chot" and ma in thay:
             continue  # chỉ hiện dòng còn hiệu lực
+        if muc == "chot" and (m := MAU_DONG["chot"].fullmatch(d)):
+            d = _nhan_luc_xem(m, d, ch)
         print(d + (f"   (đã mở lại bởi {mo[ma]})" if muc == "bac" and ma in mo else ""))
         if d == "## Đã chốt" and thay:
             print("  (không còn hiệu lực: " + ", ".join(f"{c} bị thay bởi {m}" for c, m in sorted(thay.items())) + ")")

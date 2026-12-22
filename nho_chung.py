@@ -31,9 +31,7 @@ from chung import VN, CauHinh, duong_dai, tach_tu
 AN_HAN_NGAY = 2  # phiên chưa vào chỉ mục: cảnh báo trong 2 ngày kể từ <ngày> trên dòng, quá hạn thì lỗi
 TU_TOI_THIEU, KY_TU_TOI_THIEU = 4, 16
 PHIEN_BAN_SO = 1
-# Loại bằng chứng thứ hai: khớp trong phiên Orca, nơi bản ghi không tách được lời người với lời máy gửi hộ. Không
-# làm phép kiểm trượt, nhưng không bao giờ được trình bày như đã chứng minh là lời người dùng.
-CHUA_RO = "khớp trong phiên Orca, CHƯA chứng minh được là người gõ (bản ghi không phân biệt người với máy)"
+CHUA_RO = "có trong phiên, CHƯA rõ người gõ (có thể là lời máy; cần chắc thì mở phiên)"
 TEN_NGUON_XAC_MINH = "nguon-da-xac-minh.json"
 
 
@@ -384,109 +382,92 @@ def gom_canh(cap):
         [f"{len(ro)} dòng {CHUA_RO}: {', '.join(ro)}"] if ro else [])
 
 
-def _xet_tin(cac_chu, t, ra):
-    """Cập nhật ra['khop'] / ra['lech_dau'] / ra['thieu_chung'] với các lời người dùng `cac_chu`."""
-    kd = tach_tu(t)
-    from chi_muc import NGUOI
-    for goc, nguon in cac_chu:
-        if nguon != NGUOI or goc.lstrip().startswith("[dán]"):
-            ra["thieu_chung"] = ra["thieu_chung"] or co_trich(chuan(goc), t)
-            continue
-        g = chuan(goc)
-        if co_trich(g, t):
-            ra["khop"] = True
-            return
-        if kd and _co_cum(tach_tu(g), kd):
-            ra["lech_dau"] = True
-
-
-def _xet_orca(cac_chu, t, lich, ra):
-    """Như _xet_tin cho lời lấy từ phiên Orca (loc.loi_orca). Trích đoạn nằm trong prompt của một lịch tự động mà tin
-    chứa trọn prompt đó thì là lời máy."""
-    kd = tach_tu(t)
-    for x in cac_chu:
-        g = tach_tu(x)
-        if any(_co_cum(p, kd) and _co_cum(g, p) for p in lich):
-            continue
-        if co_trich(chuan(x), t):
-            ra["orca"] = True
-        elif kd and _co_cum(g, kd):
-            ra["lech_dau"] = True
-
-
 def _loi_doc_phien():
     import chi_muc
     return (*chi_muc._LOI_DOC, ValueError, UnicodeDecodeError)
 
 
-def _loi_tu_phien(khoa, nguon_phien):
-    """(lời người dùng, lời phiên Orca) đọc thẳng từ tệp phiên gốc: phần đầu cùng bộ lọc với chỉ mục, phần sau theo
-    loc.loi_orca. None nếu không có tệp."""
+_LUOT_MAY = ("scheduled", "task_notification", "peer", "host_synthetic", "auto_continuation", "system")
+
+
+def _chu_tho(o):
+    """(các khối chữ THÔ, có phải người gõ) của một bản ghi vai người dùng Claude; bản ghi mà trường cấu trúc nói rõ
+    là máy thì ([], False). Không lọc, không gỡ và không đoán gì theo nội dung chữ."""
+    dinh = o.get("attachment") if o.get("type") == "attachment" else None
+    if isinstance(dinh, dict) and dinh.get("type") == "queued_command":
+        nd, nguon = dinh.get("prompt"), dinh.get("origin")
+    elif o.get("type") == "user" and o.get("toolUseResult") is None:
+        dinh, nd, nguon = {}, (o.get("message") or {}).get("content"), o.get("origin")
+    else:
+        return [], False
+    kieu = (nguon or {}).get("kind")
+    if (o.get("isSidechain") or o.get("isCompactSummary") or o.get("isVisibleInTranscriptOnly")
+            or o.get("promptSource") == "system" or dinh.get("commandMode") == "task-notification"
+            or kieu not in (None, "human", "channel")
+            or kieu != "channel" and (o.get("isMeta") or dinh.get("isMeta") or o.get("turnOrigin") in _LUOT_MAY)):
+        return [], False
+    khoi = [nd] if isinstance(nd, str) else [
+        x.get("text") or "" for x in nd or [] if isinstance(x, dict) and x.get("type") == "text"]
+    return khoi, kieu == "human" and o.get("entrypoint") == "claude-desktop"
+
+
+def _tin_tho(khoa, nguon_phien):
+    """[(khối chữ thô, có phải người gõ)] của mọi tin vai người dùng, đọc thẳng tệp phiên gốc; None nếu không có tệp.
+    Mỗi khối đứng riêng: trích đoạn không được ghép qua hai khối."""
     import chi_muc
     p = tep_phien(khoa, nguon_phien)
     if p is None or not os.path.isfile(duong_dai(p)):
         return None
-    orca = []
+    ra = []
     try:
-        if khoa.startswith("claude/"):
-            tin = chi_muc.doc_claude(p, khoa.endswith(".zst"), orca=orca)[4]
-        else:
-            tin = chi_muc.doc_codex(p, khoa.endswith(".zst"))[4]
-        return [x[2:4] for x in tin], orca
+        with chi_muc._mo_dong(p, khoa.endswith(".zst")) as f:
+            for dong in chi_muc._cac_dong(f, None):
+                if khoa.startswith("claude/"):
+                    if chi_muc._LA_USER.search(dong) or b"queued_command" in dong:
+                        khoi, nguoi = _chu_tho(chi_muc._json(dong) or {})
+                        ra += [(x, nguoi) for x in khoi]
+                elif any(x in dong for x in (b"UserMessage", b"user_message", b"session_meta")):
+                    o = chi_muc._json(dong) or {}
+                    p2 = o.get("payload") or {}
+                    if o.get("type") == "session_meta" and p2.get("thread_source") not in (None, "user"):
+                        return []  # phiên con
+                    if p2.get("type") == "user_message":
+                        ra.append((p2.get("message") or "", False))
+                    elif (p2.get("item") or {}).get("type") == "UserMessage":
+                        nd = p2["item"].get("content") or []
+                        ra += [(x, False) for x in ([nd] if isinstance(nd, str) else
+                                                    [k.get("text") or "" for k in nd if isinstance(k, dict)])]
     except _loi_doc_phien() as e:
         raise LoiNho(f"không đọc được tệp phiên {khoa}: {e}") from e
+    return ra
 
 
-def kiem_trich_phien(khoa, trich, ngay, chi_muc_db=None, nguon_phien=None, hom_nay=None, an_han=True):
-    """Kiểm trích đoạn nằm trong lời người dùng của ĐÚNG phiên `khoa`. Trả (lỗi | None, cảnh báo | None).
+def kiem_trich_phien(khoa, trich, ngay, nguon_phien=None, hom_nay=None, an_han=True):
+    """Trích đoạn phải có NGUYÊN VĂN, LIỀN MẠCH trong chữ thô của một tin vai người dùng ở ĐÚNG phiên `khoa`. Trả
+    (lỗi | None, cảnh báo | None).
 
-    Ba kết quả khi thấy phiên: khớp trong tin có bằng chứng người gõ (None, None); chỉ khớp trong tin phiên Orca
-    không phân biệt được người hay máy (None, CHUA_RO); còn lại là lỗi, nói rõ «không có» hay «có mà thiếu bằng chứng».
-
-    Tra chỉ mục (mode=ro) theo đúng khóa; chưa khớp thì đọc tệp phiên gốc (phiên đang chạy, chỉ mục chưa bắt kịp).
-    Bỏ dấu chỉ để tìm ứng viên: khớp khi bỏ dấu mà lệch dấu thì báo, không nhận. Phiên không có ở chỉ mục lẫn trên
-    máy: cảnh báo trong 2 ngày kể từ <ngày>, quá hạn thì lỗi. Lúc ghi (`an_han=False`) phiên phải thấy được."""
+    Luôn đọc tệp phiên gốc; chỉ mục đã lọc và nối chữ nên không dùng để kết luận. Khớp trong tin có origin=human của
+    claude-desktop: (None, None). Khớp trong tin khác: (None, CHUA_RO). Không còn tệp gốc: không kiểm lại được, cảnh
+    báo trong 2 ngày kể từ <ngày>, quá hạn thì lỗi; lúc ghi (`an_han=False`) thì lỗi ngay."""
     t = chuan(trich)
     if not du_dai(t):
         return f"trích đoạn quá ngắn (cần ít nhất {TU_TOI_THIEU} từ và {KY_TU_TOI_THIEU} ký tự): «{t}»", None
-    ra = {"khop": False, "lech_dau": False, "orca": False, "thieu_chung": False}
-    co_phien, lich = False, set()
-    db = _mo_chi_muc(chi_muc_db)
-    if db is not None:
-        try:
-            cur = db.execute("SELECT goc,nguon FROM tin WHERE khoa=?", (khoa,))  # con trỏ từng dòng
-            for tin in cur:
-                co_phien = True
-                _xet_tin([tin], t, ra)
-                if ra["khop"]:
-                    return None, None
-            lich = {tach_tu(x) for x, in db.execute("SELECT prompt FROM lich")} - {""}
-        except sqlite3.Error as e:
-            raise LoiNho(f"không đọc được chỉ mục: {e}") from e
-        finally:
-            db.close()
-    tu_phien = _loi_tu_phien(khoa, nguon_phien)
-    if tu_phien is not None:
-        co_phien = True
-        _xet_tin(tu_phien[0], t, ra)
-        if ra["khop"]:
-            return None, None
-        _xet_orca(tu_phien[1], t, lich, ra)
-        if ra["orca"]:
-            return None, CHUA_RO
-    if ra["lech_dau"]:
-        return f"trích đoạn lệch dấu so với lời trong phiên {khoa}: không nhận", None
-    if ra["thieu_chung"]:
-        return (f"trích đoạn có trong phiên {khoa} nhưng tin chứa nó không đủ bằng chứng người gõ (CLI, Codex, phiên "
-                "worker, đoạn dán, lịch, tin lẫn phần máy, hoặc không còn tệp phiên gốc để xét)"), None
-    if co_phien:
-        return f"trích đoạn không có trong lời người dùng của phiên {khoa}", None
-    if not an_han:
-        return f"không thấy phiên {khoa} ở chỉ mục lẫn trên máy: lúc ghi phải thấy được phiên", None
-    tre = ((hom_nay or datetime.now(VN).date()) - ngay).days
-    if tre <= AN_HAN_NGAY:
-        return None, f"phiên {khoa} chưa có trong chỉ mục lẫn trên máy: ân hạn tới {AN_HAN_NGAY} ngày sau {ngay}"
-    return f"phiên {khoa} không có trong chỉ mục sau {tre} ngày (quá ân hạn {AN_HAN_NGAY} ngày)", None
+    tin = _tin_tho(khoa, nguon_phien)
+    if tin is None:
+        if not an_han:
+            return f"không thấy tệp phiên {khoa} trên máy: lúc ghi phải đọc được phiên", None
+        tre = ((hom_nay or datetime.now(VN).date()) - ngay).days
+        loi = f"không kiểm lại được: không còn tệp phiên {khoa} trên máy"
+        if tre <= AN_HAN_NGAY:
+            return None, f"{loi} (ân hạn tới {AN_HAN_NGAY} ngày sau {ngay})"
+        return f"{loi} (quá ân hạn {AN_HAN_NGAY} ngày)", None
+    muc = {nguoi for x, nguoi in tin if co_trich(chuan(x), t)}
+    if muc:
+        return None, None if True in muc else CHUA_RO
+    kd = tach_tu(t)
+    if kd and any(_co_cum(tach_tu(x), kd) for x, _ in tin):
+        return f"trích đoạn lệch dấu, lệch dấu câu hoặc không liền mạch so với lời trong phiên {khoa}: không nhận", None
+    return f"trích đoạn không có nguyên văn, liền mạch trong tin người dùng nào của phiên {khoa}", None
 
 
 def phien_co_that(khoa, ngay, chi_muc_db=None, nguon_phien=None, hom_nay=None, an_han=True):
