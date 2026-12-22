@@ -14,6 +14,6 @@
 
 **Khoảng mất.** Nếu ổ làm việc còn nguyên, mất nguồn sau lượt thành công mất 0 byte hoàn chỉnh đã ghi bền. Trước khi ghi bền hoặc nếu mất cả ổ, không có trần tuyệt đối. Giữa hai lượt hoặc khi Drive lỗi có thể vượt cả hai mốc. Chỉ xác nhận bản Drive đọc tại máy.
 
-**Mã thoát.** `0` đủ theo lệnh. Riêng chép được phép hoãn trong ngưỡng khi bản chờ đã kiểm bền, phải in `day_du=False`, tuổi và số byte chờ. `1` lỗi hoặc kiểm/dựng chưa đủ. Lỗi ghi đích dừng ngay. `2` sai tham số, cấu hình hoặc Drive vắng sau khi ghi nhận nguồn. `3` bận khóa. `4` đã khôi phục nhưng chưa chứng minh đủ hoặc mới nhất.
+**Mã thoát.** `0` đủ theo lệnh, hoặc đủ trừ phiên Codex không còn trên máy (`trang_thai=du_tru_codex_vang`, `day_du=False`, xem `THIET-KE-NGUON-VANG.md`). Riêng chép được phép hoãn trong ngưỡng khi bản chờ đã kiểm bền, phải in `day_du=False`, tuổi và số byte chờ. `1` lỗi hoặc kiểm/dựng chưa đủ. Lỗi ghi đích dừng ngay. `2` sai tham số, cấu hình hoặc Drive vắng sau khi ghi nhận nguồn. `3` bận khóa. `4` đã khôi phục nhưng chưa chứng minh đủ hoặc mới nhất.
 
 **Kiểm chứng.** Mỗi bất biến có ca cố ý sai. Thử cắt, đổi, làm vắng nguồn hoặc gói cho cả chép và kiểm. So băm tệp Drive cũ trước và sau lượt thật, yêu cầu 0 đổi, 0 mất.

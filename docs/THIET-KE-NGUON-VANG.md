@@ -1,43 +1,50 @@
-# Tự xác nhận nguồn Codex vắng
+# Phiên Codex không còn trên máy
 
-Chưa xác minh được quy tắc tự dọn tệp phiên. [Cấu hình Codex](https://developers.openai.com/codex/config-reference/)
-giới hạn lịch sử lệnh qua `history.max_bytes`, không đủ để kết luận nguyên nhân mất tệp phiên.
-Chỉ chứng minh đến lần cuối quan sát được nguồn. Không thể biết có ghi thêm sau đó rồi mất hay không.
+Tệp phiên `codex/` có lúc biến mất khỏi máy; chưa xác minh được quy tắc dọn của Codex. Khi tệp đã mất, công cụ
+chỉ biết chắc: bản lưu gần nhất có còn trong gói tốt không. Nó không thể biết tệp có ghi thêm sau bản đó hay
+không. Vì vậy công cụ không bao giờ tự khẳng định một phiên đã mất là «đã lưu đủ».
 
-Trong lượt chép giữ khóa, dùng kết quả đọc gói của Kho. Chỉ nhận khi bản cuối trong danh mục
-khớp khóa, số byte và SHA-256 đã kiểm trong gói tốt, n = size, không có dấu hiệu chụp lỗi,
-nén cụt hay báo động khác (trừ phần hoãn hợp lệ). Giữ dấu quan sát chưa chụp xong qua các lượt.
-Không đổi dữ liệu Drive. Kiểm chỉ đọc không ghi xác nhận.
+## Ba trạng thái
 
-Chỉ xét nhãn nguồn codex, gốc còn và vẫn thấy phiên khác. Ngày 22/12 đếm theo thư mục ngày
-được 376 tệp trong 20 ngày, cao nhất 109. Chặn cả lượt nếu có nguồn khác vắng chưa xác nhận
-hoặc số vắng chưa nhận vượt mức nhỏ hơn giữa 120 và 25% số phiên Codex đang theo dõi
-(làm tròn xuống, loại phiên đã tự nhận). Không suy nguyên nhân theo tuổi hay tên tệp.
+| `trang_thai` | `day_du` | Mã thoát | Khi nào |
+|---|---|---|---|
+| `du` | true | 0 | Không báo động, không có phiên Codex vắng chưa xác nhận tay |
+| `du_tru_codex_vang` | false | 0 | Không báo động, còn phiên trong nhóm `codex_vang` |
+| `chua_du` | false | 1 (chép chỉ hoãn trong ngưỡng: 0) | Còn báo động, lỗi hoặc phần chờ |
 
-Tại lần thấy cuối, mtime phải cũ ít nhất 24 giờ. Hai lượt chép phải thấy cùng cỡ và băm.
-Với danh mục cũ chưa có sổ quan sát, chỉ dùng giờ ISO có múi giờ trong bảng thay nếu gói
-đã tạo trước giờ đó, cỡ nguồn, mtime và băm trùng, mục đã ngừng ghi. Cột `luc` kiểu TEXT, đo trên danh mục
-thật ngày 22/12/2026 thấy cả hai dạng: 305/379 dòng Codex là ISO, 74 dòng là nano giây dạng chữ số. Vậy nhánh
-này còn chạy; dòng chữ số không qua được bước đọc giờ nên phải xác nhận tay. Không dùng giờ hiện tại
-để bù tuổi cho tệp đã mất. Thiếu chứng cứ thì giữ cảnh báo.
+Câu cho người đọc (`ket_luan`): «Đủ, trừ N phiên Codex không còn trên máy; bản lưu gần nhất vẫn còn, phần ghi
+sau đó (nếu có) thì không biết». Trạng thái, `day_du` và câu này cùng do `goi.dat_ket_luan` đặt; chép, kiểm và
+dựng lại đều dùng nó.
 
-Ghi sổ SQLite xac_nhan loại tu_vang trong một giao dịch gồm giờ, khóa, băm, cỡ và gói. Đếm riêng số mới nhận tu_xac_nhan_vang
-trong trạng thái. Hủy hiệu lực khi thấy lại kể cả cùng băm, giữ lịch sử. Luôn đối chiếu
-gói lại các lượt sau. Thử ca đúng, thấy lại, từng điều kiện sai và đột biến trên CI.
+## Vào nhóm `codex_vang` khi đủ cả
 
-## Hủy dấu quan sát
+1. Khóa thuộc `codex/` (không gồm `codex-luu-tru/`), chưa xác nhận tay đúng băm.
+2. Vẫn thấy ít nhất một phiên `codex/` khác. Mất hay rỗng cả thư mục gốc thì không coi là tự dọn.
+3. Bản ghi nhận cuối (cỡ và SHA-256) có trong gói vừa kiểm toàn vẹn ở lượt này.
+4. Bản đó không phải tệp nén cụt.
 
-Không chắc đã lưu đủ thì không bao giờ tự nhận là vắng. Lượt kiểm cuối lượt chép đọc lại nguồn, nên có thể
-thấy nội dung mới mà bước chụp chưa lấy. Nếu tệp khác dấu quan sát, không đọc được, hoặc hiện lại sau khi đã
-nhận vắng thì đặt dấu về rỗng, kể cả khi lượt chép đã có lỗi khác. Việc hủy chốt ngay, không nằm chung giao
-dịch với việc nhận. Tệp mất sau đó phải xác nhận tay; tệp còn thì cần hai lượt chép sạch mới có dấu lại.
+Thiếu một điều thì vào `nguon_vang`, mã 1 như trước. Gói thiếu, hỏng, lệch băm, thiếu đuôi đã biết, lỗi duyệt
+nguồn cũng vẫn mã 1 theo báo động riêng.
 
-## Hệ quả chấp nhận
+Phép xét chỉ đọc và tính lại từ đầu mỗi lượt từ danh mục, gói và nguồn. Không thêm bảng, không ghi dấu quan sát,
+nên `--kiem` và `--chep` cho cùng trạng thái trên cùng dữ liệu và không có dấu cũ để lệch. Khôi phục một phiên
+trong nhóm này trả mã 4 vì không chắc đó là bản cuối.
 
-- Một lỗi bất kỳ trong bước chụp, kể cả ở nguồn Claude, làm mọi tệp Codex thấy trong lượt đó mất dấu. Tệp
-  biến mất trước khi qua hai lượt sạch mới sẽ phải xác nhận tay. Sai về phía an toàn nên giữ.
-- Codex dọn cả một ngày lớn trong một lần (đã đếm 109/376 tệp, trần 25% là 94) thì cả đợt bị chặn và không
-  tự gỡ ở lượt sau. Lệnh tay chỉ nhận mỗi lần một khóa. Giữ trần; nếu hay gặp thì cho lệnh tay nhận nhiều khóa.
-- `--kiem` chỉ đọc nên không hủy dấu: nội dung mới chỉ `--kiem` nhìn thấy rồi mất trước lượt chép kế tiếp thuộc
-  giới hạn «không thể biết có ghi thêm sau lần thấy cuối». Lúc đó `--kiem` đã báo `chua_luu`. Lỗi duyệt cả
-  thư mục cũng vậy: tệp bên trong chưa được thấy ở lượt đó, dấu của lượt trước vẫn giữ.
+Xác nhận tay (`--xac-nhan-vang`) giữ nguyên, dùng được cho cả hai nhóm, mỗi lần một khóa. Sau đó phiên ấy không
+còn bị tính; xác nhận gắn với băm của bản đã lưu.
+
+Danh mục từng chạy bản thử có thể còn bảng `quan_sat` và dòng xác nhận `tu_vang`: mã không đọc, không xóa.
+
+## Không có ngưỡng số phiên vắng mới
+
+Muốn biết «mới vắng trong lượt này» phải nhớ số của lượt trước. Danh mục không có, còn `trang-thai.json` chỉ lượt
+chép ghi, nên so với nó thì `--kiem` ngay sau `--chep` ra kết luận khác, và báo động tự tắt ở lượt kế. Tính theo
+tổng cộng dồn thì sớm muộn cũng vượt ngưỡng dù chỉ là dọn bình thường. Vì vậy bỏ ngưỡng. Hệ quả: nếu phần lớn
+phiên Codex mất cùng lúc nhưng còn ít nhất một phiên, công cụ trả mã 0 với `du_tru_codex_vang`; dấu hiệu duy
+nhất là số `codex_vang` tăng vọt trong `ket_luan`.
+
+## Giới hạn
+
+- Phần ghi sau bản lưu cuối rồi mất cùng tệp thì không lấy lại được; trạng thái thứ ba nói đúng điều đó.
+- Xác nhận tay một phiên rồi phiên đó hiện lại với phần mới, chụp lỗi và mất tiếp: xác nhận cũ vẫn khớp băm của
+  bản đã lưu, nên không báo lại. Có từ trước, giữ nguyên lệnh theo quyết định của chủ máy.

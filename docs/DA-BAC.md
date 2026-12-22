@@ -51,6 +51,19 @@ vẫn đọc bản đầy đủ, bỏ qua `.n-`.
 - Hướng C lấy ý «gói bất biến theo lô + manifest» từ chính các đề xuất này, nhưng làm bằng thư viện chuẩn
   Python 3.14 (`tarfile` + `compression.zstd`).
 
+## 5. Tự xác nhận phiên Codex vắng bằng dấu quan sát (PR #18, commit `269aabe`, `8763749`)
+
+- Ý: ghi bảng `quan_sat` mỗi lần thấy tệp; hai lượt thấy cùng cỡ và băm, yên 24 giờ, bản lưu còn trong gói thì
+  tệp vắng được tự nhận là «đã lưu đủ». Có thêm nhánh so giờ ISO cho danh mục cũ và trần 120 tệp hay 25%.
+- Vì sao bỏ:
+  - Dấu quan sát chỉ nói về lúc nhìn thấy, không chứng minh được tệp không ghi thêm trước khi mất. Kết luận
+    «đủ» luôn mạnh hơn bằng chứng.
+  - Mỗi vòng soát lại lòi thêm đường mất dữ liệu mà báo đủ: lượt kiểm thấy phần mới nhưng không hủy dấu; dấu
+    ghi trước lượt chụp thứ hai khi gói tạm vắng; lượt đóng gói khác chạy chồng bị ghi đè việc hủy; `--kiem`
+    thấy phần mới nhưng chỉ đọc nên không hủy được.
+  - Thêm bảng, thêm trạng thái phải hủy đúng lúc ở nhiều chỗ, và phép kiểm phải mở danh mục để ghi.
+- Thay bằng trạng thái thứ ba, chỉ nói điều biết chắc: `docs/THIET-KE-NGUON-VANG.md`.
+
 ## Giới hạn còn lại của hướng C (không phải cách bác, ghi để khỏi tưởng đã giải)
 
 - «Đọc lại khớp SHA-256» đọc bản trên ổ G: (bộ đệm cục bộ của Google Drive for desktop), CHƯA chứng minh tệp
