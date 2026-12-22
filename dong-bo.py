@@ -91,15 +91,19 @@ def main(argv=None):
     nhom = ap.add_mutually_exclusive_group()
     nhom.add_argument("--xac-nhan-vang", metavar="KHOA")
     nhom.add_argument("--da-doi-chieu-lich-su", action="store_true")
+    nhom.add_argument("--xac-nhan-mat", metavar="KHOA", help="phần chưa lưu của đúng khóa này đã mất hẳn; cần --nguoi")
+    ap.add_argument("--nguoi", help="tên người xác nhận, dùng với --xac-nhan-mat")
     ap.add_argument("--ly-do")
     ap.add_argument("--ma-luot", help="ghi vào trang-thai.json để bên gọi biết kết luận là của đúng lượt này")
     a = ap.parse_args(argv)
-    a.xac_nhan = a.xac_nhan_vang is not None or a.da_doi_chieu_lich_su
+    a.xac_nhan = a.xac_nhan_vang is not None or a.da_doi_chieu_lich_su or a.xac_nhan_mat is not None
     if a.xac_nhan and (not a.ly_do or a.kiem or a.chep or a.chi_muc or a.khoi_phuc is not None
                        or a.dung_lai_chi_muc or a.kiem_giu_phien is not None):
         ap.error("Xác nhận cần --ly-do và chạy riêng")
     if a.ly_do is not None and not a.xac_nhan:
         ap.error("--ly-do cần lệnh xác nhận")
+    if bool(a.nguoi) != (a.xac_nhan_mat is not None):
+        ap.error("--xac-nhan-mat và --nguoi phải đi cùng nhau")
     ch = CauHinh()
     loi_tach = an_toan.kiem_tach_roi(ch.drive, ch.lam_viec, goc_drive=ch.drive.parent)
     if loi_tach:  # mọi thao tác ghi cục bộ (chỉ mục, danh mục, trang-thai.json) sẽ đụng tệp trên Drive
@@ -132,7 +136,10 @@ def main(argv=None):
 def _chay(ch, a, phien):
     if a.xac_nhan:
         try:
-            goi.xac_nhan(ch.nguon, ch.drive, ch.lam_viec, a.xac_nhan_vang, a.ly_do)
+            if a.xac_nhan_mat is not None:
+                goi.xac_nhan_mat(ch.nguon, ch.drive, ch.lam_viec, a.xac_nhan_mat, a.nguoi, a.ly_do)
+            else:
+                goi.xac_nhan(ch.nguon, ch.drive, ch.lam_viec, a.xac_nhan_vang, a.ly_do)
         except ValueError as e:
             bao(str(e))
             return 1

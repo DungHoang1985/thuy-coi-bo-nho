@@ -28,7 +28,7 @@ lúc, hết chỗ ổ. Chi tiết ở `README.md` mục «Mô hình đe dọa».
 
 - **Báo đủ.** `day_du=True` chỉ khi tập dữ liệu danh mục yêu cầu trừ tập đã xác minh trong gói là rỗng, danh
   mục đáng tin và không có lỗi. Không suy ra «đủ» từ cỡ tệp hay việc ghi đầu ra thành công. Chép, kiểm, khôi
-  phục, dựng lại dùng chung một phép đối chiếu (`goi.Kho`). Còn phiên `codex/` vắng chưa xác nhận tay thì không
+  phục, dựng lại dùng chung một phép đối chiếu (`goi.Kho`). Còn phiên `codex/` vắng (không phải đã chuyển sang lưu trữ) chưa xác nhận tay thì không
   bao giờ `day_du=True`: trạng thái là `du_tru_codex_vang` (`docs/THIET-KE-NGUON-VANG.md`).
 - **Drive chỉ thêm.** Chỉ TẠO tệp mới trên Drive. Không mở tệp đã có để ghi, không cắt, không thay, không đổi
   tên đè, không xóa. Ngoại lệ duy nhất: tệp tạm `.bo-nho-tam-<uuid>.tam` do chính công cụ tạo và ghi trong

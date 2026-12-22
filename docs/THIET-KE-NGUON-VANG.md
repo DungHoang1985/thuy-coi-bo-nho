@@ -23,6 +23,9 @@ dựng lại đều dùng nó.
 3. Bản ghi nhận cuối (cỡ và SHA-256) có trong gói vừa kiểm toàn vẹn ở lượt này.
 4. Bản đó không phải tệp nén cụt.
 
+Khóa `codex/` vắng mà thư mục lưu trữ có tệp cùng tên, dài ít nhất bằng cỡ đã thấy và đúng phần đầu đã biết thì là đã
+chuyển chỗ, không phải vắng: nội dung nằm dưới khóa `codex-luu-tru/` và được kiểm như mọi khóa khác.
+
 Thiếu một điều thì vào `nguon_vang`, mã 1 như trước. Gói thiếu, hỏng, lệch băm, thiếu đuôi đã biết, lỗi duyệt
 nguồn cũng vẫn mã 1 theo báo động riêng.
 

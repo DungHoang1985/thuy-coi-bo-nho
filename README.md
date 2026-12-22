@@ -74,9 +74,13 @@ chạy precheck bằng `cmd.exe /d /s /c`. Precheck của lịch sao lưu, đặ
 
     <python> -I -X utf8 <cho_may.py> --nhe --cho-phut 3 --toi-da-phut 6 --chay -- <python> -I -X utf8 <kho>\cong-cu\kiem_hang_ngay.py --bot <bot> > <sao-luu.log> 2>&1 & (if errorlevel 10 if not errorlevel 11 exit 1) & exit 0
 
-Precheck của một lịch thứ hai, bắt ca lịch thứ nhất không chạy hay bị giết vì hết giờ:
+Precheck của một lịch thứ hai, bắt ca lịch thứ nhất không chạy hay bị giết vì hết giờ. Đặt giờ chạy sau lịch sao lưu
+ít nhất 3 giờ, vì dấu nhịp có hạn 26 giờ:
 
     <python> -I -X utf8 <kho>\cong-cu\kiem_hang_ngay.py --bot <bot> --xem-nhip & (if errorlevel 10 if not errorlevel 11 exit 1) & exit 0
+
+Chép sai dòng lệnh (sót `<...>`, lệch nháy) thì cmd thoát mã khác 0 và lịch im lặng. Cài xong phải chạy thử một lần trong
+`cmd` với `<kho>` sai đường dẫn: `echo %errorlevel%` phải ra 0. Rồi mới trả lại đường đúng.
 
     python -I -X utf8 tra.py --tu 'từ khóa' [--so 10]   # xếp phiên theo số lần nhắc
     python -I -X utf8 tra.py --ngay hom-qua             # hom-nay | tuan-truoc | 2026-12-18 | 2026-12-15..2026-12-18
@@ -359,6 +363,11 @@ hai loại dưới đây, xử lý lỗi trước. Mã trả về phản ánh l�
   cho từng khóa báo vắng sau khi kiểm tra. Chỉ áp dụng cho bản có cùng băm đã lưu.
   Mất gói, thiếu phần đuôi hay phiên bản mới vẫn báo. Lệnh này cũng dùng được cho khóa trong `codex_vang`;
   công cụ không bao giờ tự xác nhận thay. Chi tiết: `docs/THIET-KE-NGUON-VANG.md`.
+- Với `mat_duoi_dang_ghi` hay `mat_chua_luu` (phần đã thấy nhưng chưa lưu mất cùng tệp nguồn), tìm lại tệp trước. Chắc
+  chắn mất thì chạy `python dong-bo.py --xac-nhan-mat KHOA --nguoi "tên" --ly-do "lý do"`. Mỗi lần đúng một khóa, viết
+  nguyên khóa; ghi người, giờ, lý do. Phiên hiện lại, dài thêm rồi mất nữa thì báo lại. Phiên khác đang ghi không cản.
+- Phiên Codex chuyển sang thư mục lưu trữ không phải mất: tệp cùng tên ở đó dài ít nhất bằng cỡ đã thấy và đúng phần
+  đầu đã biết thì khóa cũ không còn bị tính. Tệp lưu trữ đã nén `.zst` hay bị xóa sau đó thì không đối chiếu được.
 
 ## Quét riêng tư trước khi đẩy
 

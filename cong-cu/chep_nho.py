@@ -253,12 +253,15 @@ def chep(bot, drive, lam_viec, du_trong_drive=DU_TRONG_DRIVE, bay_gio=None):
                     tt = {}
                 cu = tt.get(ten_bot) if isinstance(tt.get(ten_bot), dict) else {}
                 p, ma = thu_muc / str(cu.get("goi")), 0
+                if not tep.get("MEMORY.md", (0, 0, 0))[2] or not any(t.startswith("memory/") for t in tep):
+                    ma = 1  # vẫn chép phần còn lại; gói cũ trên Drive không bị đụng
+                    canh.append("MEMORY.md thiếu hay rỗng, hoặc memory/ không còn tệp nào")
                 nguyen = "tep_goi" in cu and p.is_file() and list(_bam_tep(p)) == cu["tep_goi"]
                 if "tep_goi" in cu and not nguyen:
                     ma = 1
                     canh.append(f"gói {p.name} trên Drive mất hoặc hỏng: tạo gói mới")
                 if nguyen and cu.get("bam") == bam:
-                    return {"ma": 0, "goi": None, "bam": bam, "canh_bao": canh}
+                    return {"ma": ma, "goi": None, "bam": bam, "canh_bao": canh}
                 lam.mkdir(parents=True, exist_ok=True)
                 for t in lam.glob("nho-*.tar.zst"):  # gói cục bộ sót của lượt trước (tắt máy); đang giữ chep-nho
                     an_toan.trong_lam_viec(t, lam_viec, drive)

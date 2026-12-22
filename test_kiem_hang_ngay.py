@@ -88,6 +88,140 @@ def test_phan_ghi_them_da_thay_ma_mat_thi_bao(hn, monkeypatch, ca, sai):
     assert hn.luot() == khn.HONG  # không tự hết ở lượt sau
 
 
+def _ghi_giua_luot(hn, monkeypatch, *ds, du):
+    """Một lượt đạt mà các phiên `ds` thành `du` giữa lúc chụp và lúc kiểm."""
+    that = goi.dong_goi
+
+    def gia(*a, **kw):
+        kq = that(*a, **kw)
+        for p in ds:
+            dat(p, du, T0)
+        return kq
+    with monkeypatch.context() as mp:
+        mp.setattr(goi, "dong_goi", gia)
+        assert hn.luot() == khn.DAT
+
+
+# Phiên Codex dài thêm (hay mới sinh) giữa lượt rồi được chuyển sang thư mục lưu trữ.
+@pytest.mark.parametrize("moi", [False, True])
+@pytest.mark.parametrize("ca", ["nguyen", "dai_hon", "ngan_hon", "khac_dau", "khac_ten"])
+def test_chuyen_sang_luu_tru(hn, monkeypatch, ca, moi, sai):
+    assert hn.luot() == khn.DAT
+    p = hn.goc / "a" / "moi.jsonl" if moi else hn.p
+    du = _tin() + _tin("câu ghi thêm")
+    _ghi_giua_luot(hn, monkeypatch, p, du=du)
+    p.unlink()
+    lt = {"dai_hon": du + _tin("nữa"), "ngan_hon": du[:-5], "khac_dau": b"[" + du[1:]}.get(ca, du)
+    dat(hn.luu_tru.with_name("ten-khac.jsonl" if ca == "khac_ten" else p.name), lt, T0)
+    dung = ca in ("nguyen", "dai_hon")
+    assert ((hn.luot() == khn.DAT and _tt(hn)["day_du"]) == dung) != sai
+    khoa = f"codex/a/{p.name}"
+    assert (khoa in str(hn.doc()["hong"])) == (not dung)
+    assert (hn.luot() == khn.DAT) == dung
+
+
+def _xac_nhan(hn, khoa, *them):
+    return hn.m.main(["--xac-nhan-mat", khoa, "--nguoi", "người thử", "--ly-do", "đã xóa có chủ ý", *them])
+
+
+def _so_mat(hn):
+    with sqlite3.connect(hn.db) as db:
+        ra = db.execute("SELECT khoa,luc_ns,ly_do FROM xac_nhan WHERE loai='mat'").fetchall()
+    db.close()
+    return ra
+
+
+@pytest.mark.parametrize("moi", [False, True])
+def test_xac_nhan_mat_dung_mot_khoa(hn, monkeypatch, moi, sai):
+    """Hai phiên cùng mất: xác nhận nhầm khóa thì không ghi gì, xác nhận khóa nào chỉ gỡ khóa đó."""
+    a, b = [hn.goc / "a" / (f"moi{i}.jsonl" if moi else f"cu{i}.jsonl") for i in range(2)]
+    if not moi:
+        dat(a, _tin(), T0)
+        dat(b, _tin(), T0)
+    assert hn.luot() == khn.DAT
+    du = _tin() + _tin("câu ghi thêm")
+    _ghi_giua_luot(hn, monkeypatch, a, b, du=du)
+    a.unlink()
+    b.unlink()
+    k1, k2 = (f"codex/a/{p.name}" for p in (a, b))
+    assert hn.luot() == khn.HONG and k1 in str(hn.doc()["hong"]) and k2 in str(hn.doc()["hong"])
+    dat(hn.m0, _tin() + _tin("phiên khác đang ghi"))  # không được cản việc xác nhận
+    for nham in ("codex/a/m0.jsonl", "codex/a/*", "codex/a/", "codex/a/khong-co.jsonl", k1.upper(), f"{k1},{k2}", ""):
+        assert _xac_nhan(hn, nham) == 1
+    assert _so_mat(hn) == []
+    _xac_nhan(hn, k1)
+    (khoa, luc, ly_do), = _so_mat(hn)
+    assert khoa == k1 and luc > 0 and json.loads(ly_do) == {"nguoi": "người thử", "ly_do": "đã xóa có chủ ý"}
+    hn.luot()
+    assert (k1 not in str(hn.doc()["hong"]) and k2 in str(hn.doc()["hong"])) != sai
+    _xac_nhan(hn, k2)
+    assert hn.luot() == khn.DAT
+    if not moi:  # hiện lại, dài thêm giữa lượt rồi mất nữa: lời xác nhận cũ hết hiệu lực
+        _ghi_giua_luot(hn, monkeypatch, a, du=du + _tin("dài thêm"))
+        a.unlink()
+        assert hn.luot() == khn.HONG and k1 in str(hn.doc()["hong"])
+
+
+@pytest.mark.parametrize("ca", ["thieu_goi", "loi_duyet", "ban_cho", "thieu_nguoi", "thieu_ly_do"])
+def test_xac_nhan_mat_bi_tu_choi(hn, monkeypatch, ca, sai):
+    assert hn.luot() == khn.DAT
+    _ghi_giua_luot(hn, monkeypatch, hn.p, du=_tin() + _tin("câu ghi thêm"))
+    hn.p.unlink()
+    lenh = ["--xac-nhan-mat", hn.khoa, "--nguoi", "người thử", "--ly-do", "x"]
+    if ca == "thieu_goi":
+        for g in hn.goi.glob("*.tar.*"):
+            g.unlink()
+    elif ca == "loi_duyet":
+        that = chi_muc.liet_ke
+
+        def loi(nguon, loi=None, **k):
+            loi.append("codex: không duyệt được")
+            return that(nguon, loi=loi, **k)
+        monkeypatch.setattr(chi_muc, "liet_ke", loi)
+    elif ca == "ban_cho":
+        with sqlite3.connect(hn.db) as db:
+            db.execute("INSERT INTO cho SELECT goc,khoa,9,'x','cho-x',9,0,0,0 FROM thay WHERE khoa=?", (hn.khoa,))
+        db.close()
+    elif ca == "thieu_nguoi":
+        del lenh[2:4]
+    elif ca == "thieu_ly_do":
+        del lenh[4:]
+    try:
+        ma = hn.m.main(lenh)
+    except SystemExit as e:
+        ma = e.code
+    assert (ma == (2 if ca.startswith("thieu_n") or ca == "thieu_ly_do" else 1) and _so_mat(hn) == []) != sai
+
+
+def test_phien_ghi_deu_ba_luot_van_dat(hn, monkeypatch, sai):
+    """Phiên ghi thêm trong mọi lượt không phải «đứng yên»; dấu nhịp ghi số phiên Codex vắng."""
+    assert hn.luot() == khn.DAT
+    hn.m0.unlink()
+    du = _tin()
+    for i in range(4):
+        du += _tin(f"câu {i}")
+        _ghi_giua_luot(hn, monkeypatch, hn.p, du=du)
+    assert (hn.doc()["cho"][hn.khoa][1] == 1 and hn.doc()["codex_vang"] == 1) != sai
+
+
+@pytest.mark.parametrize("ca", ["memory_mat", "MEMORY_rong"])
+def test_chep_nho_thieu_phan_chinh(nho, ca, sai):
+    bot, drive, lv = nho
+    if ca == "memory_mat":
+        (bot / "memory" / "ho-so" / "a--b.md").unlink()
+    else:
+        (bot / "MEMORY.md").write_bytes(b"")
+    kq = [chep_nho.chep(bot, drive, lv, du_trong_drive=0, bay_gio=datetime(2026, 6, 15, 1, 0, i))["ma"] for i in range(2)]
+    assert (kq == [1, 1] and len(_goi_nho(drive)) == 1) != sai
+
+
+def test_tran_thoi_gian_duoi_han_cua_lich(sai):
+    """Trần trong lượt < trần cho_may trong dòng precheck, và cả phần chờ RAM vẫn dưới 600 giây của lịch."""
+    t = DONG[0].split()
+    cho, chay = (60 * int(t[t.index(x) + 1]) for x in ("--cho-phut", "--toi-da-phut"))
+    assert (khn.TONG_GIAY < chay and cho + chay < 600) != sai
+
+
 def test_dung_yen_ma_cho_qua_hai_luot(hn, sai):
     """Nửa dòng cuối, giờ tệp ở tương lai: phiên đứng yên nhưng không bao giờ được chép nốt."""
     assert hn.luot() == khn.DAT

@@ -16,8 +16,7 @@ hai dòng precheck trong đó cho lịch sao lưu và một lịch thứ hai. N�
 
 - «Đủ» chỉ nói bản trên ổ Drive cục bộ, chưa nói đã lên mây. Hướng: đọc luồng phụ `user.drive.md5`, phải thử với tệp đang chờ tải.
 - Nguồn bị cắt: khôi phục trả bản mới nhất là bản cụt mà không liệt kê bản dài hơn ở gói cũ; `nguon_lech` không có lệnh xác nhận.
-- Chưa có lệnh khôi phục gói nhớ. `chep_nho` chưa báo khi cả `memory/` biến mất hay MEMORY.md rỗng.
-- `mat_duoi_dang_ghi`, `mat_chua_luu` (nay gồm cả phần ghi thêm đã thấy rồi mất) không có lệnh xác nhận, nên báo mãi.
+- Chưa có lệnh khôi phục gói nhớ.
 - Dấu nhịp có ghi số phiên Codex vắng (`codex_vang`) nhưng chưa báo khi số này tăng đột ngột.
 - `--xem-nhip` sập mã 1 khi dấu nhịp thiếu giờ; dòng precheck vẫn đổi thành «gọi AI».
 - Danh mục `danh-muc-2.db` chưa có bản sao ngoài ổ làm việc.
