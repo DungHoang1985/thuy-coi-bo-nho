@@ -468,8 +468,9 @@ def bo_do(that, lv):
     tep_chinh = that / CHINH
     an_toan.kiem_lien_ket(tep_chinh)
     mau, _ = dung(goc, json.loads(bang))
-    an_toan.kiem_lien_ket(that / "memory")
-    an_toan.kiem_lien_ket(lv / "sao-luu")
+    # Thư mục POSIX thường có nhiều liên kết cứng. Hai gốc đã resolve ở main.
+    for thu in (that / "memory", lv / "sao-luu"):
+        can(thu.resolve() == thu, f"từ chối dời qua thư mục liên kết: {thu}")
     # Kiểm lại cả hai mốc trước mỗi lần dời và lần cuối trước khi bỏ mốc chờ.
     mau.pop(CHINH)
     for ten in [*mau, None]:
