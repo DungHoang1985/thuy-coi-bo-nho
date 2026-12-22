@@ -528,7 +528,10 @@ def hieu_luc(theo_muc):
 
 def _nhan_luc_xem(m, d, ch):
     """Dòng Đã chốt với nhãn theo kết quả kiểm nguồn LÚC NÀY (tệp và sổ giữ nguyên nhãn lúc ghi)."""
-    loi, canh = kiem_nguon_chot(m, ch, ch.hom_nay)
+    try:
+        loi, canh = kiem_nguon_chot(m, ch, ch.hom_nay)
+    except nc.LoiNho as e:  # tệp phiên hỏng: vẫn hiện các dòng khác
+        loi, canh = str(e), None
     nhan = NHAN_CHUA_RO if canh == nc.CHUA_RO else "CHƯA KIỂM LẠI ĐƯỢC NGUỒN" if loi or canh else "NGƯỜI DÙNG"
     return d.replace(f"[{m['bc']}]", f"[{nhan}]", 1) + (f"   ({loi or canh})" if loi or canh else "")
 

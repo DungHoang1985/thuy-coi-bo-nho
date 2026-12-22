@@ -175,14 +175,14 @@ def _loi_dang(m, doi):
 @pytest.mark.parametrize("muc", ["chot", "bac"])
 def test_suy_ra_trong_da_chot(m, muc, sai):
     _co_du(m)
-    tt = {"chot": ("- C-1 [NGƯỜI DÙNG]", "- C-1 [SUY RA]"), "bac": ("- B-1 ", "- B-1 [SUY RA] ")}[muc]
+    tt = {"chot": ("- C-1 [CHƯA RÕ NGƯỜI GÕ]", "- C-1 [SUY RA]"), "bac": ("- B-1 ", "- B-1 [SUY RA] ")}[muc]
     loi = _loi_dang(m, lambda d: d.replace(*tt) if d.startswith(tt[0]) else d)
     assert any("không được ở mục" in x for x in loi) != sai
 
 
 def test_chot_khong_nhan(m, sai):
     _co_du(m)
-    loi = _loi_dang(m, lambda d: d.replace(" [NGƯỜI DÙNG]", ""))
+    loi = _loi_dang(m, lambda d: d.replace(" [CHƯA RÕ NGƯỜI GÕ]", ""))
     assert any("sai dạng" in x for x in loi) != sai
 
 

@@ -196,10 +196,10 @@ Hồ sơ ở `<bot>/memory/ho-so/<du-an>--<viec>.md`, ghi CHỈ qua `cong-cu/ho_
 
 - Đã chốt chỉ nhận trích đoạn có nguồn kiểm được. Nguồn `phien:<khóa>`: trích ít nhất 4 từ và 16 ký tự, có NGUYÊN
   VĂN, LIỀN MẠCH (chỉ chuẩn hóa khoảng trắng và NFC) trong chữ thô của một tin vai người dùng ở ĐÚNG phiên đó, đọc
-  thẳng tệp phiên gốc. Tin mà trường cấu trúc nói rõ là máy thì bỏ. Hai mức:
-  - `[NGƯỜI DÙNG]`: tin của Claude Desktop có `origin=human`;
-  - `[CHƯA RÕ NGƯỜI GÕ]`: mọi tin khác (Orca, Telegram, CLI, Codex). Có thể là lời máy: cần chắc thì mở phiên. `kiem`
-    vẫn đạt, kèm một câu cảnh báo gộp cho mỗi hồ sơ.
+  thẳng tệp phiên gốc. Tin mà trường cấu trúc nói rõ là máy thì bỏ. Khớp thì dòng LUÔN mang nhãn
+  `[CHƯA RÕ NGƯỜI GÕ]`: tệp phiên chỉ nói ai gửi tin, không nói ai viết câu đó (có thể là lời máy hay đoạn dán), nên
+  cần chắc thì mở phiên. `kiem` vẫn đạt, kèm một câu cảnh báo gộp cho mỗi hồ sơ. `[NGƯỜI DÙNG]` chỉ còn cho nguồn
+  `hoi:` và GitHub bên dưới.
 
   Dòng cũ có thể mang nhãn `[NGƯỜI DÙNG]` dù chỉ ở mức chưa rõ: `xem` hiện nhãn theo kết quả kiểm lúc xem, tệp giữ
   nguyên. Không còn tệp phiên gốc thì báo «không kiểm lại được»: cảnh báo 2 ngày kể từ ngày trên dòng, quá hạn thì

@@ -11,7 +11,7 @@ thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 ## Trích đoạn làm chứng (PR #19) ngày 22/12/2026
 
 `ho_so.py kiem` từng báo «không có» cho trích đoạn có thật trong phiên Orca. Nay so trên chữ thô của tệp phiên gốc,
-hai mức người gõ và chưa rõ, xem phần chung 3 của `docs/THIET-KE-CHUNG-2-5.md`. Bản đầu của PR thử tách lời người
+khớp thì luôn là «chưa rõ người gõ», xem phần chung 3 của `docs/THIET-KE-CHUNG-2-5.md`. Bản đầu của PR thử tách lời người
 khỏi lời máy trong cùng một tin: đã bỏ vì kiểm mù vẫn tìm ra câu ghép được nhận. Kèm hai nợ nhẹ của `--kiem`:
 nhắc khi phiên Codex chưa lưu phần mới, không sập vì tên tệp không hợp lệ UTF-8.
 
