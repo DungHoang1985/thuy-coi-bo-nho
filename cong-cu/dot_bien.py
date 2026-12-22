@@ -15,6 +15,11 @@ GOC = pathlib.Path(__file__).resolve().parent.parent
 
 # (tệp, đoạn gốc, đoạn đột biến, -k chọn ca thường[, tệp phép thử; mặc định test_sua_kiem_mu.py])
 DOT_BIEN = [
+    ('goi.py', 'gio - mt >= 86400 * 10**9', 'True', 'tu_nhan_vang and moi', 'test_kho_drive.py'),
+    ('goi.py', 'truoc and 0 < truoc < gio', 'gio', 'tu_nhan_vang and mot', 'test_kho_drive.py'),
+    ('goi.py', 'min(TRAN_VANG, dang_theo // 4)', 'TRAN_VANG', 'tu_nhan_vang and ty_le', 'test_kho_drive.py'),
+    ('goi.py', 'min(TRAN_VANG, dang_theo // 4)', 'dang_theo // 4', 'tu_nhan_vang and tran', 'test_kho_drive.py'),
+    ('goi.py', 'or (k, n, sha) in cut or', 'or', 'tu_nhan_vang and nen_cut', 'test_kho_drive.py'),
     ('an_toan.py', 'if not TEN_TAM.fullmatch(os.path.basename(str(p))):', 'if False:', 'chan_xoa', 'test_kiem_toan.py'),
     ('an_toan.py', 'if tam in xong or not TEN_TAM.fullmatch(os.path.basename(tam)):', 'if False:', 'chan_don', 'test_kiem_toan.py'),
     ('an_toan.py', 'if (bam2, n2) != (bam, n):', 'if False:', 'doc_lai_dich', 'test_kiem_toan.py'),

@@ -31,6 +31,7 @@ except ImportError:  # không cài thêm gì: dùng lzma của thư viện chu�
 # đọc một gói có thể hỏng: lỗi tệp, tar, giải nén, JSON manifest
 _LOI_GOI = (OSError, ValueError, KeyError, TypeError, EOFError, tarfile.TarError, lzma.LZMAError) + _LOI_NEN
 
+TRAN_VANG = 120
 DANG_GHI_GIAY = 600  # tệp đổi gần hơn chừng này là đang ghi
 CHUP_LAI_BYTE = 1 << 20
 CHUP_LAI_GIAY = 2 * 3600
@@ -65,6 +66,8 @@ CREATE TABLE IF NOT EXISTS lich(goc TEXT, prompt TEXT, PRIMARY KEY(goc, prompt))
 CREATE TABLE IF NOT EXISTS cho(goc TEXT, khoa TEXT, n INTEGER, sha TEXT, ten TEXT, size INTEGER, mt INTEGER,
     tao INTEGER, luc INTEGER, PRIMARY KEY(goc,khoa,n,sha));
 CREATE TABLE IF NOT EXISTS xac_nhan(goc TEXT, luc_ns INTEGER, loai TEXT, khoa TEXT, sha TEXT, ly_do TEXT);
+CREATE TABLE IF NOT EXISTS quan_sat(goc TEXT, khoa TEXT, n INTEGER, sha TEXT, luc INTEGER,
+    truoc INTEGER, da_nhan INTEGER, PRIMARY KEY(goc,khoa));
 CREATE TABLE IF NOT EXISTS kho(goc TEXT PRIMARY KEY, thieu INTEGER);
 CREATE TABLE IF NOT EXISTS ton(goc TEXT, khoa TEXT, size INTEGER, mt INTEGER, PRIMARY KEY(goc,khoa));
 CREATE TABLE IF NOT EXISTS nen_cut(goc TEXT, khoa TEXT, n INTEGER, sha TEXT, PRIMARY KEY(goc,khoa,n,sha));
@@ -702,9 +705,26 @@ def _dong_goi(nguon, drive, lam_viec, lich, du_trong, du_trong_drive, luc, muc_n
         else:
             hop_le.append(muc)
     ds = hop_le
+    codex = [(k, st) for k, _, st in ds if k.startswith("codex/")]
+    cu = {k: (n, sha, gio, nhan) for k, n, sha, gio, nhan in dm._q(
+        "SELECT khoa,n,sha,luc,da_nhan FROM quan_sat WHERE goc=?")}
     with dm.db:
         dm.db.executemany("INSERT OR IGNORE INTO lich VALUES(?,?)", [(dm.goc, x) for x in lich])
+        # Thấy lại thì hết hiệu lực ngay, kể cả khi chụp lỗi hoặc máy tắt giữa lượt.
+        dm.db.executemany("INSERT OR REPLACE INTO quan_sat VALUES(?,?,NULL,NULL,NULL,NULL,0)",
+                          [(dm.goc, k) for k, _ in codex])
     _giu_nguon(dm, ds, lam, luc, du_trong, kq)
+    if codex and not kq["loi"]:
+        thay = dm.thay()
+        hang = []
+        for k, st in codex:
+            size, mt, n, sha, _ = thay[k]
+            if (size, mt) == (st.st_size, st.st_mtime_ns) and size == n and sha:
+                c = cu.get(k)
+                truoc = c[2] if c and not c[3] and c[:2] == (n, sha) else None
+                hang.append((dm.goc, k, n, sha, luc, truoc, 0))
+        with dm.db:
+            dm.db.executemany("INSERT OR REPLACE INTO quan_sat VALUES(?,?,?,?,?,?,?)", hang)
     _thu_hoi_mo_coi(lam_viec, dm, set(), kq, nho)  # sau khi chụp: so với bản chờ đã ghi nhận; không cần Drive
     if not Path(drive).parent.exists():
         kq["drive_vang"] = True
@@ -958,7 +978,7 @@ class Kho:
         for x in m["tep"]:
             self.muc[x["khoa"]][x["size"], x["sha256"]] = m.get("luc_ns", 0)
 
-    def doi_chieu(self, dm, nguon, hoan):
+    def doi_chieu(self, dm, nguon, hoan, tu_nhan=False):
         dc, thay = self.dc, dm.thay()
         if dm.lich() - self.lich:
             dc["lich_thieu"].append("còn lịch chưa có trong gói tốt")
@@ -1008,8 +1028,71 @@ class Kho:
                     p = dm.lam / ten
                     if k in xac_nhan and hoan[k] == (n, sha) and os.path.isfile(duong_dai(p)) and _dau_trung(p, n, sha):
                         dc["hoan_hop_le"].append(k)
+        dc["tu_xac_nhan_vang"] = 0
+        if dc["nguon_vang"]:
+            self.xet_vang(dm, nguon, thay, con, cut, tu_nhan)
         dc["day_du"] = not any(dc[k] for k in BAO_DONG)
         return dc
+
+    def xet_vang(self, dm, nguon, thay, con, cut, tu_nhan):
+        dc = self.dc
+        goc = [p for nhan, p, _ in nguon if nhan == "codex"]
+        if len(goc) != 1 or not os.path.isdir(duong_dai(goc[0])) or not any(
+                k.startswith("codex/") for k in con):
+            return
+        qs = {r[0]: r[1:] for r in dm._q(
+            "SELECT khoa,n,sha,luc,truoc,da_nhan FROM quan_sat WHERE goc=?")} if dm.co_bang("quan_sat") else {}
+        tep = dm.tep()
+        vang = set(dc["nguon_vang"])
+        muc = {(ten, x["khoa"]): (x, m.get("luc_ns", 0)) for ten, _, _, m in self.ds
+               if ten in self.tot for x in m["tep"] if x["khoa"] in vang}
+        moi = []
+        for k in sorted(vang):
+            size, mt, n, sha, luc = thay[k]
+            t = tep.get(k)
+            if (not k.startswith("codex/") or not t or size != n or t[:2] != (n, sha)
+                    or (k, n, sha) in cut or (t[4], k) not in muc):
+                continue
+            x, gio_goi = muc[t[4], k]
+            if (x["size"], x["sha256"]) != (n, sha):
+                continue
+            if k in qs:
+                so, bam, gio, truoc, nhan = qs[k]
+                if (so, bam) != (n, sha):
+                    continue
+            else:
+                # Danh mục đời cũ ghi giờ ISO. Chỉ dùng gói tạo TRƯỚC lần thấy đó.
+                if x["size_nguon"] != n or x["mtime_ns"] != mt or x["dang_ghi"]:
+                    continue
+                try:
+                    ngay = datetime.fromisoformat(luc)
+                    if ngay.tzinfo is None:
+                        continue
+                    gio = int(ngay.timestamp()) * 10**9
+                except (ValueError, TypeError, OverflowError, OSError):
+                    continue
+                truoc, nhan = gio_goi, 0
+            if not (truoc and 0 < truoc < gio <= time.time_ns() and gio - mt >= 86400 * 10**9):
+                continue
+            if nhan:
+                vang -= {k}
+            else:
+                moi.append((k, n, sha, gio, truoc, mt, t[4]))
+        dang_theo = sum(k.startswith("codex/") and (k not in qs or not qs[k][-1]) for k in thay)
+        hoan = set(dc["hoan_hop_le"])
+        loi = any(dc[b] for b in BAO_DONG if b not in ("nguon_vang", "cho", "chua_luu"))
+        if (tu_nhan and not loi and not (set(dc["cho"] + dc["chua_luu"]) - hoan)
+                and all(k.startswith("codex/") for k in vang)
+                and len(vang) <= min(TRAN_VANG, dang_theo // 4)):
+            for k, n, sha, gio, truoc, mt, ten in moi:
+                ly_do = json.dumps(dict(goi=ten, size=n, mtime_ns=mt, luc_ns=gio, truoc_ns=truoc))
+                dm.db.execute("INSERT INTO xac_nhan VALUES(?,?,?,?,?,?)",
+                              (dm.goc, time.time_ns(), "tu_vang", k, sha, ly_do))
+                dm.db.execute("INSERT OR REPLACE INTO quan_sat VALUES(?,?,?,?,?,?,1)",
+                              (dm.goc, k, n, sha, gio, truoc))
+                vang -= {k}
+            dc["tu_xac_nhan_vang"] = len(moi)
+        dc["nguon_vang"] = sorted(vang)
 
 
 def xac_nhan(nguon, drive, lam_viec, khoa, ly_do):
@@ -1042,8 +1125,12 @@ def _doc_kho(drive, lam_viec, nguon=(), hoan=None, da_doc=None):
         return kho
 
 
-def kiem(nguon, drive, lam_viec, hoan=None, da_doc=None):
-    dc = _doc_kho(drive, lam_viec, nguon, hoan, da_doc).dc
+def kiem(nguon, drive, lam_viec, hoan=None, da_doc=None, *, tu_nhan=False):
+    if tu_nhan:
+        with closing(DanhMuc(Path(lam_viec) / TEN_DANH_MUC, drive)) as dm, dm.db:
+            dc = Kho(dm, drive, da_doc=da_doc).doi_chieu(dm, nguon, hoan or {}, True)
+    else:
+        dc = _doc_kho(drive, lam_viec, nguon, hoan, da_doc).dc
     dc["tep_tam_tren_drive"] = [os.path.join(d, t) for d, _, ts in os.walk(duong_dai(drive)) for t in ts
                                 if TEN_TAM.fullmatch(t)]
     dc.update(ban_cu_tren_drive(drive))

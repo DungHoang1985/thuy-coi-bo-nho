@@ -69,6 +69,68 @@ def k(tmp_path):
                            nguon=nguon, chay=chay, thu_muc_goi=drive / "goi", tmp=tmp_path)
 
 
+@pytest.mark.parametrize("sai", [False, pytest.param(True, marks=sai_co_y, id="sai-co-y")])
+@pytest.mark.parametrize("ca", ["du", "cu", "bam", "duoi", "hong", "goc", "claude", "bot",
+                                "mot", "moi", "doi_co", "ty_le", "tran", "nen_cut", "loi_doc"])
+def test_tu_nhan_vang(k, ca, sai, monkeypatch):
+    nhan = ca if ca in ("claude", "bot") else "codex"
+    k.nguon[0] = (nhan, k.p.parent.parent, (".jsonl",))
+    key = nhan + "/a/s.jsonl"
+    gio = time.time_ns()
+    mt = gio - 3600 * 10**9 if ca == "moi" else T0
+    dat(k.p, b"{}\n", mt)
+    for i in range(7):
+        dat(k.p.with_name(f"m{i}.jsonl"), b"{}\n", T0)
+    assert not k.chay(bay_gio=time.time() - 60)["loi"]
+    if ca == "doi_co":
+        dat(k.p, b"{}\n{}\n", T0)
+    if ca != "mot":
+        assert not k.chay()["loi"]
+    k.p.unlink()
+    if ca == "goc":
+        k.p.parent.parent.rename(k.tmp / "khac")
+    if ca == "hong":
+        dat(k.thu_muc_goi / cac_goi(k)[0], b"x")
+    if ca in ("ty_le", "tran"):
+        k.p.with_name("m0.jsonl").unlink()
+        if ca == "ty_le":
+            k.p.with_name("m1.jsonl").unlink()
+        else:
+            assert goi.TRAN_VANG == 120
+            monkeypatch.setattr(goi, "TRAN_VANG", 1)
+    with sqlite3.connect(k.lv / goi.TEN_DANH_MUC) as db:
+        if ca == "cu":
+            db.execute("DELETE FROM quan_sat")
+            ngay = goi.datetime.now(goi.VN)
+            db.execute("UPDATE thay SET luc=? WHERE khoa=?", (ngay.isoformat(), key))
+        if ca == "bam":
+            db.execute("UPDATE thay SET sha256=? WHERE khoa=?", ("0" * 64, key))
+        if ca == "duoi":
+            db.execute("UPDATE thay SET size=size+1 WHERE khoa=?", (key,))
+        if ca == "nen_cut":
+            db.execute("INSERT INTO nen_cut SELECT goc,khoa,n,sha256 FROM thay WHERE khoa=?", (key,))
+        if ca == "loi_doc":
+            db.execute("UPDATE quan_sat SET luc=NULL,truoc=NULL WHERE khoa=?", (key,))
+    db.close()
+    assert key in kiem(k)["nguon_vang"]
+    dc = kiem(k, tu_nhan=True)
+    dung = ca in ("du", "cu")
+    assert dc["tu_xac_nhan_vang"] == int(dung)
+    assert dc["day_du"] == dung
+    assert (key not in kiem(k)["nguon_vang"]) == dung
+    if dung:
+        assert kiem(k, tu_nhan=True)["tu_xac_nhan_vang"] == 0
+        with sqlite3.connect(k.lv / goi.TEN_DANH_MUC) as db:
+            row, = db.execute("SELECT khoa,sha,luc_ns,ly_do FROM xac_nhan WHERE loai='tu_vang'")
+            assert row[0] == key and len(row[1]) == 64 and row[2] and json.loads(row[3])["size"] == 3
+        db.close()
+        dat(k.p, b"{}\n", T0)
+        assert not k.chay()["loi"]
+        k.p.unlink()
+        assert key in kiem(k, tu_nhan=True)["nguon_vang"]
+    assert (key not in dc["nguon_vang"]) == (dung != sai)
+
+
 def cac_goi(k):
     return sorted(x.name for x in k.thu_muc_goi.glob("*.tar.*"))
 
@@ -1902,7 +1964,7 @@ fullmatch get getmember ghi_goi glob group groupdict groups hexdigest hieu_luc i
 is_file is_relative_to isfile isoformat isprintable items iterdir join keys lich ljust lower lstrip match
 mkdir parse_args partition phan_tich pop randbytes read read_bytes read_text readinto relative_to
 resolve rfind rpartition rsplit rstrip search seek setdefault sort split splitlines start startswith
-stat strftime strip sub tep thay them timestamp total_seconds update values weekday with_name with_suffix xong
+stat strftime strip sub tep thay them timestamp total_seconds update values weekday with_name with_suffix xong xet_vang
 """.split())
 _THUOC_TINH = set("""
 chi_nguoi_dung filename kiem_mang ma st_birthtime_ns st_file_attributes

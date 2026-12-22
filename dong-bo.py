@@ -190,7 +190,8 @@ def _chay(ch, a, phien):
             _ghi_trang_thai(ch, kq, loi)
             return 2
         hoan = kq.pop("phien_hoan", {})
-        dc = goi.kiem(ch.nguon, ch.drive, ch.lam_viec, hoan, da_doc)
+        dc = goi.kiem(ch.nguon, ch.drive, ch.lam_viec, hoan, da_doc, tu_nhan=not loi)
+        kq["tu_xac_nhan_vang"] = dc["tu_xac_nhan_vang"]
         hoan = set(dc["hoan_hop_le"])
         for k in BAO_DONG:
             muc = [x for x in dc[k] if k not in ("cho", "chua_luu") or x not in hoan]
