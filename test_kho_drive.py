@@ -212,7 +212,7 @@ def test_codex_vang_khong_bao_gio_du(cx, ca, sai, monkeypatch):
         assert any("khóa giả" in x for x in chong[0])
         cx.p.unlink()
     elif ca == "them_truoc_kiem":
-        assert cx.chep(lambda: dat(cx.p, moi)) == (1, "chua_du", False)
+        assert cx.chep(lambda: dat(cx.p, moi)) == (0, "chua_du", False)  # phiên đang ghi: lượt sau chép nốt
         cx.p.unlink()
     elif ca == "chi_kiem_thay":
         dat(cx.p, moi)
@@ -1996,6 +1996,7 @@ CHO_PHEP = {
     "cong-cu/do_dung_luong.py": {
         "do.dem_chup": ["gán lại:that"],
         **{ham: ["open:ab@tep.open", "os.utime@(tep,"] for ham in ("_do", "do_nghi")}},
+    "cong-cu/kiem_hang_ngay.py": {"_chay": ["subprocess.run@(lenh, stdout=f"], "luot.buoc": ["gán lại:chay"]},
     "cong-cu/kiem_tang_them.py": {"main": ["subprocess.run@dong-bo.py"]},
     "cong-cu/kiem_rieng_tu.py": {"quet": ["subprocess.run@ls-files"], "git": ["subprocess.run@['git', *args]"]},  # chỉ đọc danh sách tệp git
     # Chỉ ghi bản sao trong thư mục tạm của chính nó (tam / ...), không đụng tệp của kho.
@@ -2082,7 +2083,7 @@ tempfile.TemporaryDirectory tempfile.mkdtemp ten_bi_loai ten_la ten_manifest tep
 theo_ngay thong_tin tieu_de tieu_de_luu tim time.monotonic time.perf_counter time.sleep time.time time.time_ns trich
 truoc_day tuple type types.SimpleNamespace unicodedata.category unicodedata.normalize utc uuid.uuid4
 van_ban_mang xac_minh zip
-_chu_tho _khoi_chu _lay _nhan_luc_xem _tin_tho chi_muc._LA_USER.search chi_muc._cac_dong chi_muc._json nho_chung.gom_canh dat_ket_luan goi.dat_ket_luan _sach_unicode _tiep co_du_lieu_rieng _bo_tien_to _chuan_duong _ten_loi_utf8 bo_do
+_bam_neu_yen _doc_json buoc ghi luot tempfile.TemporaryFile xem_nhip xet_dong_bo _chu_tho _khoi_chu _lay _nhan_luc_xem _tin_tho chi_muc._LA_USER.search chi_muc._cac_dong chi_muc._json nho_chung.gom_canh dat_ket_luan goi.dat_ket_luan _sach_unicode _tiep co_du_lieu_rieng _bo_tien_to _chuan_duong _ten_loi_utf8 bo_do
 """.split())
 _PHUONG_THUC = set("""
 __init__ __new__ _ghi _nhap_cu _q add add_argument add_mutually_exclusive_group add_parser add_subparsers

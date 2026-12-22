@@ -54,7 +54,25 @@ hết chỗ ổ. Mục tiêu an toàn:
 |---|---|---|
 | `du` | true | Mọi thứ danh mục yêu cầu đều có trong gói đã kiểm. |
 | `du_tru_codex_vang` | false | Đủ, trừ `codex_vang` phiên Codex không còn trên máy. Bản lưu gần nhất vẫn còn trong gói; phần ghi sau đó (nếu có) thì không biết. Không phải báo động. |
-| `chua_du` | false | Còn báo động, lỗi hoặc phần chờ. Mã 1, trừ lượt chép chỉ hoãn phần nối trong ngưỡng. |
+| `chua_du` | false | Còn báo động, lỗi hoặc phần chờ. Mã 1, trừ lượt chép chỉ còn phần lượt sau chép nốt (`cho_luot_sau`): hoãn trong ngưỡng, hoặc phiên đang chạy ghi thêm sau lúc chụp mà phần đầu vẫn đúng bản đã giữ. |
+
+`trang-thai.json` ghi `bao_dong` là danh sách đầy đủ `loại: khóa`, và `ma_luot` là chuỗi bên gọi truyền qua
+`--ma-luot`. Bên gọi chỉ tin kết luận mang đúng mã lượt vừa chạy.
+
+### Lượt hằng ngày
+
+`cong-cu/kiem_hang_ngay.py --bot <thư mục bot>` chạy dong-bo, chep_nho, rồi `ho_so.py kiem`, `bai_hoc.py kiem`,
+`goi_nho.py co`. Mã 10 là đạt, chỉ trả sau khi đã ghi dấu «dat» của đúng lượt đó vào `kiem-hang-ngay.json` ở thư mục
+làm việc; 11 là hỏng; mã khác là script sập hay bị giết. Lượt sau thấy dấu «dang_chay» thì báo lượt trước đã chết.
+`--xem-nhip` trả 10 khi lượt gần nhất đạt trong 26 giờ qua, để một lịch khác hỏi.
+
+Lịch Orca coi mã 0 của precheck là «gọi AI», mã khác là «bỏ qua». `cong-cu/lich/sao_luu_hang_ngay.py` đổi mã: chỉ
+thoát 1 khi nhận đúng 10, mọi đường khác thoát 0. Cài bằng cách chép đè tệp đang dùng trong `theo-doi/`, từ gốc kho:
+
+    cp <theo-doi>/sao_luu_hang_ngay.py <theo-doi>/sao_luu_hang_ngay.py.bak && cp cong-cu/lich/sao_luu_hang_ngay.py <theo-doi>/
+
+Giới hạn: mất chính tệp đó, mất Python hay lịch bị Orca giết thì precheck không báo được. Cần một lịch khác gọi
+`--xem-nhip`.
 
     python -I -X utf8 tra.py --tu 'từ khóa' [--so 10]   # xếp phiên theo số lần nhắc
     python -I -X utf8 tra.py --ngay hom-qua             # hom-nay | tuan-truoc | 2026-12-18 | 2026-12-15..2026-12-18

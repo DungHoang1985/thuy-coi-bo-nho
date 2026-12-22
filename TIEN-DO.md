@@ -8,6 +8,17 @@ Kỹ năng nên gọi: update-config (việc 4), thuy-coi-bo-nho-chay-luot, thuy
 orca-cli, skill-creator (sửa skill), lap-pdx-skill (đề xuất skill dùng chung), security-review (trước khi đẩy
 thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
 
+## Lớp báo động hằng ngày ngày 22/12/2026
+
+Từ `f4cfcbd`, sửa theo kiểm toán: dong-bo sập mà lịch vẫn báo đạt, script sập thì im lặng, phiên đang ghi bị báo mất
+dữ liệu, sổ bài học và cỡ MEMORY.md không ai kiểm hằng ngày. Xem README mục «Lượt hằng ngày». Sau khi gộp phải thay
+script của lịch và cho một lịch khác gọi `--xem-nhip`. Nợ (mức VỪA):
+
+- «Đủ» chỉ nói bản trên ổ Drive cục bộ, chưa nói đã lên mây. Hướng: đọc luồng phụ `user.drive.md5`, phải thử với tệp đang chờ tải.
+- Nguồn bị cắt: khôi phục trả bản mới nhất là bản cụt mà không liệt kê bản dài hơn ở gói cũ; `nguon_lech` không có lệnh xác nhận.
+- Gói nhớ (`chep_nho`) hỏng sau khi chép thì lượt sau không băm lại; chưa có lệnh khôi phục gói nhớ.
+- Danh mục `danh-muc-2.db` chưa có bản sao ngoài ổ làm việc.
+
 ## Trích đoạn làm chứng (PR #19) ngày 22/12/2026
 
 `ho_so.py kiem` từng báo «không có» cho trích đoạn có thật trong phiên Orca. Nay so trên chữ thô của tệp phiên gốc,

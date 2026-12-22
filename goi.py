@@ -17,7 +17,7 @@ from types import SimpleNamespace
 from pathlib import Path
 
 import chi_muc
-from an_toan import (DUOI_TAM, LoiChep, NhatKyTam, TEN_TAM, TIEN_TO_TAM, _bam_tep, _doi_ten_khong_de, _thuc,
+from an_toan import (DUOI_TAM, DangDoi, LoiChep, NhatKyTam, TEN_TAM, TIEN_TO_TAM, _bam_tep, _doi_ten_khong_de, _thuc,
                      _xoa_tam, bam_on_dinh, khoa_mot_ban, kiem_doi_ten, kiem_lien_ket, kiem_tach_roi, tao_moi)
 from chung import BAN_LUU, DOAN_NOI_CU, VN, duong_dai
 
@@ -609,6 +609,14 @@ def dong_goi(nguon, drive, lam_viec, lich=(), bao=None, du_trong=5 * 10**9, du_t
     return kq
 
 
+def _bam_neu_yen(p):
+    """bam_on_dinh, hoặc (None, 0, None) khi tệp đổi đúng lúc đọc: phiên đang ghi, để chup() lo."""
+    try:
+        return bam_on_dinh(p)
+    except DangDoi:
+        return None, 0, None
+
+
 def _giu_nguon(dm, ds, lam, luc, du_trong, kq, bat_buoc=()):
     """Chụp trước khi đụng Drive. Tệp chờ nằm ngoài mẫu dọn tạm của lam/."""
     cu, da = dm.thay(), dm.tep()
@@ -623,16 +631,16 @@ def _giu_nguon(dm, ds, lam, luc, du_trong, kq, bat_buoc=()):
         try:
             # Không ghi lại 6 GiB bản đã lưu mỗi lượt. Stat không bao giờ thay được băm.
             if cho[k] and c and c[0] == st.st_size and c[2] == c[0]:
-                sha, n, st = bam_on_dinh(p)
+                sha, n, _ = _bam_neu_yen(p)
                 if (n, sha) == c[2:4] and any(
                         row[1:3] == (n, sha) and os.path.isfile(q := duong_dai(os.path.join(lam, row[3])))
                         and _dau_trung(q, n, sha) for row in cho[k]):
                     continue
             if t and t[4] not in bat_buoc and st.st_size == t[0] and c and c[0] <= st.st_size and \
                     c[2:4] in ((None, None), t[:2]):
-                sha, n, st = bam_on_dinh(p)
+                sha, n, yen = _bam_neu_yen(p)
                 if (n, sha) == t[:2]:
-                    mt = st.st_mtime_ns
+                    mt = yen.st_mtime_ns
                     if c[:4] != (n, mt, n, sha) or t[5]:
                         with dm.db:
                             dm.db.execute("UPDATE thay SET size=?,mtime_ns=?,n=?,sha256=? WHERE goc=? AND khoa=?",
@@ -891,7 +899,7 @@ class Kho:
     """Tập bằng chứng dùng chung. Chỉ gói đã so băm toàn vẹn mới được trừ khỏi nghĩa vụ."""
 
     def __init__(self, dm, drive, luot=None, nhat_ky=None, lam=None, da_doc=None):
-        self.dc = dc = {k: [] for k in BAO_DONG + ("chua_co_dong", "codex_vang")}
+        self.dc = dc = {k: [] for k in BAO_DONG + ("chua_co_dong", "codex_vang", "ghi_them_sau_chup")}
         self.muc, self.lich, self.tot, self.ds = defaultdict(dict), set(), set(), []
         goi, dc["manifest_le"] = cac_goi_tren_drive(drive)
         dc["tep_la"] = tep_la_tren_drive(drive)
@@ -975,8 +983,15 @@ class Kho:
         for x in m["tep"]:
             self.muc[x["khoa"]][x["size"], x["sha256"]] = m.get("luc_ns", 0)
 
-    def doi_chieu(self, dm, nguon, hoan):
+    def doi_chieu(self, dm, nguon, hoan=None):
+        """hoan: {khóa: (cỡ, băm)} các bản lượt chép NÀY hoãn đưa lên; None khi không nằm trong lượt chép.
+
+        Trong lượt chép, phiên đang chạy vẫn ghi giữa lúc chụp và lúc kiểm. Nguồn dài thêm mà phần đầu đúng bản đã
+        chụp và bản đó đã giữ chắc (trong gói tốt hay hoãn hợp lệ), hoặc tệp chưa có lúc chụp, vào nhóm
+        ghi_them_sau_chup: không phải báo động nhưng chưa đủ, lượt sau chép nốt. Nguồn ngắn đi hay đổi phần đầu vẫn là
+        nguon_lech. Ngoài lượt chép thì phần chưa lưu luôn là báo động."""
         dc, thay = self.dc, dm.thay()
+        chep, hoan = hoan is not None, hoan or {}
         if dm.lich() - self.lich:
             dc["lich_thieu"].append("còn lịch chưa có trong gói tốt")
         con, xac_nhan = set(), set()
@@ -985,11 +1000,19 @@ class Kho:
         for k, p, _ in chi_muc.liet_ke(nguon, loi=dc["loi_duyet"]):
             con.add(k)
             try:
-                sha, n, _ = bam_on_dinh(p)
+                sha, n, _ = _bam_neu_yen(p) if chep else bam_on_dinh(p)
+                if sha is None:
+                    n = os.stat(duong_dai(p)).st_size
                 c = thay.get(k)
                 if c and (n < c[0] or (c[3] is not None and sha != c[3] and
                                        not _dau_trung(duong_dai(p), c[2], c[3]))):
                     dc["nguon_lech"].append(k)
+                elif chep and (c is None or (n, sha) != c[2:4] and c[3] and
+                               (c[2:4] in self.muc[k] or hoan.get(k) == c[2:4])):
+                    dc["ghi_them_sau_chup"].append(k)
+                    if hoan.get(k):
+                        xac_nhan.add(k)
+                    continue
                 if (k, n, sha) in cut:
                     dc["nen_cut"].append(k)
                 if hoan.get(k) == (n, sha):
@@ -1001,6 +1024,8 @@ class Kho:
             except OSError as e:
                 dc["loi_duyet"].append(f"{k}: {e}")
         for k, (size, _, n, sha, _) in thay.items():
+            if k in dc["ghi_them_sau_chup"]:
+                continue
             if (n, sha) not in self.muc[k]:
                 if k not in con:
                     dc["mat_chua_luu"].append(k)
@@ -1030,7 +1055,7 @@ class Kho:
                     p = dm.lam / ten
                     if k in xac_nhan and hoan[k] == (n, sha) and os.path.isfile(duong_dai(p)) and _dau_trung(p, n, sha):
                         dc["hoan_hop_le"].append(k)
-        dat_ket_luan(dc, any(dc[k] for k in BAO_DONG))
+        dat_ket_luan(dc, any(dc[k] for k in BAO_DONG + ("ghi_them_sau_chup",)))
         return dc
 
 
@@ -1040,7 +1065,7 @@ def xac_nhan(nguon, drive, lam_viec, khoa, ly_do):
         raise ValueError("Cần lý do và danh mục đã nhận gói")
     with closing(DanhMuc(Path(lam_viec) / TEN_DANH_MUC, drive)) as dm, dm.db:
         kho = Kho(dm, drive)
-        dc = kho.doi_chieu(dm, nguon, {})
+        dc = kho.doi_chieu(dm, nguon)
         if any(dc[t] for t in BAO_DONG if t not in ("danh_muc_trong", "nguon_vang")):
             raise ValueError("Còn báo động khác, chưa thể xác nhận")
         if khoa is None:
@@ -1060,7 +1085,7 @@ def _doc_kho(drive, lam_viec, nguon=(), hoan=None, da_doc=None):
     with closing(DanhMuc(os.path.join(str(lam_viec), TEN_DANH_MUC) if lam_viec else None,
                         drive, chi_doc=True)) as dm:
         kho = Kho(dm, drive, da_doc=da_doc)
-        kho.doi_chieu(dm, nguon, {} if hoan is None else hoan)
+        kho.doi_chieu(dm, nguon, hoan)
         return kho
 
 

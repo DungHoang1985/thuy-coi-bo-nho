@@ -84,7 +84,7 @@ def main():
     for line in r.stdout.splitlines()[-6:]:
         if line[9:].startswith('{"'):
             q = json.loads(line[9:])
-            print({k: q.get(k) for k in ("goi", "tep_vao_goi", "goi_byte", "byte_cho", "day_du", "trang_thai", "codex_vang", "giay")})
+            print({k: q.get(k) for k in ("goi", "tep_vao_goi", "goi_byte", "byte_cho", "day_du", "trang_thai", "codex_vang", "cho_luot_sau", "giay")})
         elif r.returncode:
             print(line[:150])
     return 1 if mat or doi or la else r.returncode
