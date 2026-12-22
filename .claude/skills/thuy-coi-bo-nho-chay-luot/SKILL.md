@@ -25,7 +25,7 @@ Lượt chép và dựng lại đọc nhiều GB: trên máy chủ dự án, ch�
 
 | Mã | Nghĩa | Làm gì |
 |---|---|---|
-| 0 | Thành công | Với chép: xem `day_du` trong `trang-thai.json`. `day_du=False` mà mã 0 là đang hoãn phần nối trong ngưỡng (đọc `byte_cho`, `tuoi_cho_giay`); bình thường, lượt sau đưa lên. |
+| 0 | Thành công | Xem `trang_thai` (chép: trong `trang-thai.json`; kiểm: dòng JSON in ra). `du`: đủ. `du_tru_codex_vang`: đủ trừ `codex_vang` phiên Codex không còn trên máy, `day_du=False`, không phải lỗi; báo nguyên câu `ket_luan`, KHÔNG nói «đã lưu đủ». `chua_du` mà mã 0 là đang hoãn phần nối trong ngưỡng (đọc `byte_cho`, `tuoi_cho_giay`); bình thường, lượt sau đưa lên. |
 | 1 | Lỗi hoặc chưa đủ | Đọc `loi` trong `trang-thai.json` hay dòng báo động của `--kiem`. Xem bảng báo động dưới. |
 | 2 | Sai cấu hình, đối số, hay Drive vắng | Kiểm ổ G: đã gắn chưa (Google Drive for desktop đang chạy), biến môi trường, đối số. Chép vẫn đã ghi nhận nguồn. |
 | 3 | Lượt khác đang giữ khóa | Chờ lượt kia xong. KHÔNG xóa tệp `.khoa` bằng tay khi chưa chắc không có tiến trình `dong-bo.py` nào chạy. |
@@ -42,6 +42,8 @@ tệp trên Drive, trong `lam/`, hay danh mục `danh-muc-2.db`. Làm theo thứ
    chạy `--chep` để đưa bản chờ lên Drive, rồi `--khoi-phuc` ra tệp mới để người dùng xem.
 3. Gói thiếu hay hỏng SHA-256: kiểm ứng dụng Google Drive đã đồng bộ xong chưa (gói có thể chưa tải về máy).
    Không tạo lại gói bằng tay.
+   `nguon_vang` của khóa `codex/` nghĩa là mất cả thư mục gốc Codex, bản lưu không còn trong gói tốt, hoặc tệp
+   nén cụt. Không tự chạy `--xac-nhan-vang`: đó là quyết định của người dùng.
 4. Danh mục trống hay mất khi Drive có gói: DỪNG, sao lưu thư mục làm việc, báo người dùng. Nhận lại gói cứu
    được dữ liệu nhưng không chứng minh đủ lịch sử.
 5. Còn báo động sau bước 1: báo người dùng nguyên văn dòng báo động và mã thoát; đề xuất bước, không tự làm
@@ -54,5 +56,5 @@ nói rõ giới hạn này nếu người dùng hỏi về an toàn dữ liệu.
 
 ## Báo kết quả
 
-Một đoạn ngắn: lệnh đã chạy, mã thoát, `day_du`, số tệp vào gói / tên gói, `byte_cho` nếu có, báo động nếu có.
+Một đoạn ngắn: lệnh đã chạy, mã thoát, `trang_thai` (kèm `codex_vang` nếu khác 0), số tệp vào gói / tên gói, `byte_cho` nếu có, báo động nếu có.
 Không dán nguyên `trang-thai.json` hay log vào hội thoại; trích các khóa cần thiết bằng script.

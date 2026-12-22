@@ -8,7 +8,7 @@ for desktop, kiểm đủ, khôi phục từng phiên, và tra lại lời ngư�
 
 | Muốn | Lệnh | Xong khi |
 |---|---|---|
-| Chép lên Drive + cập nhật chỉ mục | `python -I -X utf8 dong-bo.py` | mã 0 (xem `day_du` trong `trang-thai.json`) |
+| Chép lên Drive + cập nhật chỉ mục | `python -I -X utf8 dong-bo.py` | mã 0 (xem `trang_thai` và `day_du` trong `trang-thai.json`) |
 | Kiểm Drive có đủ chưa (chỉ đọc) | `python -I -X utf8 dong-bo.py --kiem` | mã 0; mã 1 là có báo động |
 | Lấy lại một phiên | `python -I -X utf8 dong-bo.py --khoi-phuc <mã phiên> --ra <tệp mới>` | mã 0; mã 4 là có thể chưa mới nhất |
 | Dựng lại chỉ mục chỉ từ Drive | `python -I -X utf8 dong-bo.py --dung-lai-chi-muc --ra <tệp .db mới>` | mã 0 |
@@ -42,11 +42,19 @@ hết chỗ ổ. Mục tiêu an toàn:
 
 | Mã ra | Ý nghĩa |
 |---|---|
-| 0 | Lệnh thành công. Riêng chép được hoãn phần nối đã kiểm bền trên D trong ngưỡng. Khi đó `day_du=False`, xem `byte_cho` và `tuoi_cho_giay` trong `trang-thai.json`. |
+| 0 | Lệnh thành công. Riêng chép được hoãn phần nối đã kiểm bền trên D trong ngưỡng. Khi đó `day_du=False`, xem `byte_cho` và `tuoi_cho_giay` trong `trang-thai.json`. Chép, kiểm và dựng lại cũng trả 0 khi `trang_thai` là `du_tru_codex_vang` (bảng dưới), lúc đó `day_du=False`. |
 | 1 | Có lỗi hoặc chưa đủ. Kiểm và dựng báo cả dữ liệu đang chờ. Lỗi ghi tệp khôi phục dừng ngay. |
 | 2 | Sai cấu hình, đối số hoặc Drive vắng. Lệnh chép vẫn ghi nhận nguồn trước khi báo Drive vắng. |
 | 3 | Lượt khác giữ khóa đồng bộ. |
 | 4 | Đã xuất tệp khôi phục, còn cảnh báo về tính đầy đủ hoặc thứ tự phiên bản. |
+
+`trang_thai` do chép, kiểm và dựng lại in ra, kèm câu `ket_luan` cho người đọc:
+
+| `trang_thai` | `day_du` | Ý nghĩa |
+|---|---|---|
+| `du` | true | Mọi thứ danh mục yêu cầu đều có trong gói đã kiểm. |
+| `du_tru_codex_vang` | false | Đủ, trừ `codex_vang` phiên Codex không còn trên máy. Bản lưu gần nhất vẫn còn trong gói; phần ghi sau đó (nếu có) thì không biết. Không phải báo động. |
+| `chua_du` | false | Còn báo động, lỗi hoặc phần chờ. Mã 1, trừ lượt chép chỉ hoãn phần nối trong ngưỡng. |
 
     python -I -X utf8 tra.py --tu 'từ khóa' [--so 10]   # xếp phiên theo số lần nhắc
     python -I -X utf8 tra.py --ngay hom-qua             # hom-nay | tuan-truoc | 2026-12-18 | 2026-12-15..2026-12-18
@@ -88,7 +96,8 @@ Thiếu bản ngoài thì lượt chép tạo bù từ gói tốt. Bản ngoài 
   Tên lạ trong `goi/` (bản sao xung đột của Drive kiểu «… (1).tar.zst») báo `tep_la`. Chỉ thay bản chờ
   bằng bản đã ghi xuống đĩa, đọc lại, khớp tiền tố và ghi nhận trong giao dịch SQLite. Khi nguồn mất,
   chạy lại `--chep` để đưa bản chờ lên Drive rồi khôi phục. Phiên cụt, đổi tiền tố hoặc vắng vẫn báo
-  động dù phiên bản trước đã có trong gói. Nếu nguồn vắng, kiểm tra cả trường hợp ứng dụng tự dọn.
+  động dù phiên bản trước đã có trong gói. Riêng phiên `codex/` vắng mà bản lưu gần nhất còn trong gói tốt
+  thì vào nhóm `codex_vang`, không báo động nhưng cũng không tính là đủ.
 - Mỗi lượt tạo tối đa một gói tự đứng. Lưu ngay dòng đầu. Phiên nối đúng tiền tố được hoãn khi
   thêm dưới 1 MiB và gói gần nhất chưa đủ 2 giờ, nếu còn đang ghi hoặc phần nối chỉ bằng tối đa 1%
   bản trong gói. Khi tệp yên 10 phút và phần nối lớn hơn 1%, chép ngay ở lượt kế. Khoảng mất: phần
@@ -319,7 +328,8 @@ hai loại dưới đây, xử lý lỗi trước. Mã trả về phản ánh l�
   mất cả trên Drive lẫn trong danh mục mới nếu không còn dấu vết.
 - Với `nguon_vang`, dùng `python dong-bo.py --xac-nhan-vang KHOA --ly-do "lý do lưu trữ"`
   cho từng khóa báo vắng sau khi kiểm tra. Chỉ áp dụng cho bản có cùng băm đã lưu.
-  Mất gói, thiếu phần đuôi hay phiên bản mới vẫn báo.
+  Mất gói, thiếu phần đuôi hay phiên bản mới vẫn báo. Lệnh này cũng dùng được cho khóa trong `codex_vang`;
+  công cụ không bao giờ tự xác nhận thay. Chi tiết: `docs/THIET-KE-NGUON-VANG.md`.
 
 ## Quét riêng tư trước khi đẩy
 

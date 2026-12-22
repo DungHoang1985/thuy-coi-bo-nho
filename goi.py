@@ -866,6 +866,23 @@ XU_LY_TAY = {
 }
 
 
+# Kết luận về kho: ba trạng thái. Chỉ DU mới là day_du=True.
+DU, DU_TRU_CODEX_VANG, CHUA_DU = "du", "du_tru_codex_vang", "chua_du"
+
+
+def dat_ket_luan(kq, thieu):
+    """Ghi trang_thai, day_du và ket_luan (câu cho người đọc) vào kq từ một chỗ. Phiên codex/ đã vắng không bao
+    giờ được tính là «đã lưu đủ»: không biết nó có ghi thêm sau bản lưu gần nhất hay không."""
+    n = len(kq["codex_vang"])
+    kq["trang_thai"] = CHUA_DU if thieu else DU_TRU_CODEX_VANG if n else DU
+    kq["day_du"] = kq["trang_thai"] == DU
+    kq["ket_luan"] = {
+        DU: "Đủ",
+        DU_TRU_CODEX_VANG: f"Đủ, trừ {n} phiên Codex không còn trên máy; bản lưu gần nhất vẫn còn, "
+                           "phần ghi sau đó (nếu có) thì không biết",
+        CHUA_DU: "Chưa đủ: còn phần chờ, báo động hoặc lỗi"}[kq["trang_thai"]]
+
+
 def _dau_tep(st):
     return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
 
@@ -874,7 +891,7 @@ class Kho:
     """Tập bằng chứng dùng chung. Chỉ gói đã so băm toàn vẹn mới được trừ khỏi nghĩa vụ."""
 
     def __init__(self, dm, drive, luot=None, nhat_ky=None, lam=None, da_doc=None):
-        self.dc = dc = {k: [] for k in BAO_DONG + ("chua_co_dong",)}
+        self.dc = dc = {k: [] for k in BAO_DONG + ("chua_co_dong", "codex_vang")}
         self.muc, self.lich, self.tot, self.ds = defaultdict(dict), set(), set(), []
         goi, dc["manifest_le"] = cac_goi_tren_drive(drive)
         dc["tep_la"] = tep_la_tren_drive(drive)
@@ -994,7 +1011,12 @@ class Kho:
         if nguon:
             da_nhan = set(dm._q("SELECT khoa,sha FROM xac_nhan WHERE goc=? AND loai='vang'")) \
                 if dm.co_bang("xac_nhan") else set()
-            dc["nguon_vang"] = sorted(k for k in thay.keys() - con if (k, thay[k][3]) not in da_nhan)
+            con_codex = any(k.startswith("codex/") for k in con)  # mất cả gốc thì không phải ứng dụng tự dọn
+            for k in sorted(k for k in thay.keys() - con if (k, thay[k][3]) not in da_nhan):
+                n, sha = thay[k][2:4]
+                rieng = (k.startswith("codex/") and con_codex and (n, sha) in self.muc[k]
+                         and (k, n, sha) not in cut)
+                dc["codex_vang" if rieng else "nguon_vang"].append(k)
         dc["hoan_hop_le"] = []
         if dm.co_bang("cho"):
             # Tệp chờ không còn hàng nào trỏ tới (mọi gốc): lượt chép chỉ thu hồi khi danh mục đáng tin.
@@ -1008,7 +1030,7 @@ class Kho:
                     p = dm.lam / ten
                     if k in xac_nhan and hoan[k] == (n, sha) and os.path.isfile(duong_dai(p)) and _dau_trung(p, n, sha):
                         dc["hoan_hop_le"].append(k)
-        dc["day_du"] = not any(dc[k] for k in BAO_DONG)
+        dat_ket_luan(dc, any(dc[k] for k in BAO_DONG))
         return dc
 
 
@@ -1027,7 +1049,7 @@ def xac_nhan(nguon, drive, lam_viec, khoa, ly_do):
             dm.db.execute("UPDATE kho SET thieu=0 WHERE goc=?", (dm.goc,))
             loai, sha = "lich_su", json.dumps(sorted(kho.tot))
         else:
-            if khoa not in dc["nguon_vang"] or dc["danh_muc_trong"]:
+            if khoa not in dc["nguon_vang"] + dc["codex_vang"] or dc["danh_muc_trong"]:
                 raise ValueError("Cần nguồn đang vắng và danh mục đáng tin")
             loai, sha = "vang", dm.thay()[khoa][3]
         dm.db.execute("INSERT INTO xac_nhan VALUES(?,?,?,?,?,?)",
@@ -1117,6 +1139,8 @@ def khoi_phuc(drive, mau, ra, ten_goi=None, lam_viec=None, nguon=()):
             return 1, f"LỖI ĐẦU RA khi đổi tên thành {ra}: {e}"
         if kho.dc["goi_thieu"]:
             lui.append("có gói đang vắng")
+        if khoa in kho.dc["codex_vang"]:
+            lui.append("phiên không còn trên máy, phần ghi sau bản lưu gần nhất (nếu có) thì không biết")
         if lui:  # đã ghi ra, nhưng có thể không phải bản mới nhất / gói có lỗi: mã riêng, khác 0
             return 4, (f"đã khôi phục {khoa} ({x['size']} byte, sha256 khớp) từ {ten} ra {ra}; CẢNH BÁO, có thể "
                        f"không phải bản mới nhất: {'; '.join(lui)}")
@@ -1216,5 +1240,6 @@ def dung_lai_chi_muc(drive, lam_viec, ra_db, nguon_mau, bao=None, du_phong=None)
     kq["can_thu_lai"] += kq["loi_doc"] + kq["goi_loi"]
     if not kq["goi"]:
         kq["can_thu_lai"].append("không có gói nào đọc được trên Drive (Drive chưa đồng bộ, hay sai thư mục?)")
-    kq["day_du"] = not kq["can_thu_lai"] and not kq["can_xu_ly_tay"]
+    kq["codex_vang"] = kho.dc["codex_vang"]
+    dat_ket_luan(kq, kq["can_thu_lai"] or kq["can_xu_ly_tay"])
     return kq

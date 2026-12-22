@@ -69,6 +69,197 @@ def k(tmp_path):
                            nguon=nguon, chay=chay, thu_muc_goi=drive / "goi", tmp=tmp_path)
 
 
+# ---------------------------------------------------------------- phiên Codex không còn trên máy
+@pytest.fixture
+def cx(tmp_path, monkeypatch, capsys):
+    """Ba phiên Codex, một phiên Claude, một phiên Codex lưu trữ (đều giả), chạy qua `dong-bo.py`.
+    `chep(giua)` chen việc vào giữa lúc chép và lúc kiểm. Kết quả: (mã, trạng thái, day_du)."""
+    m = _dong_bo(tmp_path, monkeypatch)
+    goc, lv = tmp_path / ".codex" / "sessions", tmp_path / "lv"
+    p, m0 = goc / "a" / "s.jsonl", goc / "a" / "m0.jsonl"
+    claude = tmp_path / ".claude" / "projects" / "D--x" / "c.jsonl"
+    luu_tru = tmp_path / ".codex" / "archived_sessions" / "l.jsonl"
+    for q in (p, m0, goc / "a" / "m1.jsonl", claude, luu_tru):
+        dat(q, _tin(), T0)
+
+    def chep(giua=None):
+        that = goi.dong_goi
+
+        def gia(*a, **kw):
+            kq = that(*a, **kw)
+            giua()
+            return kq
+        with monkeypatch.context() as mp:
+            if giua:
+                mp.setattr(goi, "dong_goi", gia)
+            ma = m.main(["--chep"])
+        tt = json.loads((lv / "trang-thai.json").read_bytes())
+        return ma, tt["trang_thai"], tt["day_du"]
+
+    def kiem_cli():
+        capsys.readouterr()
+        ma = m.main(["--kiem"])
+        o = json.loads(next(x for x in capsys.readouterr().out.splitlines() if x.startswith("{")))
+        return ma, o["trang_thai"], o["day_du"]
+
+    def dc():
+        ch = m.CauHinh()
+        return goi.kiem(ch.nguon, ch.drive, ch.lam_viec)
+
+    return SimpleNamespace(m=m, p=p, m0=m0, goc=goc, claude=claude, luu_tru=luu_tru, lv=lv, khoa="codex/a/s.jsonl",
+                           goi=tmp_path / "drive" / "bo-nho" / "goi", tmp=tmp_path, chep=chep, kiem=kiem_cli, dc=dc,
+                           db=lv / goi.TEN_DANH_MUC)
+
+
+VANG_RIENG = (0, "du_tru_codex_vang", False)
+CO_SAI = pytest.mark.parametrize("sai", [False, pytest.param(True, marks=sai_co_y, id="sai-co-y")])
+
+
+def _sql(cx, *lenh):
+    with sqlite3.connect(cx.db) as db:
+        ra = [db.execute(*x).fetchall() for x in lenh]
+    db.close()
+    return ra
+
+
+@CO_SAI
+def test_codex_vang_trang_thai_rieng(cx, sai):
+    assert cx.chep() == cx.kiem() == (0, "du", True)
+    cx.p.unlink()
+    assert (cx.chep() == cx.kiem() == VANG_RIENG) != sai
+    assert cx.chep() == cx.kiem() == VANG_RIENG  # không tự đổi thành đủ ở lượt sau
+    dc = cx.dc()
+    assert dc["codex_vang"] == [cx.khoa] and not dc["nguon_vang"]
+    assert dc["ket_luan"] == ("Đủ, trừ 1 phiên Codex không còn trên máy; bản lưu gần nhất vẫn còn, "
+                              "phần ghi sau đó (nếu có) thì không biết")
+    assert not _sql(cx, ("SELECT 1 FROM sqlite_master WHERE name='quan_sat'",))[0]
+    assert cx.m.main(["--xac-nhan-vang", cx.khoa, "--ly-do", "đã xem"]) == 0
+    assert cx.chep() == cx.kiem() == (0, "du", True)
+
+
+@CO_SAI
+@pytest.mark.parametrize("ca", ["claude", "luu_tru", "goi_thieu", "goi_hong", "lech_bam", "mat_goc", "goc_rong",
+                                "nen_cut", "duoi"])
+def test_vang_van_bao_dong(cx, ca, sai):
+    assert cx.chep() == (0, "du", True)
+    khoa = {"claude": "claude/D--x/c.jsonl", "luu_tru": "codex-luu-tru/l.jsonl"}.get(ca, cx.khoa)
+    {"claude": cx.claude, "luu_tru": cx.luu_tru}.get(ca, cx.p).unlink()
+    if ca == "goi_thieu":
+        for g in cx.goi.iterdir():
+            g.unlink()
+    elif ca == "goi_hong":
+        dat(next(cx.goi.glob("*.tar.*")), b"x")
+    elif ca == "mat_goc":
+        cx.goc.rename(cx.tmp / "khac")
+    elif ca == "goc_rong":
+        for q in cx.goc.rglob("*.jsonl"):
+            q.unlink()
+    elif ca in ("lech_bam", "nen_cut", "duoi"):
+        _sql(cx, ({"lech_bam": "UPDATE thay SET sha256='0' WHERE khoa=?",
+                   "nen_cut": "INSERT INTO nen_cut SELECT goc,khoa,n,sha256 FROM thay WHERE khoa=?",
+                   "duoi": "UPDATE thay SET size=size+1 WHERE khoa=?"}[ca], (cx.khoa,)))
+    assert (cx.chep() == cx.kiem() == (1, "chua_du", False)) != sai
+    dc = cx.dc()
+    if ca == "duoi":  # bản lưu còn, nhưng biết chắc thiếu đuôi: báo động riêng
+        assert dc["mat_duoi_dang_ghi"] == [cx.khoa]
+    else:
+        assert khoa in dc["nguon_vang"] and khoa not in dc["codex_vang"]
+
+
+# Các chuỗi từng làm bản thử PR #18 báo «đủ» dù phần mới đã mất. Đòi hỏi: còn phiên codex/ vắng chưa xác nhận
+# tay thì không bao giờ day_du=True.
+@CO_SAI
+@pytest.mark.parametrize("ca", ["goi_vang_tam", "chay_chong", "them_truoc_kiem", "chi_kiem_thay", "so_cu"])
+def test_codex_vang_khong_bao_gio_du(cx, ca, sai, monkeypatch):
+    assert cx.chep() == cx.chep() == (0, "du", True)
+    moi = _tin() * 2
+    chup = goi.chup
+
+    def hong(p, *a):
+        if str(p).endswith("s.jsonl"):
+            raise PermissionError("khóa giả")
+        return chup(p, *a)
+    if ca == "goi_vang_tam":  # gói tạm vắng, tệp lớn thêm, lượt chụp thứ hai lỗi, tệp mất, gói về lại
+        cat = cx.tmp / "cat"
+        cx.goi.rename(cat)
+        giu = goi._giu_nguon
+
+        def giu_gia(*a):
+            if len(a) == 7:  # lượt chụp lại vì gói mất
+                dat(cx.p, moi)
+                mp.setattr(goi, "chup", hong)
+            return giu(*a)
+        with monkeypatch.context() as mp:
+            mp.setattr(goi, "_giu_nguon", giu_gia)
+            assert cx.chep(cx.p.unlink) == (1, "chua_du", False)
+        assert not cx.p.exists()
+        for g in cat.iterdir():
+            g.rename(cx.goi / g.name)
+    elif ca == "chay_chong":  # tệp hiện lại với phần mới, lượt đóng gói khác chụp lỗi trong lúc lượt này đang kiểm
+        cx.p.unlink()
+        doi_chieu, ch, chong = goi.Kho.doi_chieu, cx.m.CauHinh(), []
+
+        def chen(self, *a):
+            ra = doi_chieu(self, *a)
+            if not chong:
+                dat(cx.p, moi)
+                chong.append(goi.dong_goi(ch.nguon, ch.drive, ch.lam_viec)["loi"])
+            return ra
+        with monkeypatch.context() as mp:
+            mp.setattr(goi, "chup", hong)
+            mp.setattr(goi.Kho, "doi_chieu", chen)
+            assert cx.chep() == VANG_RIENG
+        assert any("khóa giả" in x for x in chong[0])
+        cx.p.unlink()
+    elif ca == "them_truoc_kiem":
+        assert cx.chep(lambda: dat(cx.p, moi)) == (1, "chua_du", False)
+        cx.p.unlink()
+    elif ca == "chi_kiem_thay":
+        dat(cx.p, moi)
+        assert cx.kiem() == (1, "chua_du", False)
+        cx.p.unlink()
+    else:  # danh mục từng chạy bản thử: bảng quan_sat và xác nhận tu_vang bị bỏ qua, không bị xóa
+        cx.p.unlink()
+        _sql(cx, ("CREATE TABLE quan_sat(goc TEXT, khoa TEXT, n INTEGER, sha TEXT, luc INTEGER, truoc INTEGER, "
+                  "da_nhan INTEGER, PRIMARY KEY(goc,khoa))",),
+             ("INSERT INTO quan_sat SELECT goc,khoa,n,sha256,2,1,1 FROM thay",),
+             ("INSERT INTO xac_nhan SELECT goc,1,'tu_vang',khoa,sha256,'{}' FROM thay",))
+    assert (cx.chep() == cx.kiem() == VANG_RIENG) != sai
+    if ca == "so_cu":
+        assert _sql(cx, ("SELECT count(*),sum(da_nhan) FROM quan_sat",),
+                    ("SELECT count(*) FROM xac_nhan WHERE loai='tu_vang'",)) == [[(5, 5)], [(5,)]]
+
+
+@CO_SAI
+def test_codex_vang_chep_co_loi(cx, sai, monkeypatch):
+    """Lỗi chỉ bước chép thấy, lúc kiểm đã hết: lượt chép vẫn mã 1 và «chua_du», không phải trạng thái thứ ba."""
+    assert cx.chep() == (0, "du", True)
+    cx.p.unlink()
+    that = goi.dong_goi
+
+    def gia(*a, **kw):
+        kq = that(*a, **kw)
+        kq["loi"].append("lỗi giả")
+        return kq
+    with monkeypatch.context() as mp:
+        mp.setattr(goi, "dong_goi", gia)
+        assert (cx.chep() == (1, "chua_du", False)) != sai
+    assert cx.chep() == VANG_RIENG
+
+
+@CO_SAI
+def test_codex_vang_khoi_phuc_va_dung_lai(cx, sai, capsys):
+    assert cx.chep() == (0, "du", True)
+    cx.p.unlink()
+    assert cx.m.main(["--khoi-phuc", cx.khoa, "--ra", str(cx.tmp / "kp1")]) == 4  # không chắc là bản mới nhất
+    assert cx.m.main(["--khoi-phuc", "codex/a/m0.jsonl", "--ra", str(cx.tmp / "kp2")]) == 0
+    capsys.readouterr()
+    ma = cx.m.main(["--dung-lai-chi-muc", "--ra", str(cx.lv / "d.db")])
+    ra = capsys.readouterr().out
+    assert (ma == 0 and '"trang_thai": "du_tru_codex_vang"' in ra and '"day_du": false' in ra
+            and "trừ 1 phiên Codex" in ra and "Thử lại" not in ra) != sai
+
+
 def cac_goi(k):
     return sorted(x.name for x in k.thu_muc_goi.glob("*.tar.*"))
 
@@ -1891,7 +2082,7 @@ tempfile.TemporaryDirectory tempfile.mkdtemp ten_bi_loai ten_la ten_manifest tep
 theo_ngay thong_tin tieu_de tieu_de_luu tim time.monotonic time.perf_counter time.sleep time.time time.time_ns trich
 truoc_day tuple type types.SimpleNamespace unicodedata.category unicodedata.normalize utc uuid.uuid4
 van_ban_mang xac_minh zip
-_sach_unicode _tiep co_du_lieu_rieng _bo_tien_to _chuan_duong _ten_loi_utf8 bo_do
+dat_ket_luan goi.dat_ket_luan _sach_unicode _tiep co_du_lieu_rieng _bo_tien_to _chuan_duong _ten_loi_utf8 bo_do
 """.split())
 _PHUONG_THUC = set("""
 __init__ __new__ _ghi _nhap_cu _q add add_argument add_mutually_exclusive_group add_parser add_subparsers

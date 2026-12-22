@@ -154,9 +154,12 @@ def _chay(ch, a, phien):
                 bao(f"BÁO ĐỘNG {k}: {x}")
             if kq[k] and k in goi.XU_LY_TAY:
                 bao(f"  cách gỡ ({k}): {goi.XU_LY_TAY[k]}")
+        bao(kq["ket_luan"])
+        for x in kq["codex_vang"][:5]:
+            bao(f"  không còn trên máy (đã xem thì --xac-nhan-vang được): {x}")
         for x in kq["tep_tam_tren_drive"][:5]:
             bao(f"CẢNH BÁO: tệp tạm sót trên Drive (lượt sau dọn nếu nhật ký có và khớp băm; không thì xóa tay): {x}")
-        return 0 if kq["day_du"] else 1
+        return 1 if kq["trang_thai"] == goi.CHUA_DU else 0
     if a.dung_lai_chi_muc:
         if not a.ra:
             bao("LỖI: cần --ra <tệp .db MỚI>")
@@ -169,9 +172,10 @@ def _chay(ch, a, phien):
             bao(f"CHƯA ĐỦ, cần thử lại: {x}")
         for x in kq["can_xu_ly_tay"][:10]:
             bao(f"CẦN XỬ LÝ TAY: {x}")
-        if not kq["day_du"]:
+        bao(kq["ket_luan"])
+        if kq["trang_thai"] == goi.CHUA_DU:
             bao(f"Đã ghi phần đọc được vào {ra}. Thử lại thì dùng một tên --ra MỚI (không đè tệp đã có).")
-        return 0 if kq["day_du"] else 1
+        return 1 if kq["trang_thai"] == goi.CHUA_DU else 0
     loi, tk = [], {}
     duong_db = an_toan.trong_lam_viec(ch.db, ch.lam_viec, ch.drive.parent, ch.settings_claude)
     db = phien.enter_context(closing(chi_muc.mo_db(duong_db)))
@@ -196,7 +200,10 @@ def _chay(ch, a, phien):
             muc = [x for x in dc[k] if k not in ("cho", "chua_luu") or x not in hoan]
             if muc:
                 loi.append(f"{k}: {len(muc)} mục, xem --kiem")
-        tk.update(_gon(kq), day_du=dc["day_du"] and not loi)
+        if loi:
+            goi.dat_ket_luan(dc, True)
+        tk.update(_gon(kq), **_gon({k: dc[k] for k in ("day_du", "trang_thai", "ket_luan", "codex_vang")}))
+        bao(dc["ket_luan"])
         if hoan:
             bao(f"CẢNH BÁO: còn {kq['byte_cho']} byte trên ổ làm việc, tuổi {kq['tuoi_cho_giay']} giây")
         bao(json.dumps(tk, ensure_ascii=False))
