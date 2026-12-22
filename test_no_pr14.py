@@ -39,16 +39,20 @@ def test_bo_do_sau_tao(ban, monkeypatch, capsys, kieu, sai):
 
         monkeypatch.setattr(g.an_toan, "_doi_ten_khong_de", chen)
     capsys.readouterr()
-    assert ban.chay("bo-do") == 0
+    cho = g._luot(ban.lv, ban.bot).with_suffix(".cho")
+    moc = cho.read_bytes()
+    rc = ban.chay("bo-do")
     bao = capsys.readouterr().out
     if kieu == "khop":
+        da_bo = not cho.exists()
         moi = ban.lv / "nhap-moi"
         luu = any(q.read_bytes() == cu for q in (ban.lv / "sao-luu").rglob("*.md"))
         assert ban.chay("tach", "--nhap", moi) == 0
         lap = ban.chay("lap", "--nhap", moi, "--mo-phong")
-        assert (luu and not p.exists() and lap == 0 and ban.chay("kiem") == 0) != sai
+        assert (rc == 0 and da_bo and luu and not p.exists() and lap == 0 and ban.chay("kiem") == 0) != sai
     else:
-        assert (p.exists() and p.read_bytes() == cu and A in bao and "đối chiếu" in bao) != sai
+        assert (rc == 1 and cho.exists() and cho.read_bytes() == moc and p.exists()
+                and p.read_bytes() == cu and A in bao and "đối chiếu" in bao) != sai
 
 
 def test_dong_goi_ten_loi(k, monkeypatch, sai):

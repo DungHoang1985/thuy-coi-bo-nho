@@ -258,9 +258,13 @@ không có liên kết trong bộ đầu ra. Lượt cũ thiếu mốc chờ c�
 Nếu lỗi giữa lượt, dừng và đối chiếu `<lam>/sao-luu`, các chủ đề đã tạo và phần còn lại ở bot trước khi
 làm tiếp. Giữ bản sao lưu và chứng từ. Không xóa hay khôi phục thủ công dòng trong bộ nhớ bot.
 Nếu muốn bỏ lượt dở để dùng nháp mới (hoặc sau khi `--mo-phong` dừng trước lúc đổi bộ nhớ), chạy
-`python -I -X utf8 cong-cu/goi_nho.py bo-do --that <thư mục> --lam-viec <lam>`: lệnh chỉ xóa mốc `.cho`
-khi `MEMORY.md` vẫn khớp nguyên bản sao lưu; nếu `MEMORY.md` đã đổi thì lệnh từ chối và buộc đối chiếu tay
-hoặc dùng `lap --tiep` với đúng nháp cũ.
+`python -I -X utf8 cong-cu/goi_nho.py bo-do --that <thư mục> --lam-viec <lam>` yêu cầu
+`MEMORY.md` còn nguyên như bản sao lưu. Lệnh dời các chủ đề khớp băm nháp và chưa được nhắc trong
+`MEMORY.md` vào `<lam>/sao-luu`. Khi khác ổ, lệnh chép rồi đọc lại, kiểm băm cả hai bản trước khi gỡ nguồn.
+Nếu bị ngắt, chạy lại `bo-do` để tiếp tục. Lệnh chỉ bỏ mốc `.cho` khi đã dời hết. Mã 1 nghĩa là cần
+đối chiếu theo thông báo. Nếu chủ đề đang được trỏ tới, giữ tệp và dùng `lap --tiep` với nháp cũ.
+Nếu tệp chưa được trỏ tới và đã sửa, dời thủ công ra nơi an toàn rồi chạy lại `bo-do`.
+Cả `lap` và `bo-do` đều từ chối thư mục `memory` là liên kết.
 
 Sau khi triển khai, chạy `python -I -X utf8 cong-cu/goi_nho.py co --that <bot>` hằng ngày riêng sau
 `dong-bo.py` và `chep_nho.py`, kể cả khi bước trước lỗi. Cảnh báo từ 22.000 byte, mã 1 từ 25.000 byte
@@ -325,6 +329,8 @@ và cấp cùng dữ liệu đầu vào của Git cho cả hai. Cần Python tr�
 vừa bật bằng `git config --local --unset core.hooksPath`.
 
 Hook duyệt từng commit mới trong khoảng Git sắp đẩy, kể cả tệp đã xóa ở commit sau.
-Với nhánh mới, hook bỏ qua lịch sử đã biết qua các nhánh theo dõi của remote đó.
-Hook kiểm tên và mẫu nội dung, không kiểm thông tin tác giả. Vẫn tự đọc diff và dùng
+Với nhánh mới, hook bỏ qua lịch sử đã biết qua các nhánh theo dõi của remote đó. Khi đẩy bằng URL
+hoặc chưa có nhánh theo dõi, hook dùng `origin/main` đã fetch làm mốc. Thiếu cả mốc này thì quét toàn bộ.
+Hook kiểm tên tệp, nội dung, thông điệp commit và thẻ chú thích kể cả thẻ lồng nhau.
+Thông tin tác giả nằm ngoài phạm vi quét. Vẫn tự đọc diff và dùng
 email noreply trước khi commit. CI tiếp tục quét sau khi đẩy.

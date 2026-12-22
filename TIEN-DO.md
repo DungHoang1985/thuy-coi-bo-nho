@@ -1,12 +1,20 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 09:35 ngày 22/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 10:25 ngày 22/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
 Kỹ năng nên gọi: update-config (việc 4), thuy-coi-bo-nho-chay-luot, thuy-coi-bo-nho-tra-hoi-thoai, orchestration (giao việc, kiểm mù),
 orca-cli, skill-creator (sửa skill), lap-pdx-skill (đề xuất skill dùng chung), security-review (trước khi đẩy
 thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
+
+## Xử lý lượt dở sau PR #15 ngày 22/12/2026
+
+Từ `a5df58f`, bổ sung chép khác ổ và khôi phục khi dừng giữa hai tên tệp. Xem README mục
+`bo-do` để xử lý mã 1. Khi còn chủ đề chưa dời, giữ mốc để có thể chạy lại. Lệnh `lap` kiểm
+thư mục memory trước khi ghi. Bộ thử dùng dữ liệu giả, gồm cả trường hợp ghi chen trước khi gỡ nguồn.
+Chỉ cho phép thêm đúng `chu_de.unlink()` trong `bo_do`. Kiểm lại CI hai hệ với ngưỡng 706 ca
+cố ý sai và kết luận kiểm mù đúng SHA trước khi gộp.
 
 ## Bốn điểm nhẹ sau PR #14 ngày 22/12/2026
 

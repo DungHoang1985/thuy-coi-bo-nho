@@ -7,6 +7,7 @@ lap cần duyệt riêng. Không dùng Orca cho bản sao thử.
 import argparse
 from contextlib import contextmanager
 import collections
+import errno
 import json
 import os
 import re
@@ -367,6 +368,8 @@ def _tiep(p, goc, dich, bo, buoc):
 
 def lap(a, that, nhap, lv):
     p = that / CHINH
+    thu = that / "memory"
+    can(thu.resolve() == thu, "không lập qua thư mục memory liên kết")
     ten_orca = None
     if a.mo_phong:
         can(not a.bot and not a.ten_orca and not that.is_relative_to(BOTS.resolve()),
@@ -473,31 +476,64 @@ def bo_do(that, lv):
         nc.ngoai_drive(thu)
     # Kiểm lại cả hai mốc trước mỗi lần dời và lần cuối trước khi bỏ mốc chờ.
     mau.pop(CHINH)
+    vua_doi = None
     for ten in [*mau, None]:
-        can(nc.bam(doc(tep_chinh)) == nc.bam(goc),
-            "MEMORY.md đã khác bản sao lưu, không thể bỏ lượt dở; đối chiếu bản sao lưu rồi dùng lap --tiep hoặc xử lý tay")
-        can(nc.doc_tep(cho_p)[1] == bam_cho, "mốc chờ vừa bị thay đổi")
+        try:
+            can(nc.bam(doc(tep_chinh)) == nc.bam(goc),
+                "MEMORY.md đã khác bản sao lưu, không thể bỏ lượt dở; đối chiếu bản sao lưu rồi dùng lap --tiep hoặc xử lý tay")
+            can(nc.doc_tep(cho_p)[1] == bam_cho, "mốc chờ vừa bị thay đổi")
+        except (OSError, nc.LoiNho):
+            if vua_doi:
+                an_toan._doi_ten_khong_de(*vua_doi)
+            raise
+        if vua_doi:
+            print(f"Đã dời {vua_doi[1].name} vào {vua_doi[0]}")
+            vua_doi = None
         if ten is None:
             break
         chu_de = that / ten
         if not os.path.lexists(chu_de):
             continue
         sao = lv / "sao-luu" / (cho.split()[0].decode() + "-" + chu_de.name)
+        bam = nc.bam(mau[ten])
         try:
-            an_toan.kiem_lien_ket(chu_de)
-            if (not chu_de.is_file() or ten.casefold() in goc.decode().casefold()
-                    or nc.bam(doc(chu_de)) != nc.bam(mau[ten])):
-                print(f"Giữ nguyên {ten}, đối chiếu với nháp và MEMORY.md trước khi lập lại.")
-                continue
-            an_toan._doi_ten_khong_de(chu_de, sao)
-        except OSError as e:
-            print(f"Không dời {ten}, hãy đối chiếu và sao lưu thủ công trước khi lập lại: {e}")
-            continue
-        if nc.bam(doc(sao)) != nc.bam(mau[ten]) or doc(tep_chinh) != goc:
-            # Ghi chen trong lúc dời. Không ghi đè nếu tên cũ đã được tạo lại.
-            print(f"Có ghi chen, đối chiếu {ten} và {sao} trước khi lập lại.")
-            an_toan._doi_ten_khong_de(sao, chu_de)
-            continue
+            # POSIX có thể dừng giữa link và unlink. Chỉ nhận đúng hai tên
+            # của cùng tệp, không nhận liên kết ngoài hoặc liên kết mềm.
+            da_co = os.path.lexists(sao)
+            hai_ten = False
+            if da_co:
+                a, b = os.lstat(chu_de), os.lstat(sao)
+                hai_ten = (a.st_nlink == b.st_nlink == 2 and a.st_ino != 0
+                           and (a.st_dev, a.st_ino) == (b.st_dev, b.st_ino)
+                           and chu_de.resolve() == chu_de and sao.resolve() == sao)
+            if not hai_ten:
+                an_toan.kiem_lien_ket(chu_de)
+                an_toan.kiem_lien_ket(sao)
+            can(chu_de.is_file() and ten.casefold() not in goc.decode().casefold()
+                and nc.bam(doc(chu_de)) == bam, "chủ đề đã đổi hoặc đang được trỏ tới")
+            if not da_co:
+                try:
+                    an_toan._doi_ten_khong_de(chu_de, sao)
+                except OSError as e:
+                    if e.errno != errno.EXDEV and (os.name != "nt" or e.winerror != 17):
+                        raise
+                    _tao_moi(chu_de, sao, mau[ten])
+                else:
+                    if nc.bam(doc(sao)) != bam:
+                        an_toan._doi_ten_khong_de(sao, chu_de)
+                        raise nc.LoiNho("có ghi chen trong lúc dời")
+                    # Đầu vòng kế kiểm lại cả hai mốc trước khi xác nhận.
+                    vua_doi = sao, chu_de
+                    continue
+            # Bản chép mới hoặc lượt trước dừng sau khi tạo tên đích.
+            can(doc(tep_chinh) == goc and nc.doc_tep(cho_p)[1] == bam_cho, "mốc hoặc MEMORY.md đã đổi")
+            can(nc.bam(doc(sao)) == bam, "bản sao lưu khác băm")
+            can(nc.bam(doc(chu_de)) == bam, "nguồn đổi trước khi gỡ")
+            chu_de.unlink()
+        except (OSError, nc.LoiNho):
+            print(f"Giữ mốc, đối chiếu {ten} với {sao} và MEMORY.md. Nếu còn trỏ tới tệp, dùng lap --tiep "
+                  "với nháp cũ. Nếu không, dời thủ công tệp còn lại ra nơi an toàn rồi chạy lại bo-do.")
+            raise
         print(f"Đã dời {ten} vào {sao}")
     cho_p.unlink()
     print("Đã bỏ mốc lượt dở")
