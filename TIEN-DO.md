@@ -481,7 +481,7 @@ Các dòng dưới đây tham chiếu `cong-cu/goi_nho.py` tại SHA đã soát,
 
 - Thêm 2 ca thường kèm 2 ca cố ý sai trong `test_no_pr15.py`: `test_chan_sao_lien_ket_mem` (tên ở sao-luu là liên kết mềm trỏ về nguồn: bo-do trả 1, nguồn còn nguyên; nếu Windows không tạo được liên kết mềm thì giả `lstat` báo liên kết mềm, không bỏ qua) và `test_giu_chu_de_da_xac_nhan` (chủ đề đầu đã dời và xác nhận, vòng sau mốc đổi thì không dời ngược). 2 đột biến mới trong `cong-cu/dot_bien.py` gỡ đúng `kiem_lien_ket(sao)` và `vua_doi = None`; chạy lẻ trên máy cả hai đều bị bắt. `TOI_THIEU` 706 -> 708.
 - Workflow `kiem-thu.yml`: bước đột biến tách thành job `dot-bien` riêng (cùng ma trận Windows/Ubuntu, chạy song song), job `pytest` giữ nguyên các bước còn lại. Không bỏ phép kiểm nào.
-- Thời gian CI Windows trước: 20 phút 29 giây (một job). Sau: xem dòng CI bên dưới.
+- Thời gian CI Windows trước: 20 phút 29 giây (một job). Sau (PR #17, SHA 874947e): pytest Windows 6 phút 16 giây, dot-bien Windows 12 phút 8 giây (chạy song song, tổng thời gian tường khoảng 12 phút); Ubuntu 1 phút 17 giây và 4 phút 29 giây. Cả 4 job xanh, 0 đột biến sống.
 - Không đụng `cong-cu/goi_nho.py`.
 
 ## Đang chờ / việc kế
