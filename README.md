@@ -65,7 +65,8 @@ hết chỗ ổ. Mục tiêu an toàn:
 `goi_nho.py co`. Mã 10 là đạt, chỉ trả sau khi đã ghi dấu «dat» của đúng lượt đó vào `kiem-hang-ngay.json` ở thư mục
 làm việc; 11 là hỏng; mã khác là script sập hay bị giết. Lượt sau thấy dấu «dang_chay» thì báo lượt trước đã chết.
 Phiên chờ chép nốt mà số byte đã giữ chắc không tiến quá hai lượt liền cũng báo.
-`--xem-nhip` trả 10 khi dấu nhịp là «dat», có mã lượt, đúng bot và đúng kỳ lịch gần nhất đã tới giờ.
+`--xem-nhip` trả 10 khi dấu nhịp là «dat», có mã lượt, đúng bot, đúng kỳ lịch gần nhất đã tới giờ, và giờ xong nằm
+giữa giờ của kỳ và hiện tại.
 
 Lịch Orca coi mã 0 của precheck là «gọi AI», mã khác hay hết giờ là «bỏ qua». Vì vậy đổi mã ngay ở dòng lệnh, ngoài
 Python: đúng 10 thì thoát 1, mọi mã khác (kể cả thiếu Python, thiếu tệp, tệp chép dở) thì thoát 0. Trên Windows Orca
@@ -366,7 +367,8 @@ hai loại dưới đây, xử lý lỗi trước. Mã trả về phản ánh l�
   đoạn đầu ấy thì báo `nguon_lech`; nguồn vắng mà gói tốt chưa có đúng dấu ấy thì báo `mat_chua_luu` hay
   `mat_duoi_dang_ghi`. Tìm lại tệp và xem các gói cũ trước. Chấp nhận mất thì chạy
   `python dong-bo.py --xac-nhan-mat KHOA --nguoi "tên" --ly-do "lý do"`: mỗi lần đúng một khóa, viết nguyên khóa. Dấu
-  được chuyển sang nhật ký `xac_nhan` cùng người, giờ, lý do. Khóa hiện lại thì có dấu mới, mất nữa là báo lại.
+  được chuyển sang nhật ký `xac_nhan` cùng người, giờ, lý do. Nguồn còn thì nội dung đang có thành dấu
+  mới ngay; khóa hiện lại cũng có dấu mới. Mất nữa là báo lại.
 - Phiên Codex chuyển sang thư mục lưu trữ chỉ được miễn khi bản lưu trữ cùng tên nằm trọn trong gói tốt và chứa đúng dấu
   đã thấy. Bản đã nén `.zst` thì khác tên và khác byte nên không được miễn.
 

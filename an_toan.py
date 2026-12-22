@@ -262,20 +262,25 @@ class DangDoi(OSError):
     """Tệp đổi (cỡ hay mtime) ngay trong lúc đang đọc để băm: băm đó không gắn được với trạng thái nào."""
 
 
-def bam_on_dinh(p):
+def bam_on_dinh(p, moc=None):
     """(sha256, số byte, stat) của tệp p. stat lấy từ CHÍNH tay cầm đã đọc, trước và sau khi đọc phải y nhau
     (cỡ, mtime_ns) và số byte đọc được phải đúng cỡ; không thì ném DangDoi. Sổ chỉ được ghi băm kèm stat này,
-    không kèm một lần os.stat khác (tệp có thể bị thay giữa hai lần)."""
-    h, n = hashlib.sha256(), 0
+    không kèm một lần os.stat khác (tệp có thể bị thay giữa hai lần).
+    moc: trả thêm sha256 của `moc` byte đầu, tính trong CÙNG lần đọc (None nếu tệp ngắn hơn)."""
+    h, n, dau = hashlib.sha256(), 0, hashlib.sha256().hexdigest() if moc == 0 else None
     with open(duong_dai(p), "rb") as f:
         truoc = os.fstat(f.fileno())
         while k := f.read(_KHOI):
+            if moc and n < moc <= n + len(k):
+                h_dau = h.copy()
+                h_dau.update(k[:moc - n])
+                dau = h_dau.hexdigest()
             h.update(k)
             n += len(k)
         sau = os.fstat(f.fileno())
     if (truoc.st_size, truoc.st_mtime_ns) != (sau.st_size, sau.st_mtime_ns) or n != truoc.st_size:
         raise DangDoi(f"{p}: đổi trong lúc đọc")
-    return h.hexdigest(), n, truoc
+    return (h.hexdigest(), n, truoc) if moc is None else (h.hexdigest(), n, truoc, dau)
 
 
 def khoa_mot_ban(duong_dan):

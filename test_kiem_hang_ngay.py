@@ -51,10 +51,10 @@ def test_dai_them_luc_kiem_la_dat(cx, monkeypatch, ca, sai):
     elif ca == "dang_doc":
         bam = goi.bam_on_dinh
 
-        def dang_doi(p):
+        def dang_doi(p, *moc):
             if str(p).endswith("s.jsonl"):
                 raise an_toan.DangDoi("đổi trong lúc đọc")
-            return bam(p)
+            return bam(p, *moc)
         giua = lambda: monkeypatch.setattr(goi, "bam_on_dinh", dang_doi)  # noqa: E731
     kq = cx.chep(giua)
     tt = _tt(cx)
@@ -104,7 +104,7 @@ def _ghi_giua_luot(hn, monkeypatch, *ds, du):
 
 # Phiên Codex dài thêm (hay mới sinh) giữa lượt rồi được chuyển sang thư mục lưu trữ.
 @pytest.mark.parametrize("moi", [False, True])
-@pytest.mark.parametrize("ca", ["nguyen", "dai_hon", "ngan_hon", "khac_dau", "khac_duoi", "khac_ten", "chua_vao_goi"])
+@pytest.mark.parametrize("ca", ["nguyen", "dai_hon", "ngan_hon", "khac_dau", "dai_khac_duoi", "khac_duoi", "khac_ten", "chua_vao_goi"])
 def test_chuyen_sang_luu_tru(hn, monkeypatch, ca, moi, sai):
     assert hn.luot() == khn.DAT
     p = hn.goc / "a" / "moi.jsonl" if moi else hn.p
@@ -112,6 +112,7 @@ def test_chuyen_sang_luu_tru(hn, monkeypatch, ca, moi, sai):
     _ghi_giua_luot(hn, monkeypatch, p, du=du)
     p.unlink()
     lt = {"dai_hon": du + _tin("nữa"), "ngan_hon": du[:-5], "khac_dau": b"[" + du[1:],
+          "dai_khac_duoi": _tin() + _tin("câu GHI thêm") + _tin("nữa"),
           "khac_duoi": _tin() + _tin("câu GHI thêm")}.get(ca, du)
     if ca == "chua_vao_goi":  # tệp lưu trữ đúng nội dung nhưng chỉ xuất hiện sau lúc chụp
         that = goi.dong_goi
@@ -159,7 +160,8 @@ def test_xac_nhan_mat_dung_mot_khoa(hn, monkeypatch, moi, sai):
     k1, k2 = (f"codex/a/{p.name}" for p in (a, b))
     assert hn.luot() == khn.HONG and k1 in str(hn.doc()["hong"]) and k2 in str(hn.doc()["hong"])
     dat(hn.m0, _tin() + _tin("phiên khác đang ghi"))  # không được cản việc xác nhận
-    for nham in ("codex/a/m0.jsonl", "codex/a/*", "codex/a/", "codex/a/khong-co.jsonl", k1.upper(), f"{k1},{k2}", ""):
+    (hn.goc / "a" / "m1.jsonl").unlink()  # vắng nhưng đã lưu đủ: không phải mất, không được xác nhận kiểu này
+    for nham in ("codex/a/m0.jsonl", "codex/a/m1.jsonl", "codex/a/*", "codex/a/", "codex/a/khong-co.jsonl", k1.upper(), f"{k1},{k2}", ""):
         assert _xac_nhan(hn, nham) == 1
     assert _so_mat(hn) == []
     _xac_nhan(hn, k1)
@@ -248,6 +250,103 @@ def test_phan_da_thay_bi_sua_cung_co(hn, monkeypatch, ca, sai):
     assert hn.luot() == khn.DAT
 
 
+@pytest.mark.parametrize("ca", ["nua_dong", "tron_dong", "vang"])
+def test_xac_nhan_khong_nuot_noi_dung_dang_co(hn, monkeypatch, ca, sai):
+    """Chấp nhận mất AAA khi nguồn đang là A+BBB: BBB thành dấu mới ngay trong lần xác nhận, nên xóa nguồn trước lượt
+    chép tiếp là báo. Nguồn vắng thật thì xác nhận xong là hết báo."""
+    assert hn.luot() == khn.DAT
+    _ghi_giua_luot(hn, monkeypatch, hn.p, du=_tin() + _tin("câu AAA"))
+    dat(hn.p, _tin() + b'{"type":"us')  # đang ghi, chưa xong dòng
+    if ca == "vang":
+        hn.p.unlink()
+    assert hn.luot() == khn.HONG
+    if ca == "tron_dong":  # xong dòng ngay trước lúc người dùng xác nhận
+        dat(hn.p, _tin() + _tin("câu BBB"))
+    assert _xac_nhan(hn, hn.khoa) == int(ca != "vang")  # --kiem sau xác nhận còn thấy BBB chưa lưu
+    assert [x[0] for x in _so_mat(hn)] == [hn.khoa]
+    hn.p.unlink(missing_ok=True)
+    ma, tt = hn.luot(), _tt(hn)
+    if ca == "vang":
+        assert (ma == khn.DAT) != sai
+    else:
+        assert (ma == khn.HONG and not tt["day_du"] and f"mat_duoi_dang_ghi: {hn.khoa}" in tt["bao_dong"]) != sai
+    assert len(_so_mat(hn)) == 1
+
+
+@pytest.mark.parametrize("ca", ["dang_doi", "hien_lai", "mat_goc"])
+def test_xac_nhan_can_bang_chung(hn, monkeypatch, ca, sai):
+    """Đọc không ổn định, tệp hiện lại ngay sau khi liệt kê, hay cả thư mục nguồn không thấy: từ chối, dấu còn nguyên."""
+    assert hn.luot() == khn.DAT
+    p, khoa = (hn.claude, "claude/D--x/c.jsonl") if ca == "mat_goc" else (hn.p, hn.khoa)
+    _ghi_giua_luot(hn, monkeypatch, p, du=_tin() + _tin("câu AAA"))
+    if ca == "dang_doi":
+        dat(p, _tin() + _tin("câu BBB"))
+        bam = goi.bam_on_dinh
+
+        def dang_doi(q, *moc):
+            if str(q).endswith("s.jsonl"):
+                raise an_toan.DangDoi("đổi trong lúc đọc")
+            return bam(q, *moc)
+        monkeypatch.setattr(goi, "bam_on_dinh", dang_doi)
+    elif ca == "mat_goc":
+        (hn.tmp / ".claude" / "projects").rename(hn.tmp / "di-mat")
+    else:
+        p.unlink()
+        kho = goi.Kho.doi_chieu
+
+        def hien_lai(*a, **k):
+            dc = kho(*a, **k)
+            dat(p, _tin() + _tin("câu CCC"))
+            return dc
+        monkeypatch.setattr(goi.Kho, "doi_chieu", hien_lai)
+    assert (_xac_nhan(hn, khoa) == 1 and _so_mat(hn) == []) != sai
+    monkeypatch.undo()
+
+
+def _chen_sau_khi_bam(hn, monkeypatch, p, them):
+    """Ngay sau lần đọc `p` để băm (đọc xong, ổn định), bên khác ghi thêm vào `p`."""
+    bam = goi.bam_on_dinh
+
+    def gia(q, *moc):
+        ra = bam(q, *moc)
+        if Path(str(q).removeprefix("\\\\?\\")) == p and them:
+            dat(p, p.read_bytes() + them.pop())
+        return ra
+    monkeypatch.setattr(goi, "bam_on_dinh", gia)
+
+
+def test_luu_tru_chi_xet_ban_trong_goi(hn, monkeypatch, sai):
+    """Gói của bản lưu trữ chỉ có A; tệp sống được nối AAA ngay sau lần băm lúc kiểm: khóa gốc A+AAA không được miễn."""
+    lt = hn.luu_tru.with_name(hn.p.name)
+    dat(lt, _tin(), T0)
+    assert hn.luot() == khn.DAT
+    _ghi_giua_luot(hn, monkeypatch, hn.p, du=_tin() + _tin("câu AAA"))
+    hn.p.unlink()
+    that = goi.dong_goi
+
+    def gia(*a, **kw):
+        kq = that(*a, **kw)
+        _chen_sau_khi_bam(hn, monkeypatch, lt, [_tin("câu AAA")])
+        return kq
+    with monkeypatch.context() as mp:
+        mp.setattr(goi, "dong_goi", gia)
+        ma = hn.luot()
+    assert lt.read_bytes() == _tin() + _tin("câu AAA")
+    assert (ma == khn.HONG and f"mat_duoi_dang_ghi: {hn.khoa}" in _tt(hn)["bao_dong"]) != sai
+
+
+def test_dau_va_ca_tep_tu_mot_lan_doc(hn, monkeypatch, sai):
+    """Lần băm chỉ thấy A (thiếu AAA đã thấy), ngay sau đó AAA trở lại: kết luận phải theo đúng lần băm."""
+    assert hn.luot() == khn.DAT
+    _ghi_giua_luot(hn, monkeypatch, hn.p, du=_tin() + _tin("câu AAA"))
+    with sqlite3.connect(hn.db) as db:
+        db.execute("UPDATE thay SET size=0 WHERE khoa=?", (hn.khoa,))  # chỉ còn băm đoạn đầu để bắt
+    db.close()
+    dat(hn.p, _tin(), T0)
+    _chen_sau_khi_bam(hn, monkeypatch, hn.p, [_tin("câu AAA")])
+    assert (hn.dc()["nguon_lech"] == [hn.khoa]) != sai
+
+
 def test_noi_tung_byte_ma_moc_khong_tien(hn, sai):
     """Dòng JSON chưa xuống dòng cứ dài thêm mỗi lượt: phần đã giữ chắc không tiến, quá hai lượt thì báo."""
     assert hn.luot() == khn.DAT
@@ -329,7 +428,7 @@ def test_thu_muc_nho_khong_doc_duoc(nho, monkeypatch, sai):
     assert (kq is None and _goi_nho(drive) == []) != sai
 
 
-@pytest.mark.parametrize("ca", ["cat_ngan", "doi_dau", "doi_cung_co", "cat_dang_doc", "ban_cho_hong", "chup_loi"])
+@pytest.mark.parametrize("ca", ["cat_ngan", "doi_dau", "doi_cung_co", "cat_dang_doc", "dau_dang_doc", "ban_cho_hong", "chup_loi"])
 def test_mat_du_lieu_van_bao(cx, monkeypatch, ca, sai):
     if ca == "ban_cho_hong":
         dat(cx.p, MOT_MIB)
@@ -337,15 +436,15 @@ def test_mat_du_lieu_van_bao(cx, monkeypatch, ca, sai):
     cu = cx.p.read_bytes()
     giua = {"cat_ngan": lambda: dat(cx.p, cu[:-9]), "doi_dau": lambda: dat(cx.p, b"[" + cu[1:] + _tin()),
             "doi_cung_co": lambda: dat(cx.p, b"[" + cu[1:])}.get(ca, _them(cx))
-    if ca == "cat_dang_doc":
+    if ca in ("cat_dang_doc", "dau_dang_doc"):
         def giua():
-            dat(cx.p, cu[:-9])
+            dat(cx.p, cu[:-9] if ca == "cat_dang_doc" else b"[" + cu[1:] + _tin())
             bam = goi.bam_on_dinh
 
-            def dang_doi(p):
+            def dang_doi(p, *moc):
                 if str(p).endswith("s.jsonl"):
                     raise an_toan.DangDoi("đổi trong lúc đọc")
-                return bam(p)
+                return bam(p, *moc)
             monkeypatch.setattr(goi, "bam_on_dinh", dang_doi)
     elif ca == "ban_cho_hong":
         _them(cx)()
@@ -372,11 +471,11 @@ def test_doi_luc_bam_thi_van_chup(cx, monkeypatch, sai):
     assert cx.chep()[0] == 0
     bam, lan = goi.bam_on_dinh, []
 
-    def dang_doi(p):
+    def dang_doi(p, *moc):
         if str(p).endswith("s.jsonl") and not lan:
             lan.append(p)
             raise an_toan.DangDoi("đổi trong lúc đọc")
-        return bam(p)
+        return bam(p, *moc)
     monkeypatch.setattr(goi, "bam_on_dinh", dang_doi)
     assert (cx.chep() == (0, "du", True) and lan != []) != sai
 
@@ -483,24 +582,28 @@ def test_het_o_dia_khi_ghi_dau(hn, monkeypatch, lan, sai):
         assert hn.luot() == khn.DAT
 
 
-NHIP = {"ma_luot": "a", "bot": "b", "ky": "2026-06-15T12:15:00+07:00", "ket_qua": "dat"}
+NHIP = {"ma_luot": "a", "bot": "b", "ky": "2026-06-15T12:15:00+07:00", "luc": "2026-06-15T12:17:00+07:00", "ket_qua": "dat"}
 
 
 @pytest.mark.parametrize("sua,ma", [({}, 10), ({"bot": "khac"}, 11), ({"ket_qua": "dang_chay"}, 11), ({"ket_qua": "hong"}, 11),
-                                    *(({k: None}, 11) for k in NHIP), (None, 11)])
+                                    *(({k: None}, 11) for k in NHIP), (None, 11),
+                                    ({"luc": "2026-06-15T15:14:59+07:00"}, 10), ({"luc": "2026-06-15T08:17:00+00:00"}, 11),
+                                    ({"luc": "2026-06-15T18:00:00+07:00"}, 11), ({"luc": "2026-06-15T12:14:59+07:00"}, 11),
+                                    ({"luc": "2026-06-15T12:17:00"}, 11), ({"luc": "sai"}, 11), ({"luc": 5}, 11)])
 def test_xem_nhip(hn, sua, ma, sai):
     if sua is not None:
         dat(hn.nhip, json.dumps({k: v for k, v in (NHIP | sua).items() if v is not None}).encode())
     luc = datetime(2026, 6, 15, 15, 15, tzinfo=khn.VN)
-    assert (khn.xem_nhip("b", khn.ky_lich("12:15", luc), hn.lv) == ma) != sai
+    assert (khn.xem_nhip("b", "12:15", luc, hn.lv) == ma) != sai
 
 
-@pytest.mark.parametrize("ngay,gio,ma", [(15, 12, 10), (15, 23, 10), (16, 11, 10), (16, 13, 11), (14, 13, 11)])
+@pytest.mark.parametrize("ngay,gio,ma", [(15, 14, 10), (15, 23, 10), (16, 11, 10), (16, 13, 11), (14, 13, 11)])
 def test_xem_nhip_theo_ky_chu_khong_theo_tuoi(hn, ngay, gio, ma, sai):
     """Lượt ngày 15 chạy muộn 2 giờ. Ngày 16 mất lượt thì hỏi sau giờ là báo ngay, dù dấu cũ chưa tới 24 giờ."""
-    dat(hn.nhip, json.dumps(NHIP | {"ky": khn.ky_lich("12:15", datetime(2026, 6, 15, 14, 15, tzinfo=khn.VN))}).encode())
+    xong = datetime(2026, 6, 15, 14, 15, tzinfo=khn.VN)
+    dat(hn.nhip, json.dumps(NHIP | {"ky": khn.ky_lich("12:15", xong), "luc": xong.isoformat()}).encode())
     luc = datetime(2026, 6, ngay, gio, 30, tzinfo=khn.VN)
-    assert (khn.xem_nhip("b", khn.ky_lich("12:15", luc), hn.lv) == ma) != sai
+    assert (khn.xem_nhip("b", "12:15", luc, hn.lv) == ma) != sai
 
 
 def test_luot_roi_xem_nhip(hn, sai):

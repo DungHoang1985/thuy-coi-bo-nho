@@ -30,8 +30,10 @@ thành dấu, nên mất phần đó thì không biết được.
 - Nguồn còn: phải chứa đúng dấu, không thì `nguon_lech`.
 - Nguồn vắng: gói tốt phải có đúng dấu, không thì là mất.
 - Khóa `codex/` vắng được coi là đã chuyển sang lưu trữ khi bản `codex-luu-tru/` cùng tên nằm trong gói tốt và chứa đúng
-  dấu. Tên, cỡ hay phần đầu của tệp trên máy chưa đủ.
-- Xác nhận mất chuyển đúng dấu ấy sang nhật ký; khóa hiện lại thì bắt đầu dấu mới.
+  dấu, chứng minh bằng byte đọc từ chính gói. Tệp trên máy không làm chứng.
+- Xác nhận mất chuyển đúng dấu ấy sang nhật ký. Nguồn còn thì nội dung đang có thành dấu mới trong cùng giao dịch; đọc
+  không ổn định thì từ chối. Chỉ xóa dấu khi chứng minh được nguồn vắng; khóa hiện lại thì bắt đầu dấu mới.
+- Băm cả tệp và băm đoạn đầu lấy từ cùng một lần đọc.
 - Chờ chép nốt: đo bằng số byte đã giữ chắc (gói tốt hay bản hoãn); quá hai lượt không tiến thì báo.
 
 Thiếu một điều thì vào `nguon_vang`, mã 1 như trước. Gói thiếu, hỏng, lệch băm, thiếu đuôi đã biết, lỗi duyệt

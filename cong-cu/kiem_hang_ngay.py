@@ -117,11 +117,17 @@ def luot(bot, ky, lam_viec, chay=_chay):
     return HONG if hong else DAT
 
 
-def xem_nhip(bot, ky, lam_viec):
+def xem_nhip(bot, gio, luc, lam_viec):
     """Kỳ lịch hiện tại của đúng bot này đã có lượt «dat» chưa. Bắt được cả ca lịch không chạy hay bị giết sớm."""
     o = _doc_json(lam_viec / TEN_NHIP)
     print(json.dumps(o, ensure_ascii=False))
-    return DAT if o.get("ma_luot") and (o.get("ket_qua"), o.get("bot"), o.get("ky")) == ("dat", bot, ky) else HONG
+    ky = ky_lich(gio, luc)
+    try:  # giờ xong phải có múi giờ và nằm trong kỳ, không ở tương lai (đồng hồ bị chỉnh)
+        trong_ky = datetime.fromisoformat(ky) <= datetime.fromisoformat(o.get("luc")) <= luc
+    except (ValueError, TypeError):
+        return HONG
+    dung = trong_ky and o.get("ma_luot") and (o.get("ket_qua"), o.get("bot"), o.get("ky")) == ("dat", bot, ky)
+    return DAT if dung else HONG
 
 
 def main(argv=None, chay=_chay):
@@ -130,8 +136,8 @@ def main(argv=None, chay=_chay):
     p.add_argument("--gio", required=True)
     p.add_argument("--xem-nhip", action="store_true")
     a = p.parse_args(argv)
-    doi = a.bot, ky_lich(a.gio, datetime.now(VN)), Path(CauHinh().lam_viec)
-    return xem_nhip(*doi) if a.xem_nhip else luot(*doi, chay)
+    luc, lam_viec = datetime.now(VN), Path(CauHinh().lam_viec)
+    return xem_nhip(a.bot, a.gio, luc, lam_viec) if a.xem_nhip else luot(a.bot, ky_lich(a.gio, luc), lam_viec, chay)
 
 
 if __name__ == "__main__":

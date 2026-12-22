@@ -1975,6 +1975,7 @@ CHO_PHEP = {
         "_doi_ten_khong_de": ["os.rename@(tam, dich)", "os.link@(tam, dich)", "os.unlink@(tam)"],
         "_xoa_tam": ["os.remove@(p)"],
         "NhatKyTam._ghi": ["open:a@self.p"], "NhatKyTam.don": ["os.remove@self.p"],
+        "bam_on_dinh": ["Path.copy@h.copy()"],  # bản sao trạng thái băm, không phải chép tệp
         "khoa_mot_ban": ["open:a+@duong_dan"]},
     "goi.py": {
         "DanhMuc.__init__": ["sqlite3.connect@mode=ro", "sqlite3.connect@str(duong_dan)"],
@@ -2084,7 +2085,7 @@ tempfile.TemporaryDirectory tempfile.mkdtemp ten_bi_loai ten_la ten_manifest tep
 theo_ngay thong_tin tieu_de tieu_de_luu tim time.monotonic time.perf_counter time.sleep time.time time.time_ns trich
 truoc_day tuple type types.SimpleNamespace unicodedata.category unicodedata.normalize utc uuid.uuid4
 van_ban_mang xac_minh zip
-_bam_neu_yen goi.xac_nhan_mat chi_muc._ten_loi_utf8 goi.ghi_da_thay ky_lich _doc_json buoc ghi luot tempfile.TemporaryFile xem_nhip xet_dong_bo _chu_tho _khoi_chu _lay _nhan_luc_xem _tin_tho chi_muc._LA_USER.search chi_muc._cac_dong chi_muc._json nho_chung.gom_canh dat_ket_luan goi.dat_ket_luan _sach_unicode _tiep co_du_lieu_rieng _bo_tien_to _chuan_duong _ten_loi_utf8 bo_do
+_bam_neu_yen goi.xac_nhan_mat chi_muc._ten_loi_utf8 goi.ghi_da_thay _ghi_dau _goi_chua_dau ky_lich _doc_json buoc ghi luot tempfile.TemporaryFile xem_nhip xet_dong_bo _chu_tho _khoi_chu _lay _nhan_luc_xem _tin_tho chi_muc._LA_USER.search chi_muc._cac_dong chi_muc._json nho_chung.gom_canh dat_ket_luan goi.dat_ket_luan _sach_unicode _tiep co_du_lieu_rieng _bo_tien_to _chuan_duong _ten_loi_utf8 bo_do
 """.split())
 _PHUONG_THUC = set("""
 __init__ __new__ _ghi _nhap_cu _q add add_argument add_mutually_exclusive_group add_parser add_subparsers
@@ -2095,7 +2096,7 @@ fullmatch get getmember ghi_goi glob group groupdict groups hexdigest hieu_luc i
 is_file is_relative_to isfile isoformat isprintable items iterdir join keys lich ljust lower lstrip match
 mkdir parse_args partition phan_tich pop randbytes read read_bytes read_text readinto relative_to
 resolve rfind rpartition rsplit rstrip search seek setdefault sort split splitlines start startswith
-stat strftime strip sub tep thay them timestamp total_seconds update values weekday with_name with_suffix xong
+stat strftime strip sub tep thay them timestamp total_seconds update values weekday with_name with_suffix chua_dau xong
 """.split())
 _THUOC_TINH = set("""
 chi_nguoi_dung filename kiem_mang ma st_birthtime_ns st_file_attributes
