@@ -6,7 +6,8 @@ thư mục làm việc: `so-dong/`, `phan-xa.json`, `nguon-da-xac-minh.json`. Ch
 (`an_toan.tao_moi`, nhật ký tệp tạm riêng), không đè, không xóa, không đi theo liên kết hay điểm nối.
 
 Băm nội dung tất định: SHA-256 của danh sách `(đường trong gói, sha256 tệp)` đã sắp xếp (không phụ thuộc mtime hay
-đầu tar). Băm gần nhất ở `<lam_viec>/chep-nho.json`; chỉ tạo gói khi băm khác hoặc gói lần trước không còn trên Drive.
+đầu tar). Băm gần nhất ở `<lam_viec>/chep-nho.json`; chỉ tạo gói khi nội dung khác, hoặc gói lần trước trên
+Drive mất hay lệch băm (khi đó mã 1 để có người xem).
 
     python -I -X utf8 cong-cu/chep_nho.py --bot <thư mục bot> [--drive …] [--lam-viec …]
 
@@ -70,7 +71,10 @@ def _gom_cay(goc, tien_to, ra, canh, bo=lambda ten: False):
     nối, tệp tạm `.ghi-tam`; lọc tên TRƯỚC khi lstat (tệp tạm có thể biến mất giữa lúc liệt kê và lúc xem)."""
     if not os.path.isdir(goc) or _la_lien_ket(goc):
         return
-    for thu_muc, cac_thu_muc, cac_tep in os.walk(goc):  # followlinks=False
+    def nem(e):  # thư mục con không đọc được: dừng, không tạo gói thiếu tệp
+        raise e
+
+    for thu_muc, cac_thu_muc, cac_tep in os.walk(goc, onerror=nem):  # followlinks=False
         for t in list(cac_thu_muc):
             try:
                 lk = _la_lien_ket(os.path.join(thu_muc, t))
@@ -248,7 +252,12 @@ def chep(bot, drive, lam_viec, du_trong_drive=DU_TRONG_DRIVE, bay_gio=None):
                     canh.append(f"{TEN_TRANG_THAI} hỏng: coi như chưa chép lần nào (tạo gói mới, không mất gì)")
                     tt = {}
                 cu = tt.get(ten_bot) if isinstance(tt.get(ten_bot), dict) else {}
-                if cu.get("bam") == bam and cu.get("goi") and (thu_muc / cu["goi"]).is_file():
+                p, ma = thu_muc / str(cu.get("goi")), 0
+                nguyen = "tep_goi" in cu and p.is_file() and list(_bam_tep(p)) == cu["tep_goi"]
+                if "tep_goi" in cu and not nguyen:
+                    ma = 1
+                    canh.append(f"gói {p.name} trên Drive mất hoặc hỏng: tạo gói mới")
+                if nguyen and cu.get("bam") == bam:
                     return {"ma": 0, "goi": None, "bam": bam, "canh_bao": canh}
                 lam.mkdir(parents=True, exist_ok=True)
                 for t in lam.glob("nho-*.tar.zst"):  # gói cục bộ sót của lượt trước (tắt máy); đang giữ chep-nho
@@ -270,9 +279,10 @@ def chep(bot, drive, lam_viec, du_trong_drive=DU_TRONG_DRIVE, bay_gio=None):
             if os.path.exists(duong_dai(tar_tam)):
                 an_toan.trong_lam_viec(tar_tam, lam_viec, drive)
                 os.remove(duong_dai(tar_tam))  # bản cục bộ ở ổ làm việc
-        tt[ten_bot] = {"bam": bam, "goi": ten, "luc": luc.isoformat(timespec="seconds"), "so_tep": len(tep)}
+        tt[ten_bot] = {"bam": bam, "goi": ten, "luc": luc.isoformat(timespec="seconds"), "so_tep": len(tep),
+                       "tep_goi": [bam_tar, n]}
         nc.ghi_an_toan(tt_p, (json.dumps(tt, ensure_ascii=False, indent=1) + "\n").encode("utf-8"), tt_bam)
-        return {"ma": 0, "goi": ten, "bam": bam, "canh_bao": canh}
+        return {"ma": ma, "goi": ten, "bam": bam, "canh_bao": canh}
 
 
 def main(argv=None):

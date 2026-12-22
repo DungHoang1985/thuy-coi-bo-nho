@@ -70,7 +70,7 @@ def bao(s):
 
 def _gon(dc):
     """Kết quả -> số liệu gọn (danh sách thì đếm)."""
-    return {k: (len(v) if isinstance(v, list) else v) for k, v in dc.items()}
+    return {k: (len(v) if isinstance(v, (list, dict)) else v) for k, v in dc.items()}
 
 
 BAO_DONG = goi.BAO_DONG
@@ -200,6 +200,8 @@ def _chay(ch, a, phien):
             return 2
         hoan = kq.pop("phien_hoan", {})
         dc = goi.kiem(ch.nguon, ch.drive, ch.lam_viec, hoan, da_doc)
+        them = dc["ghi_them_sau_chup"]
+        goi.ghi_da_thay(ch.drive, ch.lam_viec, them)
         hoan, bao_dong = set(dc["hoan_hop_le"]), []
         for k in BAO_DONG:
             muc = [x for x in dc[k] if k not in ("cho", "chua_luu") or x not in hoan]
@@ -209,7 +211,7 @@ def _chay(ch, a, phien):
         if loi:
             goi.dat_ket_luan(dc, True)
         tk.update(_gon(kq), **_gon({k: dc[k] for k in ("day_du", "trang_thai", "ket_luan", "codex_vang")}),
-                  cho_luot_sau=len(hoan | set(dc["ghi_them_sau_chup"])), bao_dong=bao_dong)
+                  cho_luot_sau=len(hoan | set(them)), ghi_them_sau_chup=them, bao_dong=bao_dong)
         bao(dc["ket_luan"])
         if hoan:
             bao(f"CẢNH BÁO: còn {kq['byte_cho']} byte trên ổ làm việc, tuổi {kq['tuoi_cho_giay']} giây")
@@ -260,7 +262,7 @@ def _ghi_trang_thai(ch, tk, loi, chi_muc=False):
     tam = tt.with_name(f"{an_toan.TIEN_TO_TAM}{uuid.uuid4().hex}{an_toan.DUOI_TAM}")
     try:
         with open(duong_dai(tam), "xb") as f:
-            f.write(json.dumps(tk, ensure_ascii=False, indent=2).encode("utf-8"))
+            f.write(json.dumps(tk, ensure_ascii=False, indent=2).encode("utf-8", "backslashreplace"))  # tên tệp lạ
             f.flush()
             os.fsync(f.fileno())
         os.replace(duong_dai(tam), duong_dai(tt))

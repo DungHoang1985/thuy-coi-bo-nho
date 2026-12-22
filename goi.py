@@ -899,7 +899,8 @@ class Kho:
     """Tập bằng chứng dùng chung. Chỉ gói đã so băm toàn vẹn mới được trừ khỏi nghĩa vụ."""
 
     def __init__(self, dm, drive, luot=None, nhat_ky=None, lam=None, da_doc=None):
-        self.dc = dc = {k: [] for k in BAO_DONG + ("chua_co_dong", "codex_vang", "ghi_them_sau_chup")}
+        self.dc = dc = {k: [] for k in BAO_DONG + ("chua_co_dong", "codex_vang")}
+        dc["ghi_them_sau_chup"] = {}
         self.muc, self.lich, self.tot, self.ds = defaultdict(dict), set(), set(), []
         goi, dc["manifest_le"] = cac_goi_tren_drive(drive)
         dc["tep_la"] = tep_la_tren_drive(drive)
@@ -988,7 +989,8 @@ class Kho:
 
         Trong lượt chép, phiên đang chạy vẫn ghi giữa lúc chụp và lúc kiểm. Nguồn dài thêm mà phần đầu đúng bản đã
         chụp và bản đó đã giữ chắc (trong gói tốt hay hoãn hợp lệ), hoặc tệp chưa có lúc chụp, vào nhóm
-        ghi_them_sau_chup: không phải báo động nhưng chưa đủ, lượt sau chép nốt. Nguồn ngắn đi hay đổi phần đầu vẫn là
+        ghi_them_sau_chup {khóa: cỡ đang thấy}: không phải báo động nhưng chưa đủ, lượt sau chép nốt; người gọi phải
+        ghi_da_thay để phần đó mất đi thì lượt sau báo. Nguồn ngắn đi hay đổi phần đầu vẫn là
         nguon_lech. Ngoài lượt chép thì phần chưa lưu luôn là báo động."""
         dc, thay = self.dc, dm.thay()
         chep, hoan = hoan is not None, hoan or {}
@@ -1007,9 +1009,9 @@ class Kho:
                 if c and (n < c[0] or (c[3] is not None and sha != c[3] and
                                        not _dau_trung(duong_dai(p), c[2], c[3]))):
                     dc["nguon_lech"].append(k)
-                elif chep and (c is None or (n, sha) != c[2:4] and c[3] and
+                elif chep and (c is None and not chi_muc._ten_loi_utf8(k) or c and (n, sha) != c[2:4] and c[3] and
                                (c[2:4] in self.muc[k] or hoan.get(k) == c[2:4])):
-                    dc["ghi_them_sau_chup"].append(k)
+                    dc["ghi_them_sau_chup"][k] = n
                     if hoan.get(k):
                         xac_nhan.add(k)
                     continue
@@ -1057,6 +1059,14 @@ class Kho:
                         dc["hoan_hop_le"].append(k)
         dat_ket_luan(dc, any(dc[k] for k in BAO_DONG + ("ghi_them_sau_chup",)))
         return dc
+
+
+def ghi_da_thay(drive, lam_viec, co):
+    """Nhớ cỡ nguồn đã thấy mà lượt này chưa chụp ({khóa: cỡ}). Giữ nguyên bản đã chụp (n, băm): lượt sau nguồn ngắn
+    hơn cỡ này là nguon_lech, vắng là mat_duoi_dang_ghi (đã có bản) hay mat_chua_luu (chưa có bản nào)."""
+    with closing(DanhMuc(Path(lam_viec) / TEN_DANH_MUC, drive)) as dm, dm.db:
+        dm.db.executemany("""INSERT INTO thay VALUES(?,?,?,0,NULL,NULL,?) ON CONFLICT(goc,khoa)
+            DO UPDATE SET size=max(size,excluded.size)""", [(dm.goc, k, n, time.time_ns()) for k, n in co.items() if n])
 
 
 def xac_nhan(nguon, drive, lam_viec, khoa, ly_do):

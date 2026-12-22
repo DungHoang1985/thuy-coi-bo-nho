@@ -43,11 +43,11 @@ DOT_BIEN = [
     ('dong-bo.py', 'if any(x.startswith("codex/") for x in kq["chua_luu"] + kq["chua_co_ban"]):', 'if False:', 'kiem_nhac_codex', 'test_bang_chung_orca.py'),
     ('dong-bo.py', 's = str(s).encode("utf-8", "backslashreplace").decode("utf-8")', 's = str(s)', 'kiem_ten_tep_khong_utf8', 'test_bang_chung_orca.py'),
     # Lớp báo động hằng ngày
-    ('goi.py', 'elif chep and (c is None or', 'elif (c is None or', 'dai_them_luc_kiem', 'test_kiem_hang_ngay.py'),
-    ('goi.py', 'elif chep and (c is None or (n, sha) != c[2:4] and c[3] and\n                               (c[2:4] in self.muc[k] or hoan.get(k) == c[2:4])):', 'elif False:', 'dai_them_luc_kiem or luot_dat_khi_phien', 'test_kiem_hang_ngay.py'),
+    ('goi.py', 'elif chep and (c is None and not chi_muc._ten_loi_utf8(k) or c and (n, sha)', 'elif (c is None and not chi_muc._ten_loi_utf8(k) or c and (n, sha)', 'dai_them_luc_kiem', 'test_kiem_hang_ngay.py'),
+    ('goi.py', 'elif chep and (c is None and not chi_muc._ten_loi_utf8(k) or c and (n, sha) != c[2:4] and c[3] and\n                               (c[2:4] in self.muc[k] or hoan.get(k) == c[2:4])):', 'elif False:', 'dai_them_luc_kiem or luot_dat_khi_phien', 'test_kiem_hang_ngay.py'),
     ('goi.py', '(c[2:4] in self.muc[k] or hoan.get(k) == c[2:4])):', 'hoan.get(k) == c[2:4]):', 'dai_them_luc_kiem and trong_goi', 'test_kiem_hang_ngay.py'),
     ('goi.py', '(c[2:4] in self.muc[k] or hoan.get(k) == c[2:4])):', 'c[2:4] in self.muc[k]):', 'dai_them_luc_kiem and hoan', 'test_kiem_hang_ngay.py'),
-    ('goi.py', 'elif chep and (c is None or', 'elif chep and (', 'dai_them_luc_kiem and moi_sinh', 'test_kiem_hang_ngay.py'),
+    ('goi.py', '(c is None and not chi_muc._ten_loi_utf8(k) or c and', '(c and', 'dai_them_luc_kiem and moi_sinh', 'test_kiem_hang_ngay.py'),
     ('goi.py', 'sha, n, _ = _bam_neu_yen(p) if chep else bam_on_dinh(p)', 'sha, n, _ = bam_on_dinh(p)', 'dai_them_luc_kiem and dang_doc', 'test_kiem_hang_ngay.py'),
     ('goi.py', '                    if hoan.get(k):\n                        xac_nhan.add(k)\n', '', 'dai_them_luc_kiem and hoan', 'test_kiem_hang_ngay.py'),
     ('goi.py', 'and os.path.isfile(duong_dai(p)) and _dau_trung(p, n, sha):\n                        dc["hoan', 'and os.path.isfile(duong_dai(p)):\n                        dc["hoan', 'mat_du_lieu and ban_cho_hong', 'test_kiem_hang_ngay.py'),
@@ -60,10 +60,20 @@ DOT_BIEN = [
     ('cong-cu/kiem_hang_ngay.py', 'not in ("dat", "hong"):', 'not in ("dat", "hong", "dang_chay"):', 'het_o_dia', 'test_kiem_hang_ngay.py'),
     ('cong-cu/kiem_hang_ngay.py', '    ghi("hong" if hong else "dat", bam)\n', '', 'luot_dat or het_o_dia', 'test_kiem_hang_ngay.py'),
     ('cong-cu/kiem_hang_ngay.py', 'hong += [f"{ten}: mã {ma}"] if ma else []', 'pass', 'hong_khong_bao_gio_dat and bai_hoc', 'test_kiem_hang_ngay.py'),
-    ('cong-cu/kiem_hang_ngay.py', 'if ma or not ra.startswith("## main") or len(ra.strip().splitlines()) > 1:', 'if ma:', 'hong_khong_bao_gio_dat and (nhanh_khac or kho_ban)', 'test_kiem_hang_ngay.py'),
+    ('cong-cu/kiem_hang_ngay.py', 'if ma or ra.split("\\n")[0].split("...")[0].strip() != "## main" or len(ra.strip().splitlines()) > 1:', 'if ma:', 'hong_khong_bao_gio_dat and (nhanh_khac or kho_ban)', 'test_kiem_hang_ngay.py'),
     ('cong-cu/kiem_hang_ngay.py', '< timedelta(hours=26)', '< timedelta(hours=99)', 'xem_nhip and cu', 'test_kiem_hang_ngay.py'),
-    ('cong-cu/lich/sao_luu_hang_ngay.py', '.returncode == 10)', '.returncode != 11)', 'script_cua_lich', 'test_kiem_hang_ngay.py'),
-    ('cong-cu/lich/sao_luu_hang_ngay.py', '    os._exit(ma)', '    pass', 'script_cua_lich and khong_ghi_nhat_ky', 'test_kiem_hang_ngay.py'),
+    ('dong-bo.py', '        goi.ghi_da_thay(ch.drive, ch.lam_viec, them)\n', '', 'phan_ghi_them_da_thay', 'test_kiem_hang_ngay.py'),
+    ('goi.py', 'DO UPDATE SET size=max(size,excluded.size)', 'DO UPDATE SET size=size', 'phan_ghi_them_da_thay and cu_', 'test_kiem_hang_ngay.py'),
+    ('goi.py', 'for k, n in co.items() if n])', 'for k, n in co.items() if n and k in dm.thay()])', 'phan_ghi_them_da_thay and moi_', 'test_kiem_hang_ngay.py'),
+    ('goi.py', '(c is None and not chi_muc._ten_loi_utf8(k) or', '(c is None or', 'ten_khong_utf8', 'test_kiem_hang_ngay.py'),
+    ('dong-bo.py', '.encode("utf-8", "backslashreplace"))  # tên', '.encode("utf-8"))  # tên', 'ten_khong_utf8', 'test_kiem_hang_ngay.py'),
+    ('cong-cu/kiem_hang_ngay.py', 'if lan > CHO_TOI_DA]', 'if False]', 'dung_yen', 'test_kiem_hang_ngay.py'),
+    ('cong-cu/kiem_hang_ngay.py', 'tt.get("cho_luot_sau", 0) > 0)', 'True)', 'xet_dong_bo_tung', 'test_kiem_hang_ngay.py'),
+    ('cong-cu/kiem_hang_ngay.py', 'if ma or tt.get("loi")', 'if tt.get("loi")', 'xet_dong_bo_tung', 'test_kiem_hang_ngay.py'),
+    ('cong-cu/kiem_hang_ngay.py', '.split("...")[0].strip() != "## main"', '.startswith("## main") is False', 'nhanh_gan_giong', 'test_kiem_hang_ngay.py'),
+    ('cong-cu/kiem_hang_ngay.py', 'timedelta(0) <= datetime', 'datetime', 'xem_nhip and tuong_lai', 'test_kiem_hang_ngay.py'),
+    ('cong-cu/chep_nho.py', 'os.walk(goc, onerror=nem)', 'os.walk(goc)', 'thu_muc_nho_khong', 'test_kiem_hang_ngay.py'),
+    ('cong-cu/chep_nho.py', '                    ma = 1\n', '                    pass\n', 'goi_nho_hong', 'test_kiem_hang_ngay.py'),
     # Phiên codex/ không còn trên máy: nhóm riêng, không bao giờ «đủ» (PR #18)
     ('goi.py', 'rieng = (k.startswith("codex/") and', 'rieng = (', 'vang_van_bao_dong and claude', 'test_kho_drive.py'),
     ('goi.py', 'rieng = (k.startswith("codex/") and', 'rieng = (k.startswith("codex") and', 'vang_van_bao_dong and luu_tru', 'test_kho_drive.py'),
@@ -268,9 +278,9 @@ DOT_BIEN = [
     ("cong-cu/ho_so.py", '    if loi:\n        raise nc.LoiNho("hồ sơ không qua kiểm, chưa ghi:',
      '    if False:\n        raise nc.LoiNho("hồ sơ không qua kiểm, chưa ghi:', "ghi_khi_ho_so_bi_sua_tay_bi_tu_choi",
      "test_ho_so.py"),
-    ("cong-cu/chep_nho.py", '        if cu.get("bam") == bam and', "        if False and", "chep_nho_hai_lan_khong_doi",
+    ("cong-cu/chep_nho.py", 'if nguyen and cu.get("bam") == bam:', "if False:", "chep_nho_hai_lan_khong_doi",
      "test_ho_so.py"),
-    ("cong-cu/chep_nho.py", ' and (thu_muc / cu["goi"]).is_file()', "", "chep_nho_goi_cu_mat_thi_chep_lai",
+    ("cong-cu/chep_nho.py", ' and p.is_file()', "", "chep_nho_goi_cu_mat_thi_chep_lai",
      "test_ho_so.py"),
     ("cong-cu/chep_nho.py", "if shutil.disk_usage(thu_muc).free < n + du_trong_drive:", "if False:",
      "chep_nho_het_cho_drive", "test_ho_so.py"),
@@ -734,8 +744,7 @@ def main():
     tam = pathlib.Path(tempfile.mkdtemp(prefix="dot-bien-"))
     try:
         (tam / "cong-cu").mkdir()
-        (tam / "cong-cu" / "lich").mkdir()
-        for p in [*GOC.glob("*.py"), *GOC.glob("cong-cu/**/*.py")]:
+        for p in [*GOC.glob("*.py"), *GOC.glob("cong-cu/*.py"), GOC / "README.md"]:
             shutil.copyfile(p, tam / p.relative_to(GOC))  # bản sao trong thư mục tạm
         # Cùng thư mục, bộ lọc và tùy chọn với các lượt sau. Gộp bộ lọc theo tệp.
         nhom = {}

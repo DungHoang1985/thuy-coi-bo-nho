@@ -27,6 +27,7 @@ from chung import VN, CauHinh  # noqa: E402
 DAT, HONG = 10, 11
 TONG_GIAY = 330  # trần chung cả lượt: lịch gọi giết ở 600 giây thì không ai kịp báo
 TEN_NHIP = "kiem-hang-ngay.json"
+CHO_TOI_DA = 2  # một phiên đứng yên mà chờ chép nốt quá chừng này lượt liền là kẹt, không phải đang ghi
 
 
 def _chay(lenh, giay):
@@ -63,10 +64,11 @@ def xet_dong_bo(ma, tt, ma_luot):
 
 def luot(bot, lam_viec, chay=_chay):
     nhip, ma_luot, het = lam_viec / TEN_NHIP, uuid.uuid4().hex, time.monotonic() + TONG_GIAY
-    hong = []
+    hong, cho, vang = [], {}, None
 
     def ghi(ket_qua, bam):
-        o = {"ma_luot": ma_luot, "luc": datetime.now(VN).isoformat(timespec="seconds"), "ket_qua": ket_qua, "hong": hong}
+        o = {"ma_luot": ma_luot, "luc": datetime.now(VN).isoformat(timespec="seconds"), "ket_qua": ket_qua, "hong": hong,
+             "cho": cho, "codex_vang": vang}
         nc.ghi_an_toan(nhip, json.dumps(o, ensure_ascii=False, indent=1).encode(), bam)
         return nc.doc_tep(nhip)[1]
 
@@ -76,17 +78,27 @@ def luot(bot, lam_viec, chay=_chay):
         return ma, ra
 
     du, bam = nc.doc_tep(nhip)
-    if du is not None and _doc_json(nhip).get("ket_qua") not in ("dat", "hong"):
-        hong.append(f"lượt trước ({_doc_json(nhip).get('luc')}) chết giữa chừng")
+    cu = _doc_json(nhip)
+    if du is not None and cu.get("ket_qua") not in ("dat", "hong"):
+        hong.append(f"lượt trước ({cu.get('luc')}) chết giữa chừng")
     bam = ghi("dang_chay", bam)
     ma, ra = buoc("git", "git", "-C", str(GOC), "status", "-sb", "--porcelain")
-    if ma or not ra.startswith("## main") or len(ra.strip().splitlines()) > 1:
+    if ma or ra.split("\n")[0].split("...")[0].strip() != "## main" or len(ra.strip().splitlines()) > 1:
         hong.append("git: kho không ở main hoặc không sạch, chưa sao lưu")
     else:
         py = [sys.executable, "-I", "-X", "utf8"]
         ma, _ = buoc("dong-bo", *py, str(GOC / "dong-bo.py"), "--ma-luot", ma_luot)
-        ly_do = xet_dong_bo(ma, _doc_json(lam_viec / "trang-thai.json"), ma_luot)
-        hong += [f"dong-bo: {ly_do}"] if ly_do else []
+        tt = _doc_json(lam_viec / "trang-thai.json")
+        ly_do = xet_dong_bo(ma, tt, ma_luot)
+        if ly_do:
+            hong.append(f"dong-bo: {ly_do}")
+        else:
+            vang = tt.get("codex_vang")
+            for k, n in tt["ghi_them_sau_chup"].items():
+                n_cu, lan = cu.get("cho", {}).get(k, (None, 0))
+                cho[k] = (n, lan + 1 if n == n_cu else 1)
+            hong += [f"dong-bo: {k} đứng yên mà chờ {lan} lượt chưa chép nốt" for k, (_, lan) in cho.items()
+                     if lan > CHO_TOI_DA]
         for ten, *doi in (("chep_nho", "--bot", bot), ("ho_so", "kiem", "--bot", bot), ("bai_hoc", "kiem", "--bot", bot),
                           ("goi_nho", "co", "--that", bot)):
             ma, _ = buoc(ten, *py, str(GOC / "cong-cu" / f"{ten}.py"), *doi)
@@ -101,7 +113,7 @@ def xem_nhip(lam_viec):
     o = _doc_json(lam_viec / TEN_NHIP)
     print(json.dumps(o, ensure_ascii=False))
     return DAT if o.get("ket_qua") == "dat" and \
-        datetime.now(VN) - datetime.fromisoformat(o["luc"]) < timedelta(hours=26) else HONG
+        timedelta(0) <= datetime.now(VN) - datetime.fromisoformat(o["luc"]) < timedelta(hours=26) else HONG
 
 
 def main(argv=None, chay=_chay):

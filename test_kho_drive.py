@@ -224,7 +224,8 @@ def test_codex_vang_khong_bao_gio_du(cx, ca, sai, monkeypatch):
                   "da_nhan INTEGER, PRIMARY KEY(goc,khoa))",),
              ("INSERT INTO quan_sat SELECT goc,khoa,n,sha256,2,1,1 FROM thay",),
              ("INSERT INTO xac_nhan SELECT goc,1,'tu_vang',khoa,sha256,'{}' FROM thay",))
-    assert (cx.chep() == cx.kiem() == VANG_RIENG) != sai
+    # Phần ghi thêm mà lượt chép đã thấy thì được nhớ: mất là báo động, không chỉ «vắng».
+    assert (cx.chep() == cx.kiem() == ((1, "chua_du", False) if ca == "them_truoc_kiem" else VANG_RIENG)) != sai
     if ca == "so_cu":
         assert _sql(cx, ("SELECT count(*),sum(da_nhan) FROM quan_sat",),
                     ("SELECT count(*) FROM xac_nhan WHERE loai='tu_vang'",)) == [[(5, 5)], [(5,)]]
@@ -2083,7 +2084,7 @@ tempfile.TemporaryDirectory tempfile.mkdtemp ten_bi_loai ten_la ten_manifest tep
 theo_ngay thong_tin tieu_de tieu_de_luu tim time.monotonic time.perf_counter time.sleep time.time time.time_ns trich
 truoc_day tuple type types.SimpleNamespace unicodedata.category unicodedata.normalize utc uuid.uuid4
 van_ban_mang xac_minh zip
-_bam_neu_yen _doc_json buoc ghi luot tempfile.TemporaryFile xem_nhip xet_dong_bo _chu_tho _khoi_chu _lay _nhan_luc_xem _tin_tho chi_muc._LA_USER.search chi_muc._cac_dong chi_muc._json nho_chung.gom_canh dat_ket_luan goi.dat_ket_luan _sach_unicode _tiep co_du_lieu_rieng _bo_tien_to _chuan_duong _ten_loi_utf8 bo_do
+_bam_neu_yen chi_muc._ten_loi_utf8 goi.ghi_da_thay _doc_json buoc ghi luot tempfile.TemporaryFile xem_nhip xet_dong_bo _chu_tho _khoi_chu _lay _nhan_luc_xem _tin_tho chi_muc._LA_USER.search chi_muc._cac_dong chi_muc._json nho_chung.gom_canh dat_ket_luan goi.dat_ket_luan _sach_unicode _tiep co_du_lieu_rieng _bo_tien_to _chuan_duong _ten_loi_utf8 bo_do
 """.split())
 _PHUONG_THUC = set("""
 __init__ __new__ _ghi _nhap_cu _q add add_argument add_mutually_exclusive_group add_parser add_subparsers

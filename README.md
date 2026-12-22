@@ -64,15 +64,19 @@ hết chỗ ổ. Mục tiêu an toàn:
 `cong-cu/kiem_hang_ngay.py --bot <thư mục bot>` chạy dong-bo, chep_nho, rồi `ho_so.py kiem`, `bai_hoc.py kiem`,
 `goi_nho.py co`. Mã 10 là đạt, chỉ trả sau khi đã ghi dấu «dat» của đúng lượt đó vào `kiem-hang-ngay.json` ở thư mục
 làm việc; 11 là hỏng; mã khác là script sập hay bị giết. Lượt sau thấy dấu «dang_chay» thì báo lượt trước đã chết.
+Phiên ghi thêm sau lúc chụp được nhớ cỡ đã thấy: mất hay ngắn đi trước lượt sau thì báo; đứng yên mà chờ quá hai lượt
+liền cũng báo.
 `--xem-nhip` trả 10 khi lượt gần nhất đạt trong 26 giờ qua, để một lịch khác hỏi.
 
-Lịch Orca coi mã 0 của precheck là «gọi AI», mã khác là «bỏ qua». `cong-cu/lich/sao_luu_hang_ngay.py` đổi mã: chỉ
-thoát 1 khi nhận đúng 10, mọi đường khác thoát 0. Cài bằng cách chép đè tệp đang dùng trong `theo-doi/`, từ gốc kho:
+Lịch Orca coi mã 0 của precheck là «gọi AI», mã khác hay hết giờ là «bỏ qua». Vì vậy đổi mã ngay ở dòng lệnh, ngoài
+Python: đúng 10 thì thoát 1, mọi mã khác (kể cả thiếu Python, thiếu tệp, tệp chép dở) thì thoát 0. Trên Windows Orca
+chạy precheck bằng `cmd.exe /d /s /c`. Precheck của lịch sao lưu, đặt hạn 600 giây:
 
-    cp <theo-doi>/sao_luu_hang_ngay.py <theo-doi>/sao_luu_hang_ngay.py.bak && cp cong-cu/lich/sao_luu_hang_ngay.py <theo-doi>/
+    <python> -I -X utf8 <cho_may.py> --nhe --cho-phut 3 --toi-da-phut 6 --chay -- <python> -I -X utf8 <kho>\cong-cu\kiem_hang_ngay.py --bot <bot> > <sao-luu.log> 2>&1 & (if errorlevel 10 if not errorlevel 11 exit 1) & exit 0
 
-Giới hạn: mất chính tệp đó, mất Python hay lịch bị Orca giết thì precheck không báo được. Cần một lịch khác gọi
-`--xem-nhip`.
+Precheck của một lịch thứ hai, bắt ca lịch thứ nhất không chạy hay bị giết vì hết giờ:
+
+    <python> -I -X utf8 <kho>\cong-cu\kiem_hang_ngay.py --bot <bot> --xem-nhip & (if errorlevel 10 if not errorlevel 11 exit 1) & exit 0
 
     python -I -X utf8 tra.py --tu 'từ khóa' [--so 10]   # xếp phiên theo số lần nhắc
     python -I -X utf8 tra.py --ngay hom-qua             # hom-nay | tuan-truoc | 2026-12-18 | 2026-12-15..2026-12-18

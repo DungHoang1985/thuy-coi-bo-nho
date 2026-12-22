@@ -35,8 +35,8 @@ jobs:
           # Sau PR #15 là 687/688. Thêm 18 ca chung và một ca WinError 17 trên Windows. PR này thêm 2 ca (liên kết mềm ở sao-luu, chủ đề đã xác nhận).
           # PR #18: thêm 17 ca về phiên Codex không còn trên máy.
           # Trích đoạn làm chứng trên chữ thô và nợ nhẹ của --kiem: thêm 83 ca, bỏ 4 ca của bộ lọc cũ.
-          # Lớp báo động hằng ngày: thêm 43 ca.
-          TOI_THIEU = 847
+          # Lớp báo động hằng ngày: thêm 52 ca, và 12 ca dòng lệnh cmd.exe chỉ chạy trên Windows.
+          TOI_THIEU = 856 + 12 * (sys.platform == "win32")
           if len(ca) < TOI_THIEU:
               sys.exit(f"Chỉ còn {len(ca)} ca cố ý sai, cần ít nhất {TOI_THIEU}")
   # Đột biến chạy job riêng, song song với pytest: bước này từng chiếm phần lớn thời gian job Windows (hạn 25 phút).

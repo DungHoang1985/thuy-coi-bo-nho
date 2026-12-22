@@ -5,7 +5,6 @@ Mọi đường hỏng không bao giờ được thành «đạt». Dữ liệu 
 import errno
 import json
 import os
-import shutil
 import sqlite3
 import subprocess
 import sys
@@ -15,9 +14,10 @@ from pathlib import Path
 import pytest
 
 import an_toan
+import chi_muc
 import goi
 from test_bat_bien import sai  # noqa: F401
-from test_ho_so import nc
+from test_ho_so import _goi_nho, chep_nho, nc, nho  # noqa: F401
 from test_kho_drive import T0, _tin, cx, dat  # noqa: F401
 
 sys.path.insert(0, str(Path(__file__).parent / "cong-cu"))
@@ -62,6 +62,85 @@ def test_dai_them_luc_kiem_la_dat(cx, monkeypatch, ca, sai):
     if ca != "dang_doc":
         dc = cx.dc()  # ngoài lượt chép thì phần chưa lưu vẫn là báo động
         assert len(dc["chua_luu"] + dc["chua_co_ban"]) == 1 and not dc["ghi_them_sau_chup"] and cx.kiem()[0] == 1
+
+
+@pytest.mark.parametrize("ca", ["cu_xoa", "cu_cat", "moi_xoa", "moi_cat"])
+def test_phan_ghi_them_da_thay_ma_mat_thi_bao(hn, monkeypatch, ca, sai):
+    """Lượt kiểm thấy phần chưa lưu, trước lượt sau phần đó mất: lượt sau phải hỏng. Không mất thì vẫn đạt."""
+    assert hn.luot() == khn.DAT
+    p, cu, that = hn.p if ca.startswith("cu") else hn.goc / "a" / "moi.jsonl", hn.p.read_bytes(), goi.dong_goi
+
+    def gia(*a, **kw):
+        kq = that(*a, **kw)
+        dat(p, cu + _tin("câu ghi thêm"))
+        return kq
+    with monkeypatch.context() as mp:
+        mp.setattr(goi, "dong_goi", gia)
+        assert hn.luot() == khn.DAT
+    if ca == "cu_xoa":  # đối chứng: không mất gì thì lượt sau chép nốt
+        assert hn.luot() == khn.DAT and _tt(hn)["bao_dong"] == []
+        cu = p.read_bytes()
+        with monkeypatch.context() as mp:
+            mp.setattr(goi, "dong_goi", gia)
+            assert hn.luot() == khn.DAT
+    p.unlink() if ca.endswith("xoa") else dat(p, cu)
+    assert (hn.luot() == khn.HONG and _tt(hn)["day_du"] is False) != sai
+    assert hn.luot() == khn.HONG  # không tự hết ở lượt sau
+
+
+def test_dung_yen_ma_cho_qua_hai_luot(hn, sai):
+    """Nửa dòng cuối, giờ tệp ở tương lai: phiên đứng yên nhưng không bao giờ được chép nốt."""
+    assert hn.luot() == khn.DAT
+    dat(hn.p, _tin() + b'{"type":"us', 4 * 10**18)
+    assert [hn.luot(), hn.luot()] == [khn.DAT] * 2
+    assert (hn.luot() == khn.HONG and "đứng yên" in hn.doc()["hong"][0]) != sai
+
+
+def test_ten_khong_utf8_van_co_ket_luan(hn, monkeypatch, sai):
+    that = chi_muc.liet_ke
+    monkeypatch.setattr(chi_muc, "liet_ke", lambda *a, **k: [("codex/a/la-\udcff.jsonl", str(hn.p), hn.p.stat())] + that(*a, **k))
+    try:
+        ma = hn.luot()
+    except UnicodeEncodeError:
+        ma = None
+    assert (ma == khn.HONG and "udcff" in str(hn.doc()["hong"])) != sai
+
+
+@pytest.mark.parametrize("ma,sua,dat_", [(0, {}, True), (1, {}, False), (0, {"cho_luot_sau": 0}, False), (0, {"loi": ["x"]}, False),
+                                         (0, {"bao_dong": ["x"]}, False), (0, {"trang_thai": "la"}, False)])
+def test_xet_dong_bo_tung_dieu_kien(ma, sua, dat_, sai):
+    tt = {"ma_luot": "m", "loi": [], "bao_dong": [], "trang_thai": "chua_du", "cho_luot_sau": 1}
+    assert ((khn.xet_dong_bo(ma, tt | sua, "m") is None) == dat_) != sai
+
+
+@pytest.mark.parametrize("ca", ["cat", "sua_byte", "mat"])
+def test_goi_nho_hong_thi_bao_va_tao_lai(nho, ca, sai):
+    bot, drive, lv = nho
+    luc = [datetime(2026, 6, 15, 1, 0, i) for i in range(4)]
+    chep = lambda i: chep_nho.chep(bot, drive, lv, du_trong_drive=0, bay_gio=luc[i])  # noqa: E731
+    chep(0)
+    p = _goi_nho(drive)[0]
+    du = p.read_bytes()
+    p.unlink() if ca == "mat" else p.write_bytes(b"" if ca == "cat" else du[:-1] + bytes([du[-1] ^ 1]))
+    kq = chep(1)
+    assert (kq["ma"] == 1 and kq["goi"] and "mất hoặc hỏng" in kq["canh_bao"][0]) != sai
+    assert chep(2) == {"ma": 0, "goi": None, "bam": kq["bam"], "canh_bao": []}
+
+
+def test_thu_muc_nho_khong_doc_duoc(nho, monkeypatch, sai):
+    bot, drive, lv = nho
+    walk = os.walk
+
+    def loi(p, onerror=None, **k):
+        if onerror:
+            onerror(PermissionError("khóa giả"))
+        return walk(p, **k)
+    monkeypatch.setattr(chep_nho.os, "walk", loi)
+    try:
+        kq = chep_nho.chep(bot, drive, lv, du_trong_drive=0)["goi"]
+    except PermissionError:
+        kq = None
+    assert (kq is None and _goi_nho(drive) == []) != sai
 
 
 @pytest.mark.parametrize("ca", ["cat_ngan", "doi_dau", "doi_cung_co", "cat_dang_doc", "ban_cho_hong", "chup_loi"])
@@ -156,7 +235,7 @@ def _day_dia(*a, **kw):
     raise sqlite3.OperationalError("database or disk is full")
 
 
-@pytest.mark.parametrize("ca", ["dong_bo_sap", "dong_bo_im", "cat_ngan", "nhieu_bao_dong", "nhanh_khac", "kho_ban", "git_loi",
+@pytest.mark.parametrize("ca", ["dong_bo_sap", "dong_bo_im", "cat_ngan", "nhieu_bao_dong", "nhanh_khac", "nhanh_gan_giong", "kho_ban", "git_loi",
                                 "chep_nho", "ho_so", "bai_hoc", "goi_nho", "drive_vang"])
 def test_hong_khong_bao_gio_dat(hn, monkeypatch, ca, sai):
     """Lượt trước đủ, trạng thái cũ còn nguyên «đủ»: lượt này hỏng thì phải ra HỎNG."""
@@ -175,9 +254,9 @@ def test_hong_khong_bao_gio_dat(hn, monkeypatch, ca, sai):
         assert hn.luot() == khn.DAT
         for q in ds:
             dat(q, _tin()[:-9], T0)
-        can = f"nguon_lech: codex/a/{ds[-1].name}"
-    elif ca in ("nhanh_khac", "kho_ban"):
-        hn.ma["git_ra"] = "## thu\n" if ca == "nhanh_khac" else "## main\n M goi.py\n"
+        can = f"nguon_lech: codex/a/{ds[0].name}"
+    elif ca in ("nhanh_khac", "nhanh_gan_giong", "kho_ban"):
+        hn.ma["git_ra"] = {"nhanh_khac": "## thu\n", "nhanh_gan_giong": "## main-thu\n"}.get(ca, "## main\n M goi.py\n")
         can = "git: "
     elif ca == "git_loi":
         hn.ma["git"], can = 128, "git: "
@@ -189,6 +268,8 @@ def test_hong_khong_bao_gio_dat(hn, monkeypatch, ca, sai):
     if ca.startswith("dong_bo"):
         assert _tt(hn)["trang_thai"] == "du"
     ma = hn.luot()
+    if ca == "nhieu_bao_dong":
+        assert len(_tt(hn)["bao_dong"]) == 7
     assert (ma == khn.HONG and hn.doc()["ket_qua"] == "hong" and can in " ".join(map(str, hn.doc()["hong"]))) != sai
 
 
@@ -216,11 +297,11 @@ def test_het_o_dia_khi_ghi_dau(hn, monkeypatch, lan, sai):
         assert hn.luot() == khn.DAT
 
 
-@pytest.mark.parametrize("ca,ma", [("dat", 10), ("cu", 11), ("dang_chay", 11), ("hong", 11), ("mat", 11)])
+@pytest.mark.parametrize("ca,ma", [("dat", 10), ("cu", 11), ("tuong_lai", 11), ("dang_chay", 11), ("hong", 11), ("mat", 11)])
 def test_xem_nhip(hn, ca, ma, sai):
-    luc = datetime.now(khn.VN) - timedelta(hours=27 if ca == "cu" else 1)
+    luc = datetime.now(khn.VN) - timedelta(hours={"cu": 27, "tuong_lai": -5}.get(ca, 1))
     if ca != "mat":
-        dat(hn.nhip, json.dumps({"ket_qua": "dat" if ca == "cu" else ca, "luc": luc.isoformat()}).encode())
+        dat(hn.nhip, json.dumps({"ket_qua": "dat" if ca in ("cu", "tuong_lai") else ca, "luc": luc.isoformat()}).encode())
     assert (khn.main(["--bot", "b", "--xem-nhip"]) == ma) != sai
 
 
@@ -228,26 +309,32 @@ def test_het_gio_mot_buoc(sai):
     assert (khn._chay([sys.executable, "-c", "import time; time.sleep(30)"], 1) == (-1, "TimeoutExpired")) != sai
 
 
-# ---------------------------------------------------------------- script của lịch: 1 = đạt, mọi thứ khác = 0
+# ---------------------------------------------------------------- dòng lệnh precheck trong README (Windows)
 CHO_MAY = "import subprocess, sys\nsys.exit(subprocess.run(sys.argv[sys.argv.index('--') + 1:]).returncode)\n"
+DONG = [x.strip() for x in (Path(__file__).parent / "README.md").read_text("utf-8").splitlines()
+        if x.startswith("    <python>") and "errorlevel" in x]
 
 
+@pytest.mark.skipif(os.name != "nt", reason="dòng lệnh của cmd.exe")
 @pytest.mark.parametrize("ca,than,mong", [
     ("dat", "raise SystemExit(10)", 1), ("hong", "raise SystemExit(11)", 0), ("sap", "raise MemoryError", 0),
-    ("cu_phap", "def (", 0), ("ma_1", "raise SystemExit(1)", 0), ("ma_0", "", 0), ("thieu_kho", None, 0),
-    ("thieu_cho_may", "raise SystemExit(10)", 0), ("khong_ghi_nhat_ky", "raise SystemExit(10)", 0)])
-def test_script_cua_lich(tmp_path, ca, than, mong, sai):
-    sl = tmp_path / "theo-doi" / "sao_luu_hang_ngay.py"
-    sl.parent.mkdir()
-    shutil.copyfile(Path(__file__).parent / "cong-cu" / "lich" / "sao_luu_hang_ngay.py", sl)
+    ("cu_phap", "def (", 0), ("ma_1", "raise SystemExit(1)", 0), ("ma_0", "", 0), ("ma_am", "import os; os._exit(-1)", 0),
+    ("thieu_tep", None, 0), ("chep_do", "def main():\n    raise SystemExit(10)\nif __name__", 0),
+    ("thieu_python", "raise SystemExit(10)", 0), ("thieu_cho_may", "raise SystemExit(10)", 0),
+    ("nhat_ky_hong", "raise SystemExit(10)", 0)])
+def test_dong_lenh_precheck(tmp_path, ca, than, mong, sai):
+    chep, nhip = DONG
     if ca != "thieu_cho_may":
         dat(tmp_path / "cho_may.py", CHO_MAY.encode())
     if than is not None:
         dat(tmp_path / "kho" / "cong-cu" / "kiem_hang_ngay.py", than.encode())
-    if ca == "khong_ghi_nhat_ky":
-        (sl.parent / "sao-luu.log").mkdir()
-    r = subprocess.run([sys.executable, "-I", "-X", "utf8", str(sl)], env=dict(os.environ, BO_NHO_KHO=str(tmp_path / "kho")),
-                       capture_output=True, timeout=60)
-    assert (r.returncode == mong) != sai
-    if ca == "sap":
-        assert b"MemoryError" in (sl.parent / "sao-luu.log").read_bytes()
+    if ca == "nhat_ky_hong":
+        (tmp_path / "sl.log").mkdir()
+    ra = []
+    for lenh in (chep, nhip):
+        for ten, that in (("python", str(tmp_path / "khong.exe") if ca == "thieu_python" else sys.executable), ("bot", "b"),
+                          ("cho_may.py", str(tmp_path / "cho_may.py")), ("kho", str(tmp_path / "kho")),
+                          ("sao-luu.log", str(tmp_path / "sl.log"))):
+            lenh = lenh.replace(f"<{ten}>", that)
+        ra.append(subprocess.run(f'cmd.exe /d /s /c "{lenh}"', capture_output=True, timeout=60).returncode)
+    assert (ra == [mong, 1 if ca in ("thieu_cho_may", "nhat_ky_hong") else mong]) != sai
