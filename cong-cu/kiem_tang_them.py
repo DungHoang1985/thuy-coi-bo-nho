@@ -29,6 +29,17 @@ def ten_la(moi):
                                          (MAU_GOI.fullmatch(p.name) or MAU_MANIFEST.fullmatch(p.name))))
 
 
+def _bo_tien_to(s):
+    for dau, thay in (("\\\\?\\UNC\\", "\\\\"), ("//?/UNC/", "\\\\"), ("\\\\?\\", ""), ("//?/", "")):
+        if s.startswith(dau):
+            return thay + s[len(dau):]
+    return s
+
+
+def _chuan_duong(p):
+    return os.path.normcase(_bo_tien_to(str(Path(duong_dai(_bo_tien_to(str(p)))).resolve())))
+
+
 def tam_duoc_don(ch, truoc):
     """Chỉ trừ tên tạm chưa xong, có chứng từ đúng nội dung trước lượt."""
     p = ch.lam_viec / TEN_NHAT_KY
@@ -42,12 +53,12 @@ def tam_duoc_don(ch, truoc):
             continue
         if isinstance(o, dict):
             if isinstance(o.get("xong"), str):
-                xong.add(o["xong"])
+                xong.add(_chuan_duong(o["xong"]))
             elif isinstance(o.get("tam"), str):
-                muc[o["tam"]] = (o.get("bam"), o.get("n"))
-    hop_le = {Path(t).resolve(): muc[t] for t in muc.keys() - xong}
+                muc[_chuan_duong(o["tam"])] = (o.get("bam"), o.get("n"))
+    hop_le = {t: muc[t] for t in muc.keys() - xong}
     return {p for p, dau in truoc.items() if TEN_TAM.fullmatch(p.name)
-            and hop_le.get((ch.drive / p).resolve()) == dau}
+            and hop_le.get(_chuan_duong(ch.drive / p)) == dau}
 
 
 def main():

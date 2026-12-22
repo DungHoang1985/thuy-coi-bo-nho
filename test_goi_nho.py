@@ -871,3 +871,51 @@ def test_tiep_sau_ghi_cuoi(ban, monkeypatch, sai):
     gia = Mock(side_effect=AssertionError("đã ghi bản cuối"))
     monkeypatch.setattr(g, "_gia", gia)
     assert (ban.chay("lap", "--mo-phong", "--tiep") == ban.chay("kiem") == 0 and not gia.called) != sai
+
+
+def test_bo_do_truoc_doi_memory(ban, monkeypatch, capsys, sai):
+    assert ban.tach() == 0
+    tao_goc = g._tao_moi
+
+    def ngat_tao(nguon, dich, du):
+        if dich == ban.bot / A:
+            raise OSError("ngắt trước khi tạo chủ đề")
+        tao_goc(nguon, dich, du)
+
+    monkeypatch.setattr(g, "_tao_moi", ngat_tao)
+    assert ban.chay("lap", "--mo-phong") == 1
+    moc_cho = g._luot(ban.lv, ban.bot).with_suffix(".cho")
+    assert moc_cho.exists() and ban.p.read_bytes() == CU
+    # Còn lượt dở: không chạy lap mới được
+    assert ban.chay("lap", "--mo-phong") == 1
+    # Bỏ lượt dở hợp lệ khi MEMORY.md còn đúng bản sao lưu
+    rc_bo = ban.chay("bo-do")
+    da_xoa = not moc_cho.exists()
+    # Không còn lượt dở nữa -> gọi lại bo-do phải từ chối
+    rc_lai = ban.chay("bo-do")
+    monkeypatch.setattr(g, "_tao_moi", tao_goc)
+    nhap2 = ban.lv / "nhap-moi"
+    rc_tach2 = g.main(["tach", "--that", str(ban.bot), "--lam-viec", str(ban.lv), "--nhap", str(nhap2)])
+    rc_lap2 = g.main(["lap", "--that", str(ban.bot), "--lam-viec", str(ban.lv), "--nhap", str(nhap2), "--mo-phong"])
+    assert (rc_bo == 0 and da_xoa and rc_lai == 1
+            and rc_tach2 == 0 and rc_lap2 == 0 and ban.chay("kiem") == 0) != sai
+
+
+def test_bo_do_tu_choi_khi_memory_da_doi(ban, monkeypatch, sai):
+    assert ban.tach() == 0
+    gia_goc = g._gia
+    lan = 0
+
+    def ngat_sau_mot(p, fact):
+        nonlocal lan
+        lan += 1
+        gia_goc(p, fact)
+        if lan == 1:
+            raise OSError("ngắt sau khi đã sửa MEMORY.md")
+
+    monkeypatch.setattr(g, "_gia", ngat_sau_mot)
+    assert ban.chay("lap", "--mo-phong") == 1
+    moc_cho = g._luot(ban.lv, ban.bot).with_suffix(".cho")
+    assert ban.p.read_bytes() != CU
+    rc = ban.chay("bo-do")
+    assert (rc == 1 and moc_cho.exists()) != sai

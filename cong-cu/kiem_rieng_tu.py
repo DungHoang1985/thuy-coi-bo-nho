@@ -60,11 +60,26 @@ def truoc_day(dong, remote):
     da_quet = set()
     loi = []
     for d in dong:
+        if not d.strip():
+            continue
         _, moi, _, cu = d.split()
         if not moi.strip("0"):
             continue
+        try:
+            loai_doi = git("cat-file", "-t", f"{moi}^{{}}").decode("utf-8", "replace").strip()
+        except subprocess.CalledProcessError:
+            loi.append(f"{moi[:10]}: không đọc được đối tượng git, hãy chạy 'git fetch {remote}' rồi thử lại")
+            continue
+        if loai_doi != "commit":
+            loi.append(f"{moi[:10]}: chỉ cho phép đẩy commit hoặc tag trỏ tới commit (gặp {loai_doi})")
+            continue
         tru = ["^" + cu] if cu.strip("0") else ["--not", "--remotes=" + remote]
-        for ma in git("rev-list", moi, *tru).decode().splitlines():
+        try:
+            cac_ma = git("rev-list", moi, *tru).decode().splitlines()
+        except subprocess.CalledProcessError:
+            loi.append(f"{moi[:10]}: thiếu lịch sử remote trên máy, hãy chạy 'git fetch {remote}' rồi đẩy lại")
+            continue
+        for ma in cac_ma:
             for muc in git("ls-tree", "-rz", ma).split(b"\0")[:-1]:
                 meta, ten = muc.split(b"\t", 1)
                 t = ten.decode("utf-8", "replace")

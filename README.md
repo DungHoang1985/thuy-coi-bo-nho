@@ -257,6 +257,10 @@ Nếu đã ghi bản cuối thì chỉ hậu kiểm và chốt mốc. Kiểm tra
 không có liên kết trong bộ đầu ra. Lượt cũ thiếu mốc chờ cần đối chiếu riêng.
 Nếu lỗi giữa lượt, dừng và đối chiếu `<lam>/sao-luu`, các chủ đề đã tạo và phần còn lại ở bot trước khi
 làm tiếp. Giữ bản sao lưu và chứng từ. Không xóa hay khôi phục thủ công dòng trong bộ nhớ bot.
+Nếu muốn bỏ lượt dở để dùng nháp mới (hoặc sau khi `--mo-phong` dừng trước lúc đổi bộ nhớ), chạy
+`python -I -X utf8 cong-cu/goi_nho.py bo-do --that <thư mục> --lam-viec <lam>`: lệnh chỉ xóa mốc `.cho`
+khi `MEMORY.md` vẫn khớp nguyên bản sao lưu; nếu `MEMORY.md` đã đổi thì lệnh từ chối và buộc đối chiếu tay
+hoặc dùng `lap --tiep` với đúng nháp cũ.
 
 Sau khi triển khai, chạy `python -I -X utf8 cong-cu/goi_nho.py co --that <bot>` hằng ngày riêng sau
 `dong-bo.py` và `chep_nho.py`, kể cả khi bước trước lỗi. Cảnh báo từ 22.000 byte, mã 1 từ 25.000 byte

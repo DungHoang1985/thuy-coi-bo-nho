@@ -24,7 +24,7 @@ jobs:
       - name: Repo không chứa dữ liệu riêng
         run: python -X utf8 cong-cu/kiem_rieng_tu.py
       # Bộ đủ. Ca cố ý sai là xfail(strict=True, raises=AssertionError): ca nào lỡ đạt thì bộ trượt.
-      - run: python -X utf8 -m pytest -q -rx --junitxml=kq-pytest.xml
+      - run: python -X utf8 -m pytest -q -rx --durations=20 --junitxml=kq-pytest.xml
       # Gỡ từng phần mã bảo vệ trên bản sao, ca thường tương ứng phải trượt (chặn phép thử «xanh suông»).
       - name: Đột biến mã bảo vệ
         run: python -X utf8 cong-cu/dot_bien.py
@@ -35,7 +35,7 @@ jobs:
           import sys, xml.etree.ElementTree as ET
           ca = [s for s in ET.parse("kq-pytest.xml").iter("skipped") if "ca cố ý sai" in (s.get("message") or "")]
           print("ca cố ý sai đã trượt đúng:", len(ca))
-          # 637 ca sau PR #12, thêm 26 ca lõi và 4 ca riêng tư. Linux thêm tên tệp chứa LF.
-          TOI_THIEU = 667 if sys.platform == "win32" else 668
+          # 667 ca sau PR #13, thêm 11 ca trả nợ nhẹ PR #12–13. Linux thêm tên tệp chứa LF.
+          TOI_THIEU = 678 if sys.platform == "win32" else 679
           if len(ca) < TOI_THIEU:
               sys.exit(f"Chỉ còn {len(ca)} ca cố ý sai, cần ít nhất {TOI_THIEU}")

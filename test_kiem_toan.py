@@ -1,7 +1,9 @@
 """Các chốt kiểm toán chỉ chạy với cây tạm và dữ liệu tự đặt."""
 import hashlib
+import io
 import os
 from pathlib import Path
+import subprocess
 import sys
 from types import SimpleNamespace
 
@@ -92,8 +94,27 @@ def test_don_hop_le(tmp_path, monkeypatch, co_so, nguoc):
     assert (kt.main() == int(not co_so)) != nguoc
 
 
+def test_don_hop_le_duong_dai(tmp_path, monkeypatch, nguoc):
+    ch = SimpleNamespace(drive=tmp_path / "kho", lam_viec=tmp_path)
+    ch.drive.mkdir()
+    p = ch.drive / (".bo-nho-tam-" + "b" * 32 + ".tam")
+    p.touch()
+    an_toan.NhatKyTam(tmp_path).them("\\\\?\\" + str(p.resolve()), 0, hashlib.sha256().hexdigest())
+
+    def chep(*args, **kw):
+        p.unlink()
+        return SimpleNamespace(returncode=0, stdout="")
+
+    monkeypatch.setattr(kt, "CauHinh", lambda: ch)
+    monkeypatch.setattr(kt.subprocess, "run", chep)
+    monkeypatch.setattr(sys, "argv", ["kiem", "--chay"])
+    assert (kt.main() == 0) != nguoc
+
+
 def test_lich_su_day(monkeypatch, nguoc):
     def git(lenh, *args):
+        if lenh == "cat-file" and args[:1] == ("-t",):
+            return b"commit\n"
         if lenh == "rev-list":
             assert args == ("moi", "^cu")
             return b"moi\ntrung"
@@ -104,6 +125,33 @@ def test_lich_su_day(monkeypatch, nguoc):
 
     monkeypatch.setattr(kiem_rieng_tu, "git", git)
     assert (kiem_rieng_tu.truoc_day(["a moi b cu"], "origin") == ["trung ghi.md:1", "trung ghi.md:2"]) != nguoc
+
+
+@pytest.mark.parametrize("loai", ["blob", "tree"])
+def test_pre_push_chan_blob_tree(monkeypatch, loai, nguoc):
+    def git(lenh, *args):
+        if lenh == "cat-file" and args[:1] == ("-t",):
+            return (loai + "\n").encode()
+        raise AssertionError("không được gọi rev-list cho blob/tree")
+
+    monkeypatch.setattr(kiem_rieng_tu, "git", git)
+    loi = kiem_rieng_tu.truoc_day(["refs/tags/x aaaa1111 refs/tags/x " + "0" * 40], "origin")
+    assert (len(loi) == 1 and loai in loi[0]) != nguoc
+
+
+def test_pre_push_thieu_lich_su_fetch(monkeypatch, capsys, nguoc):
+    def git(lenh, *args):
+        if lenh == "cat-file" and args[:1] == ("-t",):
+            return b"commit\n"
+        if lenh == "rev-list":
+            raise subprocess.CalledProcessError(128, ["git", "rev-list"])
+        raise AssertionError(lenh)
+
+    monkeypatch.setattr(kiem_rieng_tu, "git", git)
+    monkeypatch.setattr(sys, "stdin", io.StringIO("refs/heads/main aaaa1111 refs/heads/main bbbb2222\n"))
+    rc = kiem_rieng_tu.main(["--pre-push", "origin"])
+    out = capsys.readouterr().out
+    assert (rc == 1 and "git fetch origin" in out) != nguoc
 
 
 def test_main_cau_hinh(tmp_path, monkeypatch, nguoc):

@@ -153,8 +153,16 @@ def _gio_cuoi(dong_co_gio):
     return ""
 
 
+def _ten_loi_utf8(s):
+    try:
+        s.encode("utf-8")
+        return False
+    except UnicodeEncodeError:
+        return True
+
+
 def _ma(duong_dan):
-    return os.path.basename(str(duong_dan)).split(".")[0]
+    return _sach_unicode(os.path.basename(str(duong_dan)).split(".")[0])
 
 
 class _DinhDanh:
@@ -396,6 +404,14 @@ def cap_nhat(db, nguon, lich=(), bao=None, du_phong=None):
     doi.sort(key=lambda x: (x[0], x[1]))
     xong = 0
     for so, (_, khoa, ban, khoa_mat) in enumerate(doi, 1):
+        loi_ten = [b[0] for b in ban if _ten_loi_utf8(b[0])]
+        if _ten_loi_utf8(khoa) or loi_ten:
+            for t in loi_ten or [khoa]:
+                msg = f"{_sach_unicode(t)}: tên tệp không phải UTF-8 hợp lệ"
+                loi_doc.append(msg)
+                if bao:
+                    bao(f"bỏ qua {msg}")
+            continue
         lam_lai = khoa_mat is not None
         da_xet, ket_qua, da_doc, hong, bi_danh = set(), [], [], False, {}
         doc = doc_claude if khoa.startswith("claude/") else doc_codex
