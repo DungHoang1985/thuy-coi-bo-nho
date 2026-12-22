@@ -35,7 +35,7 @@ jobs:
           import sys, xml.etree.ElementTree as ET
           ca = [s for s in ET.parse("kq-pytest.xml").iter("skipped") if "ca cố ý sai" in (s.get("message") or "")]
           print("ca cố ý sai đã trượt đúng:", len(ca))
-          # 667 ca sau PR #13, thêm 11 ca trả nợ nhẹ PR #12–13. Linux thêm tên tệp chứa LF.
-          TOI_THIEU = 678 if sys.platform == "win32" else 679
+          # Sau PR #15 là 687/688. Thêm 18 ca chung và một ca WinError 17 trên Windows.
+          TOI_THIEU = 706
           if len(ca) < TOI_THIEU:
               sys.exit(f"Chỉ còn {len(ca)} ca cố ý sai, cần ít nhất {TOI_THIEU}")

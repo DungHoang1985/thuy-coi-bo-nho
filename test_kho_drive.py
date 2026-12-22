@@ -1826,7 +1826,7 @@ CHO_PHEP = {
     "cong-cu/goi_nho.py": {
         "_kiem_bot_orca": ["subprocess.run@['orca', 'bot', 'list', '--json']"],
         "_forget": ["subprocess.run@['orca', 'bot', 'memory', 'forget', '--bot', ten_orca, *args]"],
-        "bo_do": ["Path.unlink@cho_p.unlink()"],
+        "bo_do": ["Path.unlink@cho_p.unlink()", "Path.unlink@chu_de.unlink()"],
     },
     # Drive chỉ qua an_toan.tao_moi; tar mới mở 'xb' trên ổ làm việc, xóa bản cục bộ sau khi đưa lên
     "cong-cu/chep_nho.py": {"_gom_cay": ["gán lại:bo"],
@@ -1981,6 +1981,8 @@ def tim_thao_tac_pha(ten, ma, cho_phep):
 
 def _khop_cho_phep(tt, call, muc):
     op, _, can = muc.partition("@")
+    if muc == "Path.unlink@chu_de.unlink()":
+        return op == tt and ast.unparse(call) == can
     return op == tt and (not can or can in ast.unparse(call))
 
 
