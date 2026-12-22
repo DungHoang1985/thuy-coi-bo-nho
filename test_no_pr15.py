@@ -1,6 +1,7 @@
 """Chỉ dùng bot mô phỏng và dữ liệu tạm."""
 import errno
 import os
+import stat
 from pathlib import Path
 
 import pytest
@@ -200,3 +201,44 @@ def test_ngoai_le_unlink(sai):
           "def khac(chu_de):\n    chu_de.unlink()\n")
     loi = tim_thao_tac_pha(ten, ma, CHO_PHEP[ten])
     assert (loi == [(3, "bo_do", "Path.unlink"), (5, "khac", "Path.unlink")]) != sai
+
+
+def test_chan_sao_lien_ket_mem(ban, do, monkeypatch, sai):
+    """Tên ở sao-luu là liên kết mềm trỏ về nguồn: bo-do không được gỡ bản duy nhất (goi_nho.py dòng kiem_lien_ket(sao))."""
+    p, cho, sao, du = do
+    try:
+        sao.symlink_to(p)
+    except OSError:
+        # Windows không đủ quyền tạo liên kết mềm: giả lstat báo đây là liên kết mềm, nguồn và bản sao khác tệp.
+        sao.write_bytes(du)
+        lstat = os.lstat
+
+        def gia(x, *a, **kw):
+            st = lstat(x, *a, **kw)
+            if Path(x) == sao:
+                st = os.stat_result((stat.S_IFLNK | 0o777, *tuple(st)[1:10]))
+            return st
+
+        monkeypatch.setattr(os, "lstat", gia)
+    rc = ban.chay("bo-do")
+    assert (rc == 1 and cho.exists() and p.exists() and p.read_bytes() == du and os.path.lexists(sao)) != sai
+
+
+def test_giu_chu_de_da_xac_nhan(ban, do, monkeypatch, sai):
+    """Chủ đề đầu đã dời và đã xác nhận; ở vòng sau mốc bị đổi thì không được dời ngược chủ đề đầu (goi_nho.py dòng vua_doi = None)."""
+    p, cho, sao, du = do
+    q = ban.bot / B
+    assert not q.exists()  # chủ đề thứ hai vắng sẵn: vòng hai chỉ xác nhận chủ đề đầu rồi bỏ qua
+    lexists = os.path.lexists
+    da = []
+
+    def chen(x):
+        if Path(x) == q and not da:
+            da.append(1)
+            ban.p.write_bytes(b"chen")
+        return lexists(x)
+
+    monkeypatch.setattr(os.path, "lexists", chen)
+    rc = ban.chay("bo-do")
+    assert (rc == 1 and da and cho.exists() and not p.exists() and sao.read_bytes() == du
+            and ban.p.read_bytes() == b"chen") != sai

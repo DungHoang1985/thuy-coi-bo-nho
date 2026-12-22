@@ -25,9 +25,6 @@ jobs:
         run: python -X utf8 cong-cu/kiem_rieng_tu.py
       # Bộ đủ. Ca cố ý sai là xfail(strict=True, raises=AssertionError): ca nào lỡ đạt thì bộ trượt.
       - run: python -X utf8 -m pytest -q -rx --durations=20 --junitxml=kq-pytest.xml
-      # Gỡ từng phần mã bảo vệ trên bản sao, ca thường tương ứng phải trượt (chặn phép thử «xanh suông»).
-      - name: Đột biến mã bảo vệ
-        run: python -X utf8 cong-cu/dot_bien.py
       # Chặn việc ca cố ý sai bị gỡ hay bị bỏ qua lặng lẽ: phải còn đủ số ca, mỗi ca trượt đúng lý do.
       - name: Đếm ca cố ý sai
         shell: python
@@ -35,7 +32,26 @@ jobs:
           import sys, xml.etree.ElementTree as ET
           ca = [s for s in ET.parse("kq-pytest.xml").iter("skipped") if "ca cố ý sai" in (s.get("message") or "")]
           print("ca cố ý sai đã trượt đúng:", len(ca))
-          # Sau PR #15 là 687/688. Thêm 18 ca chung và một ca WinError 17 trên Windows.
-          TOI_THIEU = 706
+          # Sau PR #15 là 687/688. Thêm 18 ca chung và một ca WinError 17 trên Windows. PR này thêm 2 ca (liên kết mềm ở sao-luu, chủ đề đã xác nhận).
+          TOI_THIEU = 708
           if len(ca) < TOI_THIEU:
               sys.exit(f"Chỉ còn {len(ca)} ca cố ý sai, cần ít nhất {TOI_THIEU}")
+  # Đột biến chạy job riêng, song song với pytest: bước này từng chiếm phần lớn thời gian job Windows (hạn 25 phút).
+  dot-bien:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: pip install pytest
+      # Gỡ từng phần mã bảo vệ trên bản sao, ca thường tương ứng phải trượt (chặn phép thử «xanh suông»).
+      - name: Đột biến mã bảo vệ
+        run: python -X utf8 cong-cu/dot_bien.py
