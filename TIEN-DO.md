@@ -15,10 +15,9 @@ dữ liệu, sổ bài học và cỡ MEMORY.md không ai kiểm hằng ngày. X
 hai dòng precheck trong đó cho lịch sao lưu và một lịch thứ hai. Nợ:
 
 - «Đủ» chỉ nói bản trên ổ Drive cục bộ, chưa nói đã lên mây. Hướng: đọc luồng phụ `user.drive.md5`, phải thử với tệp đang chờ tải.
-- Nguồn bị cắt: khôi phục trả bản mới nhất là bản cụt mà không liệt kê bản dài hơn ở gói cũ; `nguon_lech` không có lệnh xác nhận.
+- Nguồn bị cắt: khôi phục trả bản mới nhất là bản cụt mà không liệt kê bản dài hơn ở gói cũ.
 - Chưa có lệnh khôi phục gói nhớ.
 - Dấu nhịp có ghi số phiên Codex vắng (`codex_vang`) nhưng chưa báo khi số này tăng đột ngột.
-- `--xem-nhip` sập mã 1 khi dấu nhịp thiếu giờ; dòng precheck vẫn đổi thành «gọi AI».
 - Danh mục `danh-muc-2.db` chưa có bản sao ngoài ổ làm việc.
 
 ## Trích đoạn làm chứng (PR #19) ngày 22/12/2026

@@ -1375,7 +1375,7 @@ def _noi_giua_liet_ke_va_mo(k, monkeypatch, cong_bo_duoc):
 
 def test_noi_giua_liet_ke_va_mo_cong_bo_loi(k, monkeypatch):
     _noi_giua_liet_ke_va_mo(k, monkeypatch, False)
-    assert kiem(k)["mat_chua_luu"] == ["claude/a/s.jsonl"]
+    assert kiem(k)["mat_duoi_dang_ghi"] == ["claude/a/s.jsonl"]  # đã có bản ngắn hơn trong gói, thiếu phần đã thấy
 
 
 def test_noi_giua_liet_ke_va_mo_cong_bo_duoc(k, monkeypatch):
@@ -1389,7 +1389,7 @@ def test_noi_giua_liet_ke_va_mo_cong_bo_duoc(k, monkeypatch):
 @sai_co_y
 def test_sai_noi_giua_liet_ke_va_mo_khong_bao(k, monkeypatch):
     _noi_giua_liet_ke_va_mo(k, monkeypatch, False)
-    assert kiem(k)["mat_chua_luu"] == []  # mong (sai): tin hai mất mà kiểm báo đủ
+    assert kiem(k)["mat_duoi_dang_ghi"] == []  # mong (sai): tin hai mất mà kiểm báo đủ
 
 
 def test_thay_ghi_truoc_thao_tac_drive(k, monkeypatch):
@@ -1901,13 +1901,13 @@ def test_sai_manifest_thieu_khoa_lam_sap(k):
     assert sap  # mong (sai)
 
 
-# ---- [NHẸ N6] phiên mới chưa từng được lượt nào thấy: chua_co_ban (không phải chua_co_dong)
+# ---- [NHẸ N6] phiên mới chưa từng được lượt nào thấy: chua_co_ban
 def test_phien_moi_chua_thay_la_chua_co_ban(k):
     dat(k.q, b"B1\n", T0)
     k.chay()
     dat(k.p, b'{"a":1}\n')  # phiên mới, có dòng hoàn chỉnh, chưa lượt nào thấy
     dc = kiem(k)
-    assert dc["chua_co_ban"] == ["claude/a/s.jsonl"] and dc["chua_co_dong"] == []
+    assert dc["chua_co_ban"] == ["claude/a/s.jsonl"]
 
 
 @sai_co_y
@@ -2084,7 +2084,7 @@ tempfile.TemporaryDirectory tempfile.mkdtemp ten_bi_loai ten_la ten_manifest tep
 theo_ngay thong_tin tieu_de tieu_de_luu tim time.monotonic time.perf_counter time.sleep time.time time.time_ns trich
 truoc_day tuple type types.SimpleNamespace unicodedata.category unicodedata.normalize utc uuid.uuid4
 van_ban_mang xac_minh zip
-_bam_neu_yen _dau_mat goi.xac_nhan_mat chi_muc._ten_loi_utf8 goi.ghi_da_thay _doc_json buoc ghi luot tempfile.TemporaryFile xem_nhip xet_dong_bo _chu_tho _khoi_chu _lay _nhan_luc_xem _tin_tho chi_muc._LA_USER.search chi_muc._cac_dong chi_muc._json nho_chung.gom_canh dat_ket_luan goi.dat_ket_luan _sach_unicode _tiep co_du_lieu_rieng _bo_tien_to _chuan_duong _ten_loi_utf8 bo_do
+_bam_neu_yen goi.xac_nhan_mat chi_muc._ten_loi_utf8 goi.ghi_da_thay ky_lich _doc_json buoc ghi luot tempfile.TemporaryFile xem_nhip xet_dong_bo _chu_tho _khoi_chu _lay _nhan_luc_xem _tin_tho chi_muc._LA_USER.search chi_muc._cac_dong chi_muc._json nho_chung.gom_canh dat_ket_luan goi.dat_ket_luan _sach_unicode _tiep co_du_lieu_rieng _bo_tien_to _chuan_duong _ten_loi_utf8 bo_do
 """.split())
 _PHUONG_THUC = set("""
 __init__ __new__ _ghi _nhap_cu _q add add_argument add_mutually_exclusive_group add_parser add_subparsers

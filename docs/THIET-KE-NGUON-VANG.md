@@ -23,8 +23,16 @@ dựng lại đều dùng nó.
 3. Bản ghi nhận cuối (cỡ và SHA-256) có trong gói vừa kiểm toàn vẹn ở lượt này.
 4. Bản đó không phải tệp nén cụt.
 
-Khóa `codex/` vắng mà thư mục lưu trữ có tệp cùng tên, dài ít nhất bằng cỡ đã thấy và đúng phần đầu đã biết thì là đã
-chuyển chỗ, không phải vắng: nội dung nằm dưới khóa `codex-luu-tru/` và được kiểm như mọi khóa khác.
+Mọi phép so dùng một khái niệm, **dấu đã thấy**: (số byte, SHA-256) của đoạn đầu dài nhất từng đọc ổn định, lưu ở bảng
+`thay`. Dấu chỉ dài thêm, và chỉ khi nguồn còn chứa đúng dấu cũ. Phần đọc không ổn định (tệp đổi đúng lúc đọc) không
+thành dấu, nên mất phần đó thì không biết được.
+
+- Nguồn còn: phải chứa đúng dấu, không thì `nguon_lech`.
+- Nguồn vắng: gói tốt phải có đúng dấu, không thì là mất.
+- Khóa `codex/` vắng được coi là đã chuyển sang lưu trữ khi bản `codex-luu-tru/` cùng tên nằm trong gói tốt và chứa đúng
+  dấu. Tên, cỡ hay phần đầu của tệp trên máy chưa đủ.
+- Xác nhận mất chuyển đúng dấu ấy sang nhật ký; khóa hiện lại thì bắt đầu dấu mới.
+- Chờ chép nốt: đo bằng số byte đã giữ chắc (gói tốt hay bản hoãn); quá hai lượt không tiến thì báo.
 
 Thiếu một điều thì vào `nguon_vang`, mã 1 như trước. Gói thiếu, hỏng, lệch băm, thiếu đuôi đã biết, lỗi duyệt
 nguồn cũng vẫn mã 1 theo báo động riêng.

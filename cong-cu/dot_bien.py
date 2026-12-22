@@ -43,53 +43,54 @@ DOT_BIEN = [
     ('dong-bo.py', 'if any(x.startswith("codex/") for x in kq["chua_luu"] + kq["chua_co_ban"]):', 'if False:', 'kiem_nhac_codex', 'test_bang_chung_orca.py'),
     ('dong-bo.py', 's = str(s).encode("utf-8", "backslashreplace").decode("utf-8")', 's = str(s)', 'kiem_ten_tep_khong_utf8', 'test_bang_chung_orca.py'),
     # Lớp báo động hằng ngày
-    ('goi.py', 'elif chep and (c is None and not chi_muc._ten_loi_utf8(k) or c and (n, sha)', 'elif (c is None and not chi_muc._ten_loi_utf8(k) or c and (n, sha)', 'dai_them_luc_kiem', 'test_kiem_hang_ngay.py'),
-    ('goi.py', 'elif chep and (c is None and not chi_muc._ten_loi_utf8(k) or c and (n, sha) != c[2:4] and c[3] and\n                               (c[2:4] in self.muc[k] or hoan.get(k) == c[2:4])):', 'elif False:', 'dai_them_luc_kiem or luot_dat_khi_phien', 'test_kiem_hang_ngay.py'),
-    ('goi.py', '(c[2:4] in self.muc[k] or hoan.get(k) == c[2:4])):', 'hoan.get(k) == c[2:4]):', 'dai_them_luc_kiem and trong_goi', 'test_kiem_hang_ngay.py'),
-    ('goi.py', '(c[2:4] in self.muc[k] or hoan.get(k) == c[2:4])):', 'c[2:4] in self.muc[k]):', 'dai_them_luc_kiem and hoan', 'test_kiem_hang_ngay.py'),
-    ('goi.py', '(c is None and not chi_muc._ten_loi_utf8(k) or c and', '(c and', 'dai_them_luc_kiem and moi_sinh', 'test_kiem_hang_ngay.py'),
+    ('goi.py', 'elif chep and not lech and (self.muc[k] or k in hoan if c else not chi_muc._ten_loi_utf8(k)):', 'elif not lech and (self.muc[k] or k in hoan if c else not chi_muc._ten_loi_utf8(k)):', 'dai_them_luc_kiem', 'test_kiem_hang_ngay.py'),
+    ('goi.py', 'elif chep and not lech and (self.muc[k] or k in hoan if c else not chi_muc._ten_loi_utf8(k)):', 'elif False:', 'dai_them_luc_kiem or luot_dat_khi_phien', 'test_kiem_hang_ngay.py'),
+    ('goi.py', '(self.muc[k] or k in hoan if c else not chi_muc._ten_loi_utf8(k)):', 'True:', 'phien_moi_chua_xong or ten_khong_utf8', 'test_kiem_hang_ngay.py'),
+    ('goi.py', 'if c else not chi_muc._ten_loi_utf8(k)):', 'if c else False):', 'dai_them_luc_kiem and moi_sinh', 'test_kiem_hang_ngay.py'),
+    ('goi.py', '                    if sha:\n                        dc["dau_moi"][k] = n, sha\n', '', 'phan_ghi_them_da_thay or bi_sua_cung_co', 'test_kiem_hang_ngay.py'),
+    ('goi.py', 'else (mo.st_size, _bam_dau(ban, mo.st_size))', 'else (n, sha)', 'duoi_chua_xuong_dong_roi_mat', 'test_kho_drive.py'),
+    ('goi.py', '((n, sha) in self.muc[lt] or\n                                                   lt in trong_goi and _dau_trung(trong_goi[lt], n, sha)):', 'lt in con:', 'chuyen_sang_luu_tru and khac_duoi', 'test_kiem_hang_ngay.py'),
+    ('goi.py', 'if la_codex and sha and size <= n and ((n, sha) in self.muc[lt] or\n                                                   lt in trong_goi and _dau_trung(trong_goi[lt], n, sha)):', 'if la_codex and sha and lt in con and (n, sha) not in self.muc[lt]:', 'chuyen_sang_luu_tru and chua_vao_goi', 'test_kiem_hang_ngay.py'),
+    ('goi.py', 'lt in trong_goi and _dau_trung(trong_goi[lt], n, sha)):', 'False):', 'chuyen_sang_luu_tru and dai_hon', 'test_kiem_hang_ngay.py'),
+    ('goi.py', '        dm.db.execute("DELETE FROM thay WHERE goc=? AND khoa=?", (dm.goc, khoa))\n', '', 'xac_nhan_mat_dung_mot_khoa', 'test_kiem_hang_ngay.py'),
+    ('goi.py', '(dm.goc, khoa))\n\n\ndef xac_nhan(', '(dm.goc, khoa))\n        dm.db.execute("DELETE FROM thay WHERE goc=?", (dm.goc,))\n\n\ndef xac_nhan(', 'xac_nhan_mat_dung_mot_khoa', 'test_kiem_hang_ngay.py'),
+    ('goi.py', 'if khoa not in dc["mat_chua_luu"] + dc["mat_duoi_dang_ghi"] + dc["nguon_lech"]:', 'if khoa not in dm.thay():', 'xac_nhan_mat_dung_mot_khoa', 'test_kiem_hang_ngay.py'),
+    ('goi.py', 'os.path.isfile(duong_dai(p)) and _dau_trung(p, n, sha)):\n                    dc["cho"]', 'os.path.isfile(duong_dai(p))):\n                    dc["cho"]', 'mat_du_lieu and ban_cho_hong', 'test_kiem_hang_ngay.py'),
+    ('goi.py', 'for k in BAO_DONG + ("cho_luot_sau",)))', 'for k in BAO_DONG))', 'dai_them_luc_kiem', 'test_kiem_hang_ngay.py'),
+    ('dong-bo.py', '        goi.ghi_da_thay(ch.drive, ch.lam_viec, dc["dau_moi"])\n', '', 'phan_ghi_them_da_thay or bi_sua_cung_co', 'test_kiem_hang_ngay.py'),
+    ('dong-bo.py', 'for k in BAO_DONG for x in dc[k]]', 'for k in BAO_DONG for x in dc[k][:5]]', 'hong_khong_bao_gio_dat and nhieu_bao_dong', 'test_kiem_hang_ngay.py'),
+    ('cong-cu/kiem_hang_ngay.py', 'if tt.get("ma_luot") != ma_luot or tt == truoc:', 'if tt == truoc and False:', 'hong_khong_bao_gio_dat and dong_bo_im', 'test_kiem_hang_ngay.py'),
+    ('cong-cu/kiem_hang_ngay.py', ' or tt == truoc:', ':', 'ma_luot_trung', 'test_kiem_hang_ngay.py'),
+    ('cong-cu/kiem_hang_ngay.py', 'tt.get("cho_luot_sau"))', 'True)', 'xet_dong_bo_tung', 'test_kiem_hang_ngay.py'),
+    ('cong-cu/kiem_hang_ngay.py', 'lan + 1 if moc <= moc_cu else 1', 'lan + 1', 'phien_ghi_deu', 'test_kiem_hang_ngay.py'),
+    ('cong-cu/kiem_hang_ngay.py', 'lan + 1 if moc <= moc_cu else 1', '1', 'noi_tung_byte', 'test_kiem_hang_ngay.py'),
+    ('cong-cu/kiem_hang_ngay.py', 'ky if ky <= luc else', 'ky if True else', 'theo_ky', 'test_kiem_hang_ngay.py'),
+    ('cong-cu/kiem_hang_ngay.py', 'o.get("ma_luot") and (o.get("ket_qua"), o.get("bot"), o.get("ky")) == ("dat", bot, ky)', '(o.get("ket_qua"), o.get("bot"), o.get("ky")) == ("dat", bot, ky)', 'test_xem_nhip', 'test_kiem_hang_ngay.py'),
+    ('cong-cu/kiem_hang_ngay.py', '(o.get("ket_qua"), o.get("bot"), o.get("ky")) == ("dat", bot, ky)', '(o.get("ket_qua"), o.get("bot")) == ("dat", bot)', 'theo_ky', 'test_kiem_hang_ngay.py'),
+    ('cong-cu/kiem_hang_ngay.py', '(o.get("ket_qua"), o.get("bot"), o.get("ky")) == ("dat", bot, ky)', '(o.get("ket_qua"), o.get("ky")) == ("dat", ky)', 'test_xem_nhip', 'test_kiem_hang_ngay.py'),
     ('goi.py', 'sha, n, _ = _bam_neu_yen(p) if chep else bam_on_dinh(p)', 'sha, n, _ = bam_on_dinh(p)', 'dai_them_luc_kiem and dang_doc', 'test_kiem_hang_ngay.py'),
-    ('goi.py', '                    if hoan.get(k):\n                        xac_nhan.add(k)\n', '', 'dai_them_luc_kiem and hoan', 'test_kiem_hang_ngay.py'),
-    ('goi.py', 'and os.path.isfile(duong_dai(p)) and _dau_trung(p, n, sha):\n                        dc["hoan', 'and os.path.isfile(duong_dai(p)):\n                        dc["hoan', 'mat_du_lieu and ban_cho_hong', 'test_kiem_hang_ngay.py'),
-    ('goi.py', 'for k in BAO_DONG + ("ghi_them_sau_chup",)))', 'for k in BAO_DONG))', 'dai_them_luc_kiem', 'test_kiem_hang_ngay.py'),
     ('goi.py', 'sha, n, yen = _bam_neu_yen(p)', 'sha, n, yen = bam_on_dinh(p)', 'doi_luc_bam_thi_van_chup', 'test_kiem_hang_ngay.py'),
     ('dong-bo.py', 'tk = [], {"ma_luot": a.ma_luot}', 'tk = [], {}', 'luot_dat', 'test_kiem_hang_ngay.py'),
-    ('dong-bo.py', 'bao_dong += [f"{k}: {x}" for x in muc]', 'bao_dong += [f"{k}: {x}" for x in muc[:5]]', 'hong_khong_bao_gio_dat and nhieu_bao_dong', 'test_kiem_hang_ngay.py'),
-    ('cong-cu/kiem_hang_ngay.py', 'if tt.get("ma_luot") != ma_luot:', 'if False:', 'hong_khong_bao_gio_dat and dong_bo_im', 'test_kiem_hang_ngay.py'),
     ('cong-cu/kiem_hang_ngay.py', 'if ma or tt.get("loi") != [] or tt.get("bao_dong") != []:', 'if False:', 'hong_khong_bao_gio_dat and drive_vang', 'test_kiem_hang_ngay.py'),
     ('cong-cu/kiem_hang_ngay.py', 'not in ("dat", "hong"):', 'not in ("dat", "hong", "dang_chay"):', 'het_o_dia', 'test_kiem_hang_ngay.py'),
     ('cong-cu/kiem_hang_ngay.py', '    ghi("hong" if hong else "dat", bam)\n', '', 'luot_dat or het_o_dia', 'test_kiem_hang_ngay.py'),
     ('cong-cu/kiem_hang_ngay.py', 'hong += [f"{ten}: mã {ma}"] if ma else []', 'pass', 'hong_khong_bao_gio_dat and bai_hoc', 'test_kiem_hang_ngay.py'),
     ('cong-cu/kiem_hang_ngay.py', 'if ma or ra.split("\\n")[0].split("...")[0].strip() != "## main" or len(ra.strip().splitlines()) > 1:', 'if ma:', 'hong_khong_bao_gio_dat and (nhanh_khac or kho_ban)', 'test_kiem_hang_ngay.py'),
-    ('cong-cu/kiem_hang_ngay.py', '< timedelta(hours=26)', '< timedelta(hours=99)', 'xem_nhip and cu', 'test_kiem_hang_ngay.py'),
-    ('dong-bo.py', '        goi.ghi_da_thay(ch.drive, ch.lam_viec, them)\n', '', 'phan_ghi_them_da_thay', 'test_kiem_hang_ngay.py'),
-    ('goi.py', 'DO UPDATE SET size=max(size,excluded.size)', 'DO UPDATE SET size=size', 'phan_ghi_them_da_thay and cu_', 'test_kiem_hang_ngay.py'),
-    ('goi.py', 'for k, (n, sha) in co.items() if n])', 'for k, (n, sha) in co.items() if n and k in dm.thay()])', 'phan_ghi_them_da_thay and moi_', 'test_kiem_hang_ngay.py'),
-    ('goi.py', '(c is None and not chi_muc._ten_loi_utf8(k) or', '(c is None or', 'ten_khong_utf8', 'test_kiem_hang_ngay.py'),
     ('dong-bo.py', '.encode("utf-8", "backslashreplace"))  # tên', '.encode("utf-8"))  # tên', 'ten_khong_utf8', 'test_kiem_hang_ngay.py'),
     ('cong-cu/kiem_hang_ngay.py', 'if lan > CHO_TOI_DA]', 'if False]', 'dung_yen', 'test_kiem_hang_ngay.py'),
-    ('cong-cu/kiem_hang_ngay.py', 'tt.get("cho_luot_sau", 0) > 0)', 'True)', 'xet_dong_bo_tung', 'test_kiem_hang_ngay.py'),
     ('cong-cu/kiem_hang_ngay.py', 'if ma or tt.get("loi")', 'if tt.get("loi")', 'xet_dong_bo_tung', 'test_kiem_hang_ngay.py'),
     ('cong-cu/kiem_hang_ngay.py', '.split("...")[0].strip() != "## main"', '.startswith("## main") is False', 'nhanh_gan_giong', 'test_kiem_hang_ngay.py'),
-    ('cong-cu/kiem_hang_ngay.py', 'timedelta(0) <= datetime', 'datetime', 'xem_nhip and tuong_lai', 'test_kiem_hang_ngay.py'),
     ('cong-cu/chep_nho.py', 'os.walk(goc, onerror=nem)', 'os.walk(goc)', 'thu_muc_nho_khong', 'test_kiem_hang_ngay.py'),
     ('cong-cu/chep_nho.py', '                    ma = 1\n', '                    pass\n', 'goi_nho_hong', 'test_kiem_hang_ngay.py'),
-    ('goi.py', 'and os.path.getsize(p) >= thay[k][0] and _dau_trung(p, *thay[k][2:4]))}', 'and _dau_trung(p, *thay[k][2:4]))}', 'chuyen_sang_luu_tru and ngan_hon', 'test_kiem_hang_ngay.py'),
-    ('goi.py', '>= thay[k][0] and _dau_trung(p, *thay[k][2:4]))}', '>= thay[k][0])}', 'chuyen_sang_luu_tru and khac_dau', 'test_kiem_hang_ngay.py'),
-    ('goi.py', '(k, _dau_mat(thay[k])) in mat or', 'k in {x for x, _ in mat} or', 'xac_nhan_mat_dung_mot_khoa', 'test_kiem_hang_ngay.py'),
-    ('goi.py', '(k, _dau_mat(thay[k])) in mat or', 'mat or', 'xac_nhan_mat_dung_mot_khoa', 'test_kiem_hang_ngay.py'),
-    ('goi.py', 'if khoa not in dc["mat_chua_luu"] + dc["mat_duoi_dang_ghi"]:', 'if khoa not in dm.thay():', 'xac_nhan_mat_dung_mot_khoa', 'test_kiem_hang_ngay.py'),
     ('goi.py', '        if khoa in dc["cho"]:', '        if False:', 'xac_nhan_mat_bi_tu_choi and ban_cho', 'test_kiem_hang_ngay.py'),
     ('goi.py', '("danh_muc_trong", "loi_duyet", "goi_thieu", "goi_hong", "goi_chua_nhan", "manifest_le")', '()', 'xac_nhan_mat_bi_tu_choi and (thieu_goi or loi_duyet)', 'test_kiem_hang_ngay.py'),
-    ('goi.py', 'n if sha else None, sha, time.time_ns())', 'None, None, time.time_ns())', 'chuyen_sang_luu_tru and nguyen', 'test_kiem_hang_ngay.py'),
     ('dong-bo.py', 'if bool(a.nguoi) != (a.xac_nhan_mat is not None):', 'if False:', 'xac_nhan_mat_bi_tu_choi and thieu_nguoi', 'test_kiem_hang_ngay.py'),
-    ('cong-cu/kiem_hang_ngay.py', 'lan + 1 if n == n_cu else 1', 'lan + 1', 'phien_ghi_deu', 'test_kiem_hang_ngay.py'),
     ('cong-cu/kiem_hang_ngay.py', 'vang = tt.get("codex_vang")', 'vang = None', 'phien_ghi_deu', 'test_kiem_hang_ngay.py'),
     ('cong-cu/kiem_hang_ngay.py', 'TONG_GIAY = 330', 'TONG_GIAY = 3300', 'tran_thoi_gian', 'test_kiem_hang_ngay.py'),
     ('cong-cu/chep_nho.py', '                    ma = 1  # vẫn chép', '                    pass  # vẫn chép', 'chep_nho_thieu_phan_chinh', 'test_kiem_hang_ngay.py'),
     # Phiên codex/ không còn trên máy: nhóm riêng, không bao giờ «đủ» (PR #18)
-    ('goi.py', 'rieng = (k.startswith("codex/") and', 'rieng = (', 'vang_van_bao_dong and claude', 'test_kho_drive.py'),
-    ('goi.py', 'rieng = (k.startswith("codex/") and', 'rieng = (k.startswith("codex") and', 'vang_van_bao_dong and luu_tru', 'test_kho_drive.py'),
+    ('goi.py', 'rieng = (la_codex and', 'rieng = (', 'vang_van_bao_dong and claude', 'test_kho_drive.py'),
+    ('goi.py', 'rieng = (la_codex and', 'rieng = (k.startswith("codex") and', 'vang_van_bao_dong and luu_tru', 'test_kho_drive.py'),
     ('goi.py', ' and con_codex and ', ' and ', 'vang_van_bao_dong and mat_goc', 'test_kho_drive.py'),
     ('goi.py', 'con_codex = any(k.startswith("codex/") for k in con)', 'con_codex = any(os.path.isdir(p) for t, p, _ in nguon if t == "codex")', 'vang_van_bao_dong and goc_rong', 'test_kho_drive.py'),
     ('goi.py', 'con_codex and (n, sha) in self.muc[k]', 'con_codex', 'vang_van_bao_dong and lech_bam', 'test_kho_drive.py'),
@@ -98,7 +99,7 @@ DOT_BIEN = [
     ('goi.py', "loai='vang'", "loai<>'lich_su'", 'codex_vang_khong_bao_gio_du and so_cu', 'test_kho_drive.py'),
     ('goi.py', 'DU_TRU_CODEX_VANG if n else DU', 'DU', 'codex_vang_khong_bao_gio_du', 'test_kho_drive.py'),
     ('goi.py', 'kq["trang_thai"] == DU\n', 'kq["trang_thai"] != CHUA_DU\n', 'codex_vang_khong_bao_gio_du', 'test_kho_drive.py'),
-    ('goi.py', 'dat_ket_luan(dc, any(dc[k] for k in BAO_DONG + ("ghi_them_sau_chup",)))', 'dat_ket_luan(dc, False)', 'vang_van_bao_dong', 'test_kho_drive.py'),
+    ('goi.py', 'dat_ket_luan(dc, any(dc[k] for k in BAO_DONG + ("cho_luot_sau",)))', 'dat_ket_luan(dc, False)', 'vang_van_bao_dong', 'test_kho_drive.py'),
     ('goi.py', 'dc["nguon_vang"] + dc["codex_vang"] or', 'dc["nguon_vang"] or', 'codex_vang_trang_thai_rieng', 'test_kho_drive.py'),
     ('goi.py', 'if khoa in kho.dc["codex_vang"]:', 'if False:', 'codex_vang_khoi_phuc', 'test_kho_drive.py'),
     ('goi.py', 'kq["codex_vang"] = kho.dc["codex_vang"]', 'kq["codex_vang"] = []', 'codex_vang_khoi_phuc', 'test_kho_drive.py'),
@@ -201,8 +202,8 @@ DOT_BIEN = [
     ("cong-cu/hook_dau_phien.py", "sys.stdout = None", "raise", "test_session", "test_hook.py"),
     ("goi.py", "lech = bool(c) and (mo.st_size < c[0] or",
      "lech = bool(c) and c[3] is not None and (mo.st_size < c[0] or", "cat_sau_luot_chua_bam"),
-    ("goi.py", "if c and (n < c[0] or (c[3] is not None",
-     "if c and c[3] is not None and (n < c[0] or (c[3] is not None", "kiem_cat_truoc_khi_bam"),
+    ("goi.py", "lech = c and (n < c[0] or (c[3] is not None",
+     "lech = c and c[3] is not None and (n < c[0] or (c[3] is not None", "kiem_cat_truoc_khi_bam"),
     ("goi.py", 'kq["canh_bao"] += _don_lam(lam_viec, dm)\n', "\n",
      "don_rac_truoc_khi_do_cho or don_rac_khi_drive_vang"),
     ("goi.py", "        _doi_ten_khong_de(db_tam, duong_dai(ra_db))",
@@ -748,8 +749,11 @@ def ten_bi_loai(ma):
     return [t for t in re.findall(r"^def (test_\w+)", ma, re.M) if "sai" in t and not t.startswith("test_sai_")]
 
 
-def main():
-    for t in sorted({x[4] if len(x) > 4 else "test_sua_kiem_mu.py" for x in DOT_BIEN}):
+def main(phan="1/1"):
+    """`phan` = "i/n": chỉ chạy phần thứ i khi chia bảng cho n job; mọi phần gộp lại phủ hết bảng."""
+    i, n = map(int, phan.split("/"))
+    bang = DOT_BIEN[i - 1::n]
+    for t in sorted({x[4] if len(x) > 4 else "test_sua_kiem_mu.py" for x in bang}):
         loai = ten_bi_loai((GOC / t).read_text("utf-8"))
         if loai:
             print(f"LỖI: {t}: ca thường có chữ «sai» trong tên sẽ bị bỏ khỏi lượt đột biến: {loai}")
@@ -761,7 +765,7 @@ def main():
             shutil.copyfile(p, tam / p.relative_to(GOC))  # bản sao trong thư mục tạm
         # Cùng thư mục, bộ lọc và tùy chọn với các lượt sau. Gộp bộ lọc theo tệp.
         nhom = {}
-        for _, _, _, k, *tep_thu in DOT_BIEN:
+        for _, _, _, k, *tep_thu in bang:
             nhom.setdefault((tep_thu or ["test_sua_kiem_mu.py"])[0], set()).add(f"({k})")
         for tep, bo_loc in nhom.items():
             loc = " or ".join(sorted(bo_loc))
@@ -772,7 +776,7 @@ def main():
                 print(f"Mốc gốc lỗi ở {tep}", moc.stdout[-1500:], moc.stderr[-500:])
                 return 2
         song = 0
-        for tep, cu, moi, k, *tep_thu in DOT_BIEN:
+        for tep, cu, moi, k, *tep_thu in bang:
             dich = tam / tep
             goc = (GOC / tep).read_text("utf-8")
             if goc.count(cu) != 1:
@@ -793,11 +797,11 @@ def main():
                 dich.write_text(goc, "utf-8")
             song += not bat
             print(("bắt được " if bat else "SỐNG     ") + f"{tep}: {k}")
-        print(f"đột biến sống: {song}/{len(DOT_BIEN)}")
+        print(f"đột biến sống: {song}/{len(bang)} (phần {phan}, cả bảng {len(DOT_BIEN)})")
         return 1 if song else 0
     finally:
         shutil.rmtree(tam, ignore_errors=True)  # thư mục tạm của chính lượt này
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(*sys.argv[1:]))

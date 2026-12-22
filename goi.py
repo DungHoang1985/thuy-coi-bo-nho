@@ -654,6 +654,8 @@ def _giu_nguon(dm, ds, lam, luc, du_trong, kq, bat_buoc=()):
                 continue  # vẫn còn chỗ cho các phiên nhỏ phía sau
             cut = []
             ban, n, sha, mo, sau, dg = chup(p, lam, luc, k.endswith(".zst"), cut)
+            # Dấu đã thấy gồm cả nửa dòng cuối đã đọc mà bản chụp (n) chưa lấy.
+            dau = (n, sha) if n == mo.st_size else (mo.st_size, _bam_dau(ban, mo.st_size))
             kq["can_xet"] += 1
             if cut:
                 kq["loi"].append(f"{k}: tệp nén cụt đã đứng yên, lưu nguyên byte")
@@ -671,7 +673,7 @@ def _giu_nguon(dm, ds, lam, luc, du_trong, kq, bat_buoc=()):
                 with dm.db:
                     if not lech:
                         dm.db.execute("INSERT OR REPLACE INTO thay VALUES(?,?,?,?,?,?,?)",
-                                      (dm.goc, k, sau.st_size, sau.st_mtime_ns, n, sha, luc))
+                                      (dm.goc, k, dau[0], sau.st_mtime_ns, *dau, luc))
                     if trung:
                         kq["chi_cap_nhat"] += 1
                     elif n or not dg:
@@ -861,16 +863,17 @@ def _dua_len(duong_tar, manifest, thu_muc_goi, nhat_ky, lam, du_trong_drive, kq)
 # ---------------------------------------------------------------- kiểm
 BAO_DONG = ("goi_thieu", "goi_hong", "manifest_le", "manifest_loi", "danh_muc_trong", "chua_co_ban",
             "chua_luu", "mat_chua_luu", "mat_duoi_dang_ghi", "loi_duyet", "luc_tuong_lai", "goi_chua_nhan",
-            "nguon_lech", "nguon_vang", "lich_thieu", "ton_cu", "cho", "duoi", "tep_la", "nen_cut", "cho_mo_coi")
+            "nguon_lech", "nguon_vang", "lich_thieu", "ton_cu", "cho", "tep_la", "nen_cut", "cho_mo_coi")
 
 
 # Báo động thử lại không gỡ được: cần người xem rồi xử lý tay.
-_GO_MAT = ("phần đã thấy nhưng chưa lưu đã mất cùng tệp nguồn: tìm lại tệp; chắc chắn mất thì chạy "
+_GO_MAT = ("phần đã thấy ở nguồn nay mất hay bị sửa: tìm lại tệp, xem các gói cũ; chấp nhận thì chạy "
            "dong-bo.py --xac-nhan-mat <khóa> --nguoi \"...\" --ly-do \"...\"")
 XU_LY_TAY = {
     "tep_la": "tên lạ trong goi/ (bản sao xung đột Drive?): so với gói gốc rồi dời ra ngoài goi/",
     "nen_cut": "tệp .zst nguồn cụt, đã lưu nguyên byte: dời nguồn cụt ra khỏi thư mục phiên khi đã xem",
     "cho_mo_coi": "bản chờ không còn trong danh mục: so với gói trên Drive rồi mới xóa tay",
+    "nguon_lech": _GO_MAT,
     "nguon_vang": "nguồn đã vắng trên máy (bản đã lưu còn trong gói): kiểm tra rồi chạy dong-bo.py --xac-nhan-vang <khóa> --ly-do \"...\"",
     "mat_duoi_dang_ghi": _GO_MAT, "mat_chua_luu": _GO_MAT,
     "danh_muc_trong": "mất lịch sử danh mục: khôi phục bản sao danh mục, hoặc đối chiếu độc lập toàn bộ lịch sử rồi chạy dong-bo.py --da-doi-chieu-lich-su --ly-do \"...\"",
@@ -902,8 +905,7 @@ class Kho:
     """Tập bằng chứng dùng chung. Chỉ gói đã so băm toàn vẹn mới được trừ khỏi nghĩa vụ."""
 
     def __init__(self, dm, drive, luot=None, nhat_ky=None, lam=None, da_doc=None):
-        self.dc = dc = {k: [] for k in BAO_DONG + ("chua_co_dong", "codex_vang")}
-        dc["ghi_them_sau_chup"] = {}
+        self.dc = dc = {k: [] for k in BAO_DONG + ("codex_vang",)}
         self.muc, self.lich, self.tot, self.ds = defaultdict(dict), set(), set(), []
         goi, dc["manifest_le"] = cac_goi_tren_drive(drive)
         dc["tep_la"] = tep_la_tren_drive(drive)
@@ -988,74 +990,60 @@ class Kho:
             self.muc[x["khoa"]][x["size"], x["sha256"]] = m.get("luc_ns", 0)
 
     def doi_chieu(self, dm, nguon, hoan=None):
-        """hoan: {khóa: (cỡ, băm)} các bản lượt chép NÀY hoãn đưa lên; None khi không nằm trong lượt chép.
+        """So nguồn trên máy và các gói tốt với DẤU ĐÃ THẤY của từng khóa: (n, sha256) trong bảng thay, là đoạn đầu dài
+        nhất từng đọc ổn định. Nguồn phải còn chứa đúng đoạn đầu ấy, không thì nguon_lech; nguồn vắng thì gói tốt phải
+        có đúng dấu ấy, không thì là mất.
 
-        Trong lượt chép, phiên đang chạy vẫn ghi giữa lúc chụp và lúc kiểm. Nguồn dài thêm mà phần đầu đúng bản đã
-        chụp và bản đó đã giữ chắc (trong gói tốt hay hoãn hợp lệ), hoặc tệp chưa có lúc chụp, vào nhóm
-        ghi_them_sau_chup {khóa: (cỡ, băm) đang thấy}: không phải báo động nhưng chưa đủ, lượt sau chép nốt; người gọi phải
-        ghi_da_thay để phần đó mất đi thì lượt sau báo. Nguồn ngắn đi hay đổi phần đầu vẫn là
-        nguon_lech. Ngoài lượt chép thì phần chưa lưu luôn là báo động."""
+        hoan: {khóa: (cỡ, băm)} bản lượt chép NÀY hoãn đưa lên; None khi không nằm trong lượt chép. Trong lượt chép,
+        phần dài thêm của khóa đã có bản giữ chắc (gói tốt hay bản hoãn), hoặc tệp sinh sau lúc chụp, vào cho_luot_sau
+        {khóa: số byte đã giữ chắc}: không báo động nhưng chưa đủ. dau_moi {khóa: dấu} để người gọi ghi_da_thay."""
         dc, thay = self.dc, dm.thay()
         chep, hoan = hoan is not None, hoan or {}
+        dc["cho_luot_sau"], dc["dau_moi"] = {}, {}
         if dm.lich() - self.lich:
             dc["lich_thieu"].append("còn lịch chưa có trong gói tốt")
-        con, xac_nhan, luu_tru = set(), set(), {}
+        con, trong_goi = set(), {}
         # Chỉ các bản đã ghi nhận là cụt lúc chép (giải nén mọi .zst mỗi lượt quá tốn).
         cut = set(dm._q("SELECT khoa,n,sha FROM nen_cut WHERE goc=?")) if dm.co_bang("nen_cut") else set()
         for k, p, _ in chi_muc.liet_ke(nguon, loi=dc["loi_duyet"]):
             con.add(k)
-            if k.startswith("codex-luu-tru/"):
-                luu_tru[k.rsplit("/", 1)[1]] = duong_dai(p)
             try:
                 sha, n, _ = _bam_neu_yen(p) if chep else bam_on_dinh(p)
                 if sha is None:
                     n = os.stat(duong_dai(p)).st_size
                 c = thay.get(k)
-                if c and (n < c[0] or (c[3] is not None and sha != c[3] and
-                                       not _dau_trung(duong_dai(p), c[2], c[3]))):
+                lech = c and (n < c[0] or (c[3] is not None and sha != c[3] and
+                                           not _dau_trung(duong_dai(p), c[2], c[3])))
+                if lech:
                     dc["nguon_lech"].append(k)
-                elif chep and (c is None and not chi_muc._ten_loi_utf8(k) or c and (n, sha) != c[2:4] and c[3] and
-                               (c[2:4] in self.muc[k] or hoan.get(k) == c[2:4])):
-                    dc["ghi_them_sau_chup"][k] = n, sha
-                    if hoan.get(k):
-                        xac_nhan.add(k)
-                    continue
                 if (k, n, sha) in cut:
                     dc["nen_cut"].append(k)
-                if hoan.get(k) == (n, sha):
-                    xac_nhan.add(k)
-                if (n, sha) not in self.muc[k]:
+                if (n, sha) in self.muc[k]:
+                    trong_goi[k] = p
+                elif chep and not lech and (self.muc[k] or k in hoan if c else not chi_muc._ten_loi_utf8(k)):
+                    dc["cho_luot_sau"][k] = max(x[0] for x in [*self.muc[k], hoan.get(k, (0,))])
+                    if sha:
+                        dc["dau_moi"][k] = n, sha
+                else:
                     dc["chua_luu" if self.muc[k] else "chua_co_ban"].append(k)
-                    if c and c[2] == 0 and n == c[0]:
-                        dc["chua_co_dong"].append(k)
             except OSError as e:
                 dc["loi_duyet"].append(f"{k}: {e}")
-        # Khóa vắng đã có lời giải: phần mất được xác nhận tay đúng khóa, cỡ, băm; hoặc phiên Codex được chuyển sang thư
-        # mục lưu trữ (cùng tên, dài ít nhất bằng cỡ đã thấy, đúng phần đầu đã biết) và được lưu dưới khóa mới.
-        mat = set(dm._q("SELECT khoa,sha FROM xac_nhan WHERE goc=? AND loai='mat'")) if dm.co_bang("xac_nhan") else set()
-        xong = {k for k in thay.keys() - con if (k, _dau_mat(thay[k])) in mat or (
-            k.startswith("codex/") and thay[k][3] and (p := luu_tru.get(k.rsplit("/", 1)[1]))
-            and os.path.getsize(p) >= thay[k][0] and _dau_trung(p, *thay[k][2:4]))}
-        for k, (size, _, n, sha, _) in thay.items():
-            if k in dc["ghi_them_sau_chup"] or k in xong:
-                continue
-            if (n, sha) not in self.muc[k]:
-                if k not in con:
-                    dc["mat_chua_luu"].append(k)
-                elif k not in dc["chua_luu"] and k not in dc["chua_co_ban"]:
-                    dc["chua_luu"].append(k)
-            elif size > n:
-                dc["duoi" if k in con else "mat_duoi_dang_ghi"].append(k)
-        if nguon:
-            da_nhan = set(dm._q("SELECT khoa,sha FROM xac_nhan WHERE goc=? AND loai='vang'")) \
-                if dm.co_bang("xac_nhan") else set()
-            con_codex = any(k.startswith("codex/") for k in con)  # mất cả gốc thì không phải ứng dụng tự dọn
-            for k in sorted(k for k in thay.keys() - con - xong if (k, thay[k][3]) not in da_nhan):
-                n, sha = thay[k][2:4]
-                rieng = (k.startswith("codex/") and con_codex and (n, sha) in self.muc[k]
+        da_nhan = set(dm._q("SELECT khoa,sha FROM xac_nhan WHERE goc=? AND loai='vang'")) \
+            if dm.co_bang("xac_nhan") else set()
+        con_codex = any(k.startswith("codex/") for k in con)  # mất cả gốc thì không phải ứng dụng tự dọn
+        for k in sorted(thay.keys() - con):
+            size, _, n, sha, _ = thay[k]
+            du = (n, sha) in self.muc[k] and size <= n  # size > n chỉ có ở danh mục cũ: thấy cỡ mà chưa đọc
+            la_codex, lt = k.startswith("codex/"), "codex-luu-tru/" + k.rsplit("/", 1)[-1]
+            if la_codex and sha and size <= n and ((n, sha) in self.muc[lt] or
+                                                   lt in trong_goi and _dau_trung(trong_goi[lt], n, sha)):
+                continue  # đã chuyển sang thư mục lưu trữ, và bản đó nằm trọn trong gói tốt
+            if not du:
+                dc["mat_duoi_dang_ghi" if self.muc[k] else "mat_chua_luu"].append(k)
+            if nguon and (k, sha) not in da_nhan:
+                rieng = (la_codex and con_codex and (n, sha) in self.muc[k]
                          and (k, n, sha) not in cut)
                 dc["codex_vang" if rieng else "nguon_vang"].append(k)
-        dc["hoan_hop_le"] = []
         if dm.co_bang("cho"):
             # Tệp chờ không còn hàng nào trỏ tới (mọi gốc): lượt chép chỉ thu hồi khi danh mục đáng tin.
             giu = {ten for ten, in dm.db.execute("SELECT ten FROM cho")}
@@ -1063,32 +1051,25 @@ class Kho:
                 dc["cho_mo_coi"] = sorted(t for t in os.listdir(duong_dai(dm.lam))
                                           if re.fullmatch(r"cho-[0-9a-f]{32}", t) and t not in giu)
             for k, n, sha, ten, *_ in dm.cho():
-                if (n, sha) not in self.muc[k]:
+                p = dm.lam / ten
+                if (n, sha) not in self.muc[k] and not (k in con and hoan.get(k) == (n, sha) and
+                                                        os.path.isfile(duong_dai(p)) and _dau_trung(p, n, sha)):
                     dc["cho"].append(k)
-                    p = dm.lam / ten
-                    if k in xac_nhan and hoan[k] == (n, sha) and os.path.isfile(duong_dai(p)) and _dau_trung(p, n, sha):
-                        dc["hoan_hop_le"].append(k)
-        dat_ket_luan(dc, any(dc[k] for k in BAO_DONG + ("ghi_them_sau_chup",)))
+        dat_ket_luan(dc, any(dc[k] for k in BAO_DONG + ("cho_luot_sau",)))
         return dc
 
 
-def ghi_da_thay(drive, lam_viec, co):
-    """Nhớ nguồn đã thấy mà lượt này chưa chụp ({khóa: (cỡ, băm)}). Khóa đã biết chỉ nâng cỡ, giữ bản đã chụp; khóa mới
-    ghi cả băm để sau này đối chiếu phần đầu. Lượt sau nguồn ngắn hơn cỡ này là nguon_lech, vắng là mat_duoi_dang_ghi (đã có bản) hay mat_chua_luu (chưa có bản nào)."""
+def ghi_da_thay(drive, lam_viec, dau):
+    """Nâng dấu đã thấy ({khóa: (cỡ, băm)}) cho phần lượt này đọc ổn định mà chưa chụp. doi_chieu đã kiểm nguồn còn
+    chứa dấu cũ, nên dấu mới luôn dài hơn và bao dấu cũ."""
     with closing(DanhMuc(Path(lam_viec) / TEN_DANH_MUC, drive)) as dm, dm.db:
-        dm.db.executemany("""INSERT INTO thay VALUES(?,?,?,0,?,?,?) ON CONFLICT(goc,khoa)
-            DO UPDATE SET size=max(size,excluded.size)""", [(dm.goc, k, n, n if sha else None, sha, time.time_ns())
-                                                           for k, (n, sha) in co.items() if n])
-
-
-def _dau_mat(hang):
-    """Dấu của phần đã mất: cỡ đã thấy và băm bản đã biết. Phiên hiện lại, dài thêm rồi mất nữa thì dấu khác."""
-    return f"{hang[0]}:{hang[3]}"
+        dm.db.executemany("INSERT OR REPLACE INTO thay VALUES(?,?,?,0,?,?,?)",
+                          [(dm.goc, k, n, n, sha, time.time_ns()) for k, (n, sha) in dau.items()])
 
 
 def xac_nhan_mat(nguon, drive, lam_viec, khoa, nguoi, ly_do):
-    """Người dùng chấp nhận phần chưa lưu của ĐÚNG MỘT khóa đã mất hẳn. Trong hai khóa của dong-bo. Phiên khác đang ghi
-    không cản, nhưng không đọc hết được nguồn hay gói thì không đủ căn cứ nói là mất."""
+    """Người dùng chấp nhận mất phần chưa lưu của ĐÚNG MỘT khóa: chuyển dấu đã thấy của nó sang nhật ký xac_nhan. Khóa
+    hiện lại thì có dấu mới từ đầu, nên lời xác nhận không che lần mất sau. Trong hai khóa của dong-bo."""
     if not nguoi.strip() or not ly_do.strip() or not (Path(lam_viec) / TEN_DANH_MUC).is_file():
         raise ValueError("Cần tên người xác nhận, lý do và danh mục")
     with closing(DanhMuc(Path(lam_viec) / TEN_DANH_MUC, drive)) as dm, dm.db:
@@ -1097,11 +1078,13 @@ def xac_nhan_mat(nguon, drive, lam_viec, khoa, nguoi, ly_do):
             raise ValueError("Chưa đọc đủ nguồn, gói hay danh mục: xử lý báo động đó trước")
         if khoa in dc["cho"]:
             raise ValueError("Khóa còn bản chờ: chạy --chep trước")
-        if khoa not in dc["mat_chua_luu"] + dc["mat_duoi_dang_ghi"]:
-            raise ValueError("Khóa này không nằm trong báo động mất phần chưa lưu")
+        if khoa not in dc["mat_chua_luu"] + dc["mat_duoi_dang_ghi"] + dc["nguon_lech"]:
+            raise ValueError("Khóa này không nằm trong báo động mất hay lệch phần đã thấy")
+        size, _, n, sha, _ = dm.thay()[khoa]
         dm.db.execute("INSERT INTO xac_nhan VALUES(?,?,'mat',?,?,?)", (
-            dm.goc, time.time_ns(), khoa, _dau_mat(dm.thay()[khoa]),
+            dm.goc, time.time_ns(), khoa, f"{n or size}:{sha}",
             json.dumps({"nguoi": nguoi, "ly_do": ly_do}, ensure_ascii=False)))
+        dm.db.execute("DELETE FROM thay WHERE goc=? AND khoa=?", (dm.goc, khoa))
 
 
 def xac_nhan(nguon, drive, lam_viec, khoa, ly_do):

@@ -61,23 +61,22 @@ hết chỗ ổ. Mục tiêu an toàn:
 
 ### Lượt hằng ngày
 
-`cong-cu/kiem_hang_ngay.py --bot <thư mục bot>` chạy dong-bo, chep_nho, rồi `ho_so.py kiem`, `bai_hoc.py kiem`,
+`cong-cu/kiem_hang_ngay.py --bot <thư mục bot> --gio HH:MM` (giờ lịch sao lưu chạy hằng ngày) chạy dong-bo, chep_nho, rồi `ho_so.py kiem`, `bai_hoc.py kiem`,
 `goi_nho.py co`. Mã 10 là đạt, chỉ trả sau khi đã ghi dấu «dat» của đúng lượt đó vào `kiem-hang-ngay.json` ở thư mục
 làm việc; 11 là hỏng; mã khác là script sập hay bị giết. Lượt sau thấy dấu «dang_chay» thì báo lượt trước đã chết.
-Phiên ghi thêm sau lúc chụp được nhớ cỡ đã thấy: mất hay ngắn đi trước lượt sau thì báo; đứng yên mà chờ quá hai lượt
-liền cũng báo.
-`--xem-nhip` trả 10 khi lượt gần nhất đạt trong 26 giờ qua, để một lịch khác hỏi.
+Phiên chờ chép nốt mà số byte đã giữ chắc không tiến quá hai lượt liền cũng báo.
+`--xem-nhip` trả 10 khi dấu nhịp là «dat», có mã lượt, đúng bot và đúng kỳ lịch gần nhất đã tới giờ.
 
 Lịch Orca coi mã 0 của precheck là «gọi AI», mã khác hay hết giờ là «bỏ qua». Vì vậy đổi mã ngay ở dòng lệnh, ngoài
 Python: đúng 10 thì thoát 1, mọi mã khác (kể cả thiếu Python, thiếu tệp, tệp chép dở) thì thoát 0. Trên Windows Orca
 chạy precheck bằng `cmd.exe /d /s /c`. Precheck của lịch sao lưu, đặt hạn 600 giây:
 
-    <python> -I -X utf8 <cho_may.py> --nhe --cho-phut 3 --toi-da-phut 6 --chay -- <python> -I -X utf8 <kho>\cong-cu\kiem_hang_ngay.py --bot <bot> > <sao-luu.log> 2>&1 & (if errorlevel 10 if not errorlevel 11 exit 1) & exit 0
+    "<python>" -I -X utf8 "<cho_may.py>" --nhe --cho-phut 3 --toi-da-phut 6 --chay -- "<python>" -I -X utf8 "<kho>\cong-cu\kiem_hang_ngay.py" --bot "<bot>" --gio <giờ> > "<sao-luu.log>" 2>&1 & (if errorlevel 10 if not errorlevel 11 exit 1) & exit 0
 
-Precheck của một lịch thứ hai, bắt ca lịch thứ nhất không chạy hay bị giết vì hết giờ. Đặt giờ chạy sau lịch sao lưu
-ít nhất 3 giờ, vì dấu nhịp có hạn 26 giờ:
+Precheck của một lịch thứ hai, bắt ca lịch thứ nhất không chạy hay bị giết vì hết giờ. Hai dòng dùng cùng `<bot>` và
+cùng `<giờ>` của lịch sao lưu; lịch thứ hai chạy sau đó chừng 3 giờ, trước kỳ kế:
 
-    <python> -I -X utf8 <kho>\cong-cu\kiem_hang_ngay.py --bot <bot> --xem-nhip & (if errorlevel 10 if not errorlevel 11 exit 1) & exit 0
+    "<python>" -I -X utf8 "<kho>\cong-cu\kiem_hang_ngay.py" --bot "<bot>" --gio <giờ> --xem-nhip & (if errorlevel 10 if not errorlevel 11 exit 1) & exit 0
 
 Chép sai dòng lệnh (sót `<...>`, lệch nháy) thì cmd thoát mã khác 0 và lịch im lặng. Cài xong phải chạy thử một lần trong
 `cmd` với `<kho>` sai đường dẫn: `echo %errorlevel%` phải ra 0. Rồi mới trả lại đường đúng.
@@ -363,11 +362,13 @@ hai loại dưới đây, xử lý lỗi trước. Mã trả về phản ánh l�
   cho từng khóa báo vắng sau khi kiểm tra. Chỉ áp dụng cho bản có cùng băm đã lưu.
   Mất gói, thiếu phần đuôi hay phiên bản mới vẫn báo. Lệnh này cũng dùng được cho khóa trong `codex_vang`;
   công cụ không bao giờ tự xác nhận thay. Chi tiết: `docs/THIET-KE-NGUON-VANG.md`.
-- Với `mat_duoi_dang_ghi` hay `mat_chua_luu` (phần đã thấy nhưng chưa lưu mất cùng tệp nguồn), tìm lại tệp trước. Chắc
-  chắn mất thì chạy `python dong-bo.py --xac-nhan-mat KHOA --nguoi "tên" --ly-do "lý do"`. Mỗi lần đúng một khóa, viết
-  nguyên khóa; ghi người, giờ, lý do. Phiên hiện lại, dài thêm rồi mất nữa thì báo lại. Phiên khác đang ghi không cản.
-- Phiên Codex chuyển sang thư mục lưu trữ không phải mất: tệp cùng tên ở đó dài ít nhất bằng cỡ đã thấy và đúng phần
-  đầu đã biết thì khóa cũ không còn bị tính. Tệp lưu trữ đã nén `.zst` hay bị xóa sau đó thì không đối chiếu được.
+- Mỗi khóa có một «dấu đã thấy»: cỡ và băm của đoạn đầu dài nhất từng đọc ổn định. Lượt sau nguồn không còn chứa đúng
+  đoạn đầu ấy thì báo `nguon_lech`; nguồn vắng mà gói tốt chưa có đúng dấu ấy thì báo `mat_chua_luu` hay
+  `mat_duoi_dang_ghi`. Tìm lại tệp và xem các gói cũ trước. Chấp nhận mất thì chạy
+  `python dong-bo.py --xac-nhan-mat KHOA --nguoi "tên" --ly-do "lý do"`: mỗi lần đúng một khóa, viết nguyên khóa. Dấu
+  được chuyển sang nhật ký `xac_nhan` cùng người, giờ, lý do. Khóa hiện lại thì có dấu mới, mất nữa là báo lại.
+- Phiên Codex chuyển sang thư mục lưu trữ chỉ được miễn khi bản lưu trữ cùng tên nằm trọn trong gói tốt và chứa đúng dấu
+  đã thấy. Bản đã nén `.zst` thì khác tên và khác byte nên không được miễn.
 
 ## Quét riêng tư trước khi đẩy
 

@@ -91,7 +91,7 @@ def main(argv=None):
     nhom = ap.add_mutually_exclusive_group()
     nhom.add_argument("--xac-nhan-vang", metavar="KHOA")
     nhom.add_argument("--da-doi-chieu-lich-su", action="store_true")
-    nhom.add_argument("--xac-nhan-mat", metavar="KHOA", help="phần chưa lưu của đúng khóa này đã mất hẳn; cần --nguoi")
+    nhom.add_argument("--xac-nhan-mat", metavar="KHOA", help="chấp nhận phần đã thấy của đúng khóa này đã mất hay bị sửa; cần --nguoi")
     ap.add_argument("--nguoi", help="tên người xác nhận, dùng với --xac-nhan-mat")
     ap.add_argument("--ly-do")
     ap.add_argument("--ma-luot", help="ghi vào trang-thai.json để bên gọi biết kết luận là của đúng lượt này")
@@ -205,22 +205,15 @@ def _chay(ch, a, phien):
             bao(loi[-1])
             _ghi_trang_thai(ch, dict(tk, **kq), loi)
             return 2
-        hoan = kq.pop("phien_hoan", {})
-        dc = goi.kiem(ch.nguon, ch.drive, ch.lam_viec, hoan, da_doc)
-        them = dc["ghi_them_sau_chup"]
-        goi.ghi_da_thay(ch.drive, ch.lam_viec, them)
-        hoan, bao_dong = set(dc["hoan_hop_le"]), []
-        for k in BAO_DONG:
-            muc = [x for x in dc[k] if k not in ("cho", "chua_luu") or x not in hoan]
-            if muc:
-                loi.append(f"{k}: {len(muc)} mục, xem --kiem")
-                bao_dong += [f"{k}: {x}" for x in muc]
+        dc = goi.kiem(ch.nguon, ch.drive, ch.lam_viec, kq.pop("phien_hoan", {}), da_doc)
+        goi.ghi_da_thay(ch.drive, ch.lam_viec, dc["dau_moi"])
+        loi += [f"{k}: {len(dc[k])} mục, xem --kiem" for k in BAO_DONG if dc[k]]
         if loi:
             goi.dat_ket_luan(dc, True)
         tk.update(_gon(kq), **_gon({k: dc[k] for k in ("day_du", "trang_thai", "ket_luan", "codex_vang")}),
-                  cho_luot_sau=len(hoan | set(them)), ghi_them_sau_chup=them, bao_dong=bao_dong)
+                  cho_luot_sau=dc["cho_luot_sau"], bao_dong=[f"{k}: {x}" for k in BAO_DONG for x in dc[k]])
         bao(dc["ket_luan"])
-        if hoan:
+        if kq["byte_cho"]:
             bao(f"CẢNH BÁO: còn {kq['byte_cho']} byte trên ổ làm việc, tuổi {kq['tuoi_cho_giay']} giây")
         bao(json.dumps(_gon(tk), ensure_ascii=False))
         for x in loi[:5] + [f"CẢNH BÁO: {c}" for c in canh[:5]]:
