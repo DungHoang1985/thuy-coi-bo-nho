@@ -1,12 +1,22 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 07:35 ngày 22/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 09:35 ngày 22/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
 Kỹ năng nên gọi: update-config (việc 4), thuy-coi-bo-nho-chay-luot, thuy-coi-bo-nho-tra-hoi-thoai, orchestration (giao việc, kiểm mù),
 orca-cli, skill-creator (sửa skill), lap-pdx-skill (đề xuất skill dùng chung), security-review (trước khi đẩy
 thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
+
+## Bốn điểm nhẹ sau PR #14 ngày 22/12/2026
+
+Từ `40e4ca0`, tái hiện trên dữ liệu giả rồi thêm 9 cặp ca thường và cố ý sai ở `test_no_pr14.py`.
+`bo-do` dời chủ đề khớp chứng từ và không được nhắc trong MEMORY.md vào sao-luu, giữ tệp khác
+và hướng dẫn đối chiếu. Nếu khác ổ đĩa, cần sao lưu thủ công vì đổi tên không đè có thể thất bại.
+Đóng gói báo lỗi tên ngoài UTF-8 và vẫn xử lý tệp tốt. Hook quét thông điệp commit và thẻ lồng nhau.
+Khi đẩy nhánh mới tới URL hoặc remote chưa có nhánh theo dõi, dùng mốc origin/main đã fetch
+để loại lịch sử công khai. Thiếu cả mốc này thì quét toàn bộ. Quét tĩnh Drive vẫn nhận diện
+phương thức như update và execute theo tên. Kiểm lại CI hai hệ và kết luận kiểm mù trên SHA mới.
 
 ## Trả nợ nhẹ PR #12 và PR #13 ngày 22/12/2026
 

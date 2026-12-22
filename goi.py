@@ -692,6 +692,16 @@ def _dong_goi(nguon, drive, lam_viec, lich, du_trong, du_trong_drive, luc, muc_n
     _thu_hoi_mo_coi(lam_viec, dm, set(), kq, nho)
     ds = chi_muc.liet_ke(nguon, loi=kq["loi"])
     kq["tep_nguon"] = len(ds)
+    # SQLite và manifest cùng cần khóa UTF-8. Giữ lỗi để không báo đủ.
+    hop_le = []
+    for muc in ds:
+        try:
+            muc[0].encode("utf-8")
+        except UnicodeEncodeError:
+            kq["loi"].append(f"Tên tệp không hợp lệ UTF-8: {muc[0]!a}")
+        else:
+            hop_le.append(muc)
+    ds = hop_le
     with dm.db:
         dm.db.executemany("INSERT OR IGNORE INTO lich VALUES(?,?)", [(dm.goc, x) for x in lich])
     _giu_nguon(dm, ds, lam, luc, du_trong, kq)

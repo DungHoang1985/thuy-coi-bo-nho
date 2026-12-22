@@ -466,14 +466,40 @@ def bo_do(that, lv):
     goc, bang = _doc_luot(lv, that, cho)
     tep_chinh = that / CHINH
     an_toan.kiem_lien_ket(tep_chinh)
-    can(nc.bam(doc(tep_chinh)) == nc.bam(goc),
-        "MEMORY.md đã khác bản sao lưu, không thể bỏ lượt dở; đối chiếu bản sao lưu rồi dùng lap --tiep hoặc xử lý tay")
-    can(nc.doc_tep(cho_p)[1] == bam_cho, "mốc chờ vừa bị thay đổi")
+    mau, _ = dung(goc, json.loads(bang))
+    # Thư mục POSIX thường có nhiều liên kết cứng. Hai gốc đã resolve ở main.
+    for thu in (that / "memory", lv / "sao-luu"):
+        can(thu.resolve() == thu, f"từ chối dời qua thư mục liên kết: {thu}")
+        nc.ngoai_drive(thu)
+    # Kiểm lại cả hai mốc trước mỗi lần dời và lần cuối trước khi bỏ mốc chờ.
+    mau.pop(CHINH)
+    for ten in [*mau, None]:
+        can(nc.bam(doc(tep_chinh)) == nc.bam(goc),
+            "MEMORY.md đã khác bản sao lưu, không thể bỏ lượt dở; đối chiếu bản sao lưu rồi dùng lap --tiep hoặc xử lý tay")
+        can(nc.doc_tep(cho_p)[1] == bam_cho, "mốc chờ vừa bị thay đổi")
+        if ten is None:
+            break
+        chu_de = that / ten
+        if not os.path.lexists(chu_de):
+            continue
+        sao = lv / "sao-luu" / (cho.split()[0].decode() + "-" + chu_de.name)
+        try:
+            an_toan.kiem_lien_ket(chu_de)
+            if (not chu_de.is_file() or ten.casefold() in goc.decode().casefold()
+                    or nc.bam(doc(chu_de)) != nc.bam(mau[ten])):
+                print(f"Giữ nguyên {ten}, đối chiếu với nháp và MEMORY.md trước khi lập lại.")
+                continue
+            an_toan._doi_ten_khong_de(chu_de, sao)
+        except OSError as e:
+            print(f"Không dời {ten}, hãy đối chiếu và sao lưu thủ công trước khi lập lại: {e}")
+            continue
+        if nc.bam(doc(sao)) != nc.bam(mau[ten]) or doc(tep_chinh) != goc:
+            # Ghi chen trong lúc dời. Không ghi đè nếu tên cũ đã được tạo lại.
+            print(f"Có ghi chen, đối chiếu {ten} và {sao} trước khi lập lại.")
+            an_toan._doi_ten_khong_de(sao, chu_de)
+            continue
+        print(f"Đã dời {ten} vào {sao}")
     cho_p.unlink()
-    thu_tu = json.loads(bang).get("thu_tu") or []
-    co_san = [t for t in thu_tu if os.path.lexists(that / t)]
-    if co_san:
-        print("Lưu ý: chủ đề đã tạo trước khi dừng vẫn còn trong thư mục đích: " + ", ".join(co_san))
     print("Đã bỏ mốc lượt dở")
 
 
