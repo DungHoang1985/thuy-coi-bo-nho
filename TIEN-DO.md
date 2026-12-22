@@ -477,6 +477,13 @@ Các dòng dưới đây tham chiếu `cong-cu/goi_nho.py` tại SHA đã soát,
   từ chối, `kiem` đạt; bot thật không đổi. CHƯA áp lên bot thật (chờ kiểm mù và lệnh của Thủy Còi).
 - Chưa làm: phép thử «phiên mới nạp lõi trả lời đúng một câu» cần dòng chỉ dẫn trong mục lục của việc 3.
 
+## Trả 2 nợ nhẹ của PR #16 (22/12/2026, nhánh `no-nhe-pr16`)
+
+- Thêm 2 ca thường kèm 2 ca cố ý sai trong `test_no_pr15.py`: `test_chan_sao_lien_ket_mem` (tên ở sao-luu là liên kết mềm trỏ về nguồn: bo-do trả 1, nguồn còn nguyên; nếu Windows không tạo được liên kết mềm thì giả `lstat` báo liên kết mềm, không bỏ qua) và `test_giu_chu_de_da_xac_nhan` (chủ đề đầu đã dời và xác nhận, vòng sau mốc đổi thì không dời ngược). 2 đột biến mới trong `cong-cu/dot_bien.py` gỡ đúng `kiem_lien_ket(sao)` và `vua_doi = None`; chạy lẻ trên máy cả hai đều bị bắt. `TOI_THIEU` 706 -> 708.
+- Workflow `kiem-thu.yml`: bước đột biến tách thành job `dot-bien` riêng (cùng ma trận Windows/Ubuntu, chạy song song), job `pytest` giữ nguyên các bước còn lại. Không bỏ phép kiểm nào.
+- Thời gian CI Windows trước: 20 phút 29 giây (một job). Sau: xem dòng CI bên dưới.
+- Không đụng `cong-cu/goi_nho.py`.
+
 ## Đang chờ / việc kế
 
 - Việc 1: đã đủ tiêu chí xong (thiết kế duyệt, kiểm mù DUYỆT, CI xanh, chạy thật đạt). Chờ chủ máy hoặc Thủy Còi

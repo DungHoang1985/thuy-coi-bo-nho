@@ -655,6 +655,10 @@ DOT_BIEN = [
      "loi_nhan", "test_no_pr14.py"),
     ("test_kho_drive.py", "op == tt and ast.unparse(call) == can", "op == tt and can in ast.unparse(call)",
      "ngoai_le_unlink", "test_no_pr15.py"),
+    ("cong-cu/goi_nho.py", "                an_toan.kiem_lien_ket(sao)", "                pass",
+     "sao_lien_ket_mem", "test_no_pr15.py"),
+    ("cong-cu/goi_nho.py", "            vua_doi = None\n        if ten is None:", "            pass\n        if ten is None:",
+     "giu_chu_de_da_xac_nhan", "test_no_pr15.py"),
 ]
 
 
