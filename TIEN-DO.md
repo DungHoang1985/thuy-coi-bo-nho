@@ -1,12 +1,24 @@
 # TIẾN ĐỘ · thuy-coi-bo-nho
 
-Viết lúc 10:25 ngày 22/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
+Viết lúc 10:25 ngày 22/12/2026, mục đầu cập nhật 02:40 ngày 23/12/2026 (giờ Việt Nam). Đây là ảnh chụp: phiên sau KIỂM LẠI trạng thái thật trước khi
 làm tiếp — `git status`, `git log -3`, CI lần cuối trên `main` (`gh run list -L 3`), và
 `python -I -X utf8 dong-bo.py --kiem` (mã thoát, báo động).
 
 Kỹ năng nên gọi: update-config (việc 4), thuy-coi-bo-nho-chay-luot, thuy-coi-bo-nho-tra-hoi-thoai, orchestration (giao việc, kiểm mù),
 orca-cli, skill-creator (sửa skill), lap-pdx-skill (đề xuất skill dùng chung), security-review (trước khi đẩy
 thay đổi đụng đường dẫn, ghi tệp hay dữ liệu).
+
+## Lớp báo động hằng ngày ngày 22/12/2026
+
+Từ `f4cfcbd`, sửa theo kiểm toán: dong-bo sập mà lịch vẫn báo đạt, script sập thì im lặng, phiên đang ghi bị báo mất
+dữ liệu, sổ bài học và cỡ MEMORY.md không ai kiểm hằng ngày. Xem README mục «Lượt hằng ngày». Sau khi gộp phải đặt
+hai dòng precheck trong đó cho lịch sao lưu và một lịch thứ hai. Nợ:
+
+- «Đủ» chỉ nói bản trên ổ Drive cục bộ, chưa nói đã lên mây. Hướng: đọc luồng phụ `user.drive.md5`, phải thử với tệp đang chờ tải.
+- Nguồn bị cắt: khôi phục trả bản mới nhất là bản cụt mà không liệt kê bản dài hơn ở gói cũ.
+- Chưa có lệnh khôi phục gói nhớ.
+- Dấu nhịp có ghi số phiên Codex vắng (`codex_vang`) nhưng chưa báo khi số này tăng đột ngột.
+- Danh mục `danh-muc-2.db` chưa có bản sao ngoài ổ làm việc.
 
 ## Trích đoạn làm chứng (PR #19) ngày 22/12/2026
 

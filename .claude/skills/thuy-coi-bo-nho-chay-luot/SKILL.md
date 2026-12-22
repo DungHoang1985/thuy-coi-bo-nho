@@ -25,7 +25,7 @@ Lượt chép và dựng lại đọc nhiều GB: trên máy chủ dự án, ch�
 
 | Mã | Nghĩa | Làm gì |
 |---|---|---|
-| 0 | Thành công | Xem `trang_thai` (chép: trong `trang-thai.json`; kiểm: dòng JSON in ra). `du`: đủ. `du_tru_codex_vang`: đủ trừ `codex_vang` phiên Codex không còn trên máy, `day_du=False`, không phải lỗi; báo nguyên câu `ket_luan`, KHÔNG nói «đã lưu đủ». `chua_du` mà mã 0 là đang hoãn phần nối trong ngưỡng (đọc `byte_cho`, `tuoi_cho_giay`); bình thường, lượt sau đưa lên. |
+| 0 | Thành công | Xem `trang_thai` (chép: trong `trang-thai.json`; kiểm: dòng JSON in ra). `du`: đủ. `du_tru_codex_vang`: đủ trừ `codex_vang` phiên Codex không còn trên máy, `day_du=False`, không phải lỗi; báo nguyên câu `ket_luan`, KHÔNG nói «đã lưu đủ». `chua_du` mà mã 0 là còn phần lượt sau chép nốt (`cho_luot_sau`): phiên đang chạy ghi thêm sau lúc chụp, hoặc đang hoãn phần nối trong ngưỡng (đọc `byte_cho`, `tuoi_cho_giay`); bình thường, lượt sau đưa lên. |
 | 1 | Lỗi hoặc chưa đủ | Đọc `loi` trong `trang-thai.json` hay dòng báo động của `--kiem`. Xem bảng báo động dưới. |
 | 2 | Sai cấu hình, đối số, hay Drive vắng | Kiểm ổ G: đã gắn chưa (Google Drive for desktop đang chạy), biến môi trường, đối số. Chép vẫn đã ghi nhận nguồn. |
 | 3 | Lượt khác đang giữ khóa | Chờ lượt kia xong. KHÔNG xóa tệp `.khoa` bằng tay khi chưa chắc không có tiến trình `dong-bo.py` nào chạy. |

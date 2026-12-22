@@ -155,7 +155,7 @@ def test_ngoai_sai_ten_co(k, truong, sai):
 
 
 def test_noi_tiep_sau_khi_hoan(tmp_path, monkeypatch, sai):
-    """Nguồn lớn thêm trong chính lượt chép. Ngoại lệ mã 0 chỉ dành cho bản chờ khớp."""
+    """Nguồn lớn thêm sau khi chụp trong chính lượt chép, bản đã chụp hoãn hợp lệ: phiên đang ghi, không phải báo động."""
     m = _dong_bo(tmp_path, monkeypatch)
     p = tmp_path / ".claude/projects/p/x.jsonl"
     dat(p, _tin())
@@ -171,4 +171,4 @@ def test_noi_tiep_sau_khi_hoan(tmp_path, monkeypatch, sai):
         return q
 
     monkeypatch.setattr(goi, "dong_goi", chen)
-    assert m.main(["--chep"]) == (0 if sai else 1)
+    assert m.main(["--chep"]) == (1 if sai else 0)

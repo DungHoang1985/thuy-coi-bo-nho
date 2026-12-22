@@ -70,7 +70,7 @@ def bao(s):
 
 def _gon(dc):
     """Kết quả -> số liệu gọn (danh sách thì đếm)."""
-    return {k: (len(v) if isinstance(v, list) else v) for k, v in dc.items()}
+    return {k: (len(v) if isinstance(v, (list, dict)) else v) for k, v in dc.items()}
 
 
 BAO_DONG = goi.BAO_DONG
@@ -91,14 +91,19 @@ def main(argv=None):
     nhom = ap.add_mutually_exclusive_group()
     nhom.add_argument("--xac-nhan-vang", metavar="KHOA")
     nhom.add_argument("--da-doi-chieu-lich-su", action="store_true")
+    nhom.add_argument("--xac-nhan-mat", metavar="KHOA", help="chấp nhận phần đã thấy của đúng khóa này đã mất hay bị sửa; cần --nguoi")
+    ap.add_argument("--nguoi", help="tên người xác nhận, dùng với --xac-nhan-mat")
     ap.add_argument("--ly-do")
+    ap.add_argument("--ma-luot", help="ghi vào trang-thai.json để bên gọi biết kết luận là của đúng lượt này")
     a = ap.parse_args(argv)
-    a.xac_nhan = a.xac_nhan_vang is not None or a.da_doi_chieu_lich_su
+    a.xac_nhan = a.xac_nhan_vang is not None or a.da_doi_chieu_lich_su or a.xac_nhan_mat is not None
     if a.xac_nhan and (not a.ly_do or a.kiem or a.chep or a.chi_muc or a.khoi_phuc is not None
                        or a.dung_lai_chi_muc or a.kiem_giu_phien is not None):
         ap.error("Xác nhận cần --ly-do và chạy riêng")
     if a.ly_do is not None and not a.xac_nhan:
         ap.error("--ly-do cần lệnh xác nhận")
+    if bool(a.nguoi) != (a.xac_nhan_mat is not None):
+        ap.error("--xac-nhan-mat và --nguoi phải đi cùng nhau")
     ch = CauHinh()
     loi_tach = an_toan.kiem_tach_roi(ch.drive, ch.lam_viec, goc_drive=ch.drive.parent)
     if loi_tach:  # mọi thao tác ghi cục bộ (chỉ mục, danh mục, trang-thai.json) sẽ đụng tệp trên Drive
@@ -131,7 +136,10 @@ def main(argv=None):
 def _chay(ch, a, phien):
     if a.xac_nhan:
         try:
-            goi.xac_nhan(ch.nguon, ch.drive, ch.lam_viec, a.xac_nhan_vang, a.ly_do)
+            if a.xac_nhan_mat is not None:
+                goi.xac_nhan_mat(ch.nguon, ch.drive, ch.lam_viec, a.xac_nhan_mat, a.nguoi, a.ly_do)
+            else:
+                goi.xac_nhan(ch.nguon, ch.drive, ch.lam_viec, a.xac_nhan_vang, a.ly_do)
         except ValueError as e:
             bao(str(e))
             return 1
@@ -180,7 +188,7 @@ def _chay(ch, a, phien):
         if kq["trang_thai"] == goi.CHUA_DU:
             bao(f"Đã ghi phần đọc được vào {ra}. Thử lại thì dùng một tên --ra MỚI (không đè tệp đã có).")
         return 1 if kq["trang_thai"] == goi.CHUA_DU else 0
-    loi, tk = [], {}
+    loi, tk = [], {"ma_luot": a.ma_luot}
     duong_db = an_toan.trong_lam_viec(ch.db, ch.lam_viec, ch.drive.parent, ch.settings_claude)
     db = phien.enter_context(closing(chi_muc.mo_db(duong_db)))
     canh_lich = []
@@ -195,22 +203,19 @@ def _chay(ch, a, phien):
         canh = kq.pop("canh_bao")
         if kq.get("drive_vang"):
             bao(loi[-1])
-            _ghi_trang_thai(ch, kq, loi)
+            _ghi_trang_thai(ch, dict(tk, **kq), loi)
             return 2
-        hoan = kq.pop("phien_hoan", {})
-        dc = goi.kiem(ch.nguon, ch.drive, ch.lam_viec, hoan, da_doc)
-        hoan = set(dc["hoan_hop_le"])
-        for k in BAO_DONG:
-            muc = [x for x in dc[k] if k not in ("cho", "chua_luu") or x not in hoan]
-            if muc:
-                loi.append(f"{k}: {len(muc)} mục, xem --kiem")
+        dc = goi.kiem(ch.nguon, ch.drive, ch.lam_viec, kq.pop("phien_hoan", {}), da_doc)
+        goi.ghi_da_thay(ch.drive, ch.lam_viec, dc["dau_moi"])
+        loi += [f"{k}: {len(dc[k])} mục, xem --kiem" for k in BAO_DONG if dc[k]]
         if loi:
             goi.dat_ket_luan(dc, True)
-        tk.update(_gon(kq), **_gon({k: dc[k] for k in ("day_du", "trang_thai", "ket_luan", "codex_vang")}))
+        tk.update(_gon(kq), **_gon({k: dc[k] for k in ("day_du", "trang_thai", "ket_luan", "codex_vang")}),
+                  cho_luot_sau=dc["cho_luot_sau"], bao_dong=[f"{k}: {x}" for k in BAO_DONG for x in dc[k]])
         bao(dc["ket_luan"])
-        if hoan:
+        if kq["byte_cho"]:
             bao(f"CẢNH BÁO: còn {kq['byte_cho']} byte trên ổ làm việc, tuổi {kq['tuoi_cho_giay']} giây")
-        bao(json.dumps(tk, ensure_ascii=False))
+        bao(json.dumps(_gon(tk), ensure_ascii=False))
         for x in loi[:5] + [f"CẢNH BÁO: {c}" for c in canh[:5]]:
             bao("  " + x)
     if a.chep:
@@ -231,7 +236,7 @@ def _chay(ch, a, phien):
         tk["canh_bao_giu_phien"] = giu_phien["canh_bao"]
         bao("CẢNH BÁO: " + giu_phien["canh_bao"])
     _ghi_trang_thai(ch, tk, loi, chi_muc=a.chi_muc)
-    bao(json.dumps(tk, ensure_ascii=False))
+    bao(json.dumps(_gon(tk), ensure_ascii=False))
     for x in loi[:5]:
         bao("  " + x)
     return 1 if loi else 0
@@ -257,7 +262,7 @@ def _ghi_trang_thai(ch, tk, loi, chi_muc=False):
     tam = tt.with_name(f"{an_toan.TIEN_TO_TAM}{uuid.uuid4().hex}{an_toan.DUOI_TAM}")
     try:
         with open(duong_dai(tam), "xb") as f:
-            f.write(json.dumps(tk, ensure_ascii=False, indent=2).encode("utf-8"))
+            f.write(json.dumps(tk, ensure_ascii=False, indent=2).encode("utf-8", "backslashreplace"))  # tên tệp lạ
             f.flush()
             os.fsync(f.fileno())
         os.replace(duong_dai(tam), duong_dai(tt))

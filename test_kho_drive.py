@@ -212,7 +212,7 @@ def test_codex_vang_khong_bao_gio_du(cx, ca, sai, monkeypatch):
         assert any("khóa giả" in x for x in chong[0])
         cx.p.unlink()
     elif ca == "them_truoc_kiem":
-        assert cx.chep(lambda: dat(cx.p, moi)) == (1, "chua_du", False)
+        assert cx.chep(lambda: dat(cx.p, moi)) == (0, "chua_du", False)  # phiên đang ghi: lượt sau chép nốt
         cx.p.unlink()
     elif ca == "chi_kiem_thay":
         dat(cx.p, moi)
@@ -224,7 +224,8 @@ def test_codex_vang_khong_bao_gio_du(cx, ca, sai, monkeypatch):
                   "da_nhan INTEGER, PRIMARY KEY(goc,khoa))",),
              ("INSERT INTO quan_sat SELECT goc,khoa,n,sha256,2,1,1 FROM thay",),
              ("INSERT INTO xac_nhan SELECT goc,1,'tu_vang',khoa,sha256,'{}' FROM thay",))
-    assert (cx.chep() == cx.kiem() == VANG_RIENG) != sai
+    # Phần ghi thêm mà lượt chép đã thấy thì được nhớ: mất là báo động, không chỉ «vắng».
+    assert (cx.chep() == cx.kiem() == ((1, "chua_du", False) if ca == "them_truoc_kiem" else VANG_RIENG)) != sai
     if ca == "so_cu":
         assert _sql(cx, ("SELECT count(*),sum(da_nhan) FROM quan_sat",),
                     ("SELECT count(*) FROM xac_nhan WHERE loai='tu_vang'",)) == [[(5, 5)], [(5,)]]
@@ -1374,7 +1375,7 @@ def _noi_giua_liet_ke_va_mo(k, monkeypatch, cong_bo_duoc):
 
 def test_noi_giua_liet_ke_va_mo_cong_bo_loi(k, monkeypatch):
     _noi_giua_liet_ke_va_mo(k, monkeypatch, False)
-    assert kiem(k)["mat_chua_luu"] == ["claude/a/s.jsonl"]
+    assert kiem(k)["mat_duoi_dang_ghi"] == ["claude/a/s.jsonl"]  # đã có bản ngắn hơn trong gói, thiếu phần đã thấy
 
 
 def test_noi_giua_liet_ke_va_mo_cong_bo_duoc(k, monkeypatch):
@@ -1388,7 +1389,7 @@ def test_noi_giua_liet_ke_va_mo_cong_bo_duoc(k, monkeypatch):
 @sai_co_y
 def test_sai_noi_giua_liet_ke_va_mo_khong_bao(k, monkeypatch):
     _noi_giua_liet_ke_va_mo(k, monkeypatch, False)
-    assert kiem(k)["mat_chua_luu"] == []  # mong (sai): tin hai mất mà kiểm báo đủ
+    assert kiem(k)["mat_duoi_dang_ghi"] == []  # mong (sai): tin hai mất mà kiểm báo đủ
 
 
 def test_thay_ghi_truoc_thao_tac_drive(k, monkeypatch):
@@ -1900,13 +1901,13 @@ def test_sai_manifest_thieu_khoa_lam_sap(k):
     assert sap  # mong (sai)
 
 
-# ---- [NHẸ N6] phiên mới chưa từng được lượt nào thấy: chua_co_ban (không phải chua_co_dong)
+# ---- [NHẸ N6] phiên mới chưa từng được lượt nào thấy: chua_co_ban
 def test_phien_moi_chua_thay_la_chua_co_ban(k):
     dat(k.q, b"B1\n", T0)
     k.chay()
     dat(k.p, b'{"a":1}\n')  # phiên mới, có dòng hoàn chỉnh, chưa lượt nào thấy
     dc = kiem(k)
-    assert dc["chua_co_ban"] == ["claude/a/s.jsonl"] and dc["chua_co_dong"] == []
+    assert dc["chua_co_ban"] == ["claude/a/s.jsonl"]
 
 
 @sai_co_y
@@ -1974,6 +1975,7 @@ CHO_PHEP = {
         "_doi_ten_khong_de": ["os.rename@(tam, dich)", "os.link@(tam, dich)", "os.unlink@(tam)"],
         "_xoa_tam": ["os.remove@(p)"],
         "NhatKyTam._ghi": ["open:a@self.p"], "NhatKyTam.don": ["os.remove@self.p"],
+        "bam_on_dinh": ["Path.copy@h.copy()"],  # bản sao trạng thái băm, không phải chép tệp
         "khoa_mot_ban": ["open:a+@duong_dan"]},
     "goi.py": {
         "DanhMuc.__init__": ["sqlite3.connect@mode=ro", "sqlite3.connect@str(duong_dan)"],
@@ -1996,6 +1998,7 @@ CHO_PHEP = {
     "cong-cu/do_dung_luong.py": {
         "do.dem_chup": ["gán lại:that"],
         **{ham: ["open:ab@tep.open", "os.utime@(tep,"] for ham in ("_do", "do_nghi")}},
+    "cong-cu/kiem_hang_ngay.py": {"_chay": ["subprocess.run@(lenh, stdout=f"], "luot.buoc": ["gán lại:chay"]},
     "cong-cu/kiem_tang_them.py": {"main": ["subprocess.run@dong-bo.py"]},
     "cong-cu/kiem_rieng_tu.py": {"quet": ["subprocess.run@ls-files"], "git": ["subprocess.run@['git', *args]"]},  # chỉ đọc danh sách tệp git
     # Chỉ ghi bản sao trong thư mục tạm của chính nó (tam / ...), không đụng tệp của kho.
@@ -2082,7 +2085,7 @@ tempfile.TemporaryDirectory tempfile.mkdtemp ten_bi_loai ten_la ten_manifest tep
 theo_ngay thong_tin tieu_de tieu_de_luu tim time.monotonic time.perf_counter time.sleep time.time time.time_ns trich
 truoc_day tuple type types.SimpleNamespace unicodedata.category unicodedata.normalize utc uuid.uuid4
 van_ban_mang xac_minh zip
-_chu_tho _khoi_chu _lay _nhan_luc_xem _tin_tho chi_muc._LA_USER.search chi_muc._cac_dong chi_muc._json nho_chung.gom_canh dat_ket_luan goi.dat_ket_luan _sach_unicode _tiep co_du_lieu_rieng _bo_tien_to _chuan_duong _ten_loi_utf8 bo_do
+_bam_neu_yen goi.xac_nhan_mat chi_muc._ten_loi_utf8 goi.ghi_da_thay _ghi_dau _goi_chua_dau ky_lich _doc_json buoc ghi luot tempfile.TemporaryFile xem_nhip xet_dong_bo _chu_tho _khoi_chu _lay _nhan_luc_xem _tin_tho chi_muc._LA_USER.search chi_muc._cac_dong chi_muc._json nho_chung.gom_canh dat_ket_luan goi.dat_ket_luan _sach_unicode _tiep co_du_lieu_rieng _bo_tien_to _chuan_duong _ten_loi_utf8 bo_do
 """.split())
 _PHUONG_THUC = set("""
 __init__ __new__ _ghi _nhap_cu _q add add_argument add_mutually_exclusive_group add_parser add_subparsers
@@ -2093,7 +2096,7 @@ fullmatch get getmember ghi_goi glob group groupdict groups hexdigest hieu_luc i
 is_file is_relative_to isfile isoformat isprintable items iterdir join keys lich ljust lower lstrip match
 mkdir parse_args partition phan_tich pop randbytes read read_bytes read_text readinto relative_to
 resolve rfind rpartition rsplit rstrip search seek setdefault sort split splitlines start startswith
-stat strftime strip sub tep thay them timestamp total_seconds update values weekday with_name with_suffix xong
+stat strftime strip sub tep thay them timestamp total_seconds update values weekday with_name with_suffix chua_dau xong
 """.split())
 _THUOC_TINH = set("""
 chi_nguoi_dung filename kiem_mang ma st_birthtime_ns st_file_attributes

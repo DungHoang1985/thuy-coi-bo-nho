@@ -54,7 +54,33 @@ hết chỗ ổ. Mục tiêu an toàn:
 |---|---|---|
 | `du` | true | Mọi thứ danh mục yêu cầu đều có trong gói đã kiểm. |
 | `du_tru_codex_vang` | false | Đủ, trừ `codex_vang` phiên Codex không còn trên máy. Bản lưu gần nhất vẫn còn trong gói; phần ghi sau đó (nếu có) thì không biết. Không phải báo động. |
-| `chua_du` | false | Còn báo động, lỗi hoặc phần chờ. Mã 1, trừ lượt chép chỉ hoãn phần nối trong ngưỡng. |
+| `chua_du` | false | Còn báo động, lỗi hoặc phần chờ. Mã 1, trừ lượt chép chỉ còn phần lượt sau chép nốt (`cho_luot_sau`): hoãn trong ngưỡng, hoặc phiên đang chạy ghi thêm sau lúc chụp mà phần đầu vẫn đúng bản đã giữ. |
+
+`trang-thai.json` ghi `bao_dong` là danh sách đầy đủ `loại: khóa`, và `ma_luot` là chuỗi bên gọi truyền qua
+`--ma-luot`. Bên gọi chỉ tin kết luận mang đúng mã lượt vừa chạy.
+
+### Lượt hằng ngày
+
+`cong-cu/kiem_hang_ngay.py --bot <thư mục bot> --gio HH:MM` (giờ lịch sao lưu chạy hằng ngày) chạy dong-bo, chep_nho, rồi `ho_so.py kiem`, `bai_hoc.py kiem`,
+`goi_nho.py co`. Mã 10 là đạt, chỉ trả sau khi đã ghi dấu «dat» của đúng lượt đó vào `kiem-hang-ngay.json` ở thư mục
+làm việc; 11 là hỏng; mã khác là script sập hay bị giết. Lượt sau thấy dấu «dang_chay» thì báo lượt trước đã chết.
+Phiên chờ chép nốt mà số byte đã giữ chắc không tiến quá hai lượt liền cũng báo.
+`--xem-nhip` trả 10 khi dấu nhịp là «dat», có mã lượt, đúng bot, đúng kỳ lịch gần nhất đã tới giờ, và giờ xong nằm
+giữa giờ của kỳ và hiện tại.
+
+Lịch Orca coi mã 0 của precheck là «gọi AI», mã khác hay hết giờ là «bỏ qua». Vì vậy đổi mã ngay ở dòng lệnh, ngoài
+Python: đúng 10 thì thoát 1, mọi mã khác (kể cả thiếu Python, thiếu tệp, tệp chép dở) thì thoát 0. Trên Windows Orca
+chạy precheck bằng `cmd.exe /d /s /c`. Precheck của lịch sao lưu, đặt hạn 600 giây:
+
+    "<python>" -I -X utf8 "<cho_may.py>" --nhe --cho-phut 3 --toi-da-phut 6 --chay -- "<python>" -I -X utf8 "<kho>\cong-cu\kiem_hang_ngay.py" --bot "<bot>" --gio <giờ> > "<sao-luu.log>" 2>&1 & (if errorlevel 10 if not errorlevel 11 exit 1) & exit 0
+
+Precheck của một lịch thứ hai, bắt ca lịch thứ nhất không chạy hay bị giết vì hết giờ. Hai dòng dùng cùng `<bot>` và
+cùng `<giờ>` của lịch sao lưu; lịch thứ hai chạy sau đó chừng 3 giờ, trước kỳ kế:
+
+    "<python>" -I -X utf8 "<kho>\cong-cu\kiem_hang_ngay.py" --bot "<bot>" --gio <giờ> --xem-nhip & (if errorlevel 10 if not errorlevel 11 exit 1) & exit 0
+
+Chép sai dòng lệnh (sót `<...>`, lệch nháy) thì cmd thoát mã khác 0 và lịch im lặng. Cài xong phải chạy thử một lần trong
+`cmd` với `<kho>` sai đường dẫn: `echo %errorlevel%` phải ra 0. Rồi mới trả lại đường đúng.
 
     python -I -X utf8 tra.py --tu 'từ khóa' [--so 10]   # xếp phiên theo số lần nhắc
     python -I -X utf8 tra.py --ngay hom-qua             # hom-nay | tuan-truoc | 2026-12-18 | 2026-12-15..2026-12-18
@@ -337,6 +363,14 @@ hai loại dưới đây, xử lý lỗi trước. Mã trả về phản ánh l�
   cho từng khóa báo vắng sau khi kiểm tra. Chỉ áp dụng cho bản có cùng băm đã lưu.
   Mất gói, thiếu phần đuôi hay phiên bản mới vẫn báo. Lệnh này cũng dùng được cho khóa trong `codex_vang`;
   công cụ không bao giờ tự xác nhận thay. Chi tiết: `docs/THIET-KE-NGUON-VANG.md`.
+- Mỗi khóa có một «dấu đã thấy»: cỡ và băm của đoạn đầu dài nhất từng đọc ổn định. Lượt sau nguồn không còn chứa đúng
+  đoạn đầu ấy thì báo `nguon_lech`; nguồn vắng mà gói tốt chưa có đúng dấu ấy thì báo `mat_chua_luu` hay
+  `mat_duoi_dang_ghi`. Tìm lại tệp và xem các gói cũ trước. Chấp nhận mất thì chạy
+  `python dong-bo.py --xac-nhan-mat KHOA --nguoi "tên" --ly-do "lý do"`: mỗi lần đúng một khóa, viết nguyên khóa. Dấu
+  được chuyển sang nhật ký `xac_nhan` cùng người, giờ, lý do. Nguồn còn thì nội dung đang có thành dấu
+  mới ngay; khóa hiện lại cũng có dấu mới. Mất nữa là báo lại.
+- Phiên Codex chuyển sang thư mục lưu trữ chỉ được miễn khi bản lưu trữ cùng tên nằm trọn trong gói tốt và chứa đúng dấu
+  đã thấy. Bản đã nén `.zst` thì khác tên và khác byte nên không được miễn.
 
 ## Quét riêng tư trước khi đẩy
 
