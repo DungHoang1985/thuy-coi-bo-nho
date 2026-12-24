@@ -17,6 +17,16 @@ def test_repo_sach():
     assert kiem_rieng_tu.quet(Path(__file__).parent) == []
 
 
+@pytest.mark.parametrize("sai", [False, pytest.param(True, marks=sai_co_y, id="sai-co-y")])
+def test_truoc_day_chan_ham_la(sai):
+    from test_kho_drive import CHO_PHEP, tim_thao_tac_pha
+
+    ten = "cong-cu/kiem_rieng_tu.py"
+    mau = "def truoc_day(blob):\n    ham_chua_xet(blob)\n"
+    loi = tim_thao_tac_pha(ten, mau, CHO_PHEP[ten])
+    assert loi == ([] if sai else [(2, "truoc_day", "ham_chua_xet")])
+
+
 @pytest.mark.parametrize("ma,dau_bom", [
     ("utf-16-le", codecs.BOM_UTF16_LE), ("utf-16-be", codecs.BOM_UTF16_BE),
     ("utf-32-le", codecs.BOM_UTF32_LE), ("utf-32-be", codecs.BOM_UTF32_BE),
