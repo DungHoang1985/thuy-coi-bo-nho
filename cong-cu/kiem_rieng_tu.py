@@ -51,6 +51,14 @@ def quet(goc):
     return loi
 
 
+def giai_ma(b):
+    """Moi cach doc can quet. UTF-16/32 (co hay khong BOM) xen byte 0 giua chu ASCII, nen quet them ban bo byte 0."""
+    ra = [b.decode("utf-8", "replace")]
+    if b"\0" in b:
+        ra.append(b.replace(b"\0", b"").decode("utf-8", "replace"))
+    return ra
+
+
 def git(*args):
     return subprocess.run(["git", *args], check=True, capture_output=True).stdout
 
@@ -110,9 +118,10 @@ def truoc_day(dong, remote):
                 if TEP_CAM.search(t):
                     loi.append(f"{ma[:10]} {t}: tệp dữ liệu")
                 elif loai == "blob":
-                    for i, s in enumerate(git("cat-file", "blob", oid).decode("utf-8", "replace").splitlines(), 1):
-                        if co_du_lieu_rieng(s):
-                            loi.append(f"{ma[:10]} {t}:{i}")
+                    for chu in giai_ma(git("cat-file", "blob", oid)):
+                        for i, s in enumerate(chu.splitlines(), 1):
+                            if co_du_lieu_rieng(s):
+                                loi.append(f"{ma[:10]} {t}:{i}")
     return loi
 
 
