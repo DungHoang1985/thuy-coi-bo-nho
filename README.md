@@ -374,14 +374,27 @@ hai loại dưới đây, xử lý lỗi trước. Mã trả về phản ánh l�
 
 ## Quét riêng tư trước khi đẩy
 
-Tùy chọn bật bằng `git config --local core.hooksPath .githooks` khi chưa dùng thư mục
-hook riêng. Nếu đã có hook, tích hợp lệnh trong `.githooks/pre-push` vào hook hiện tại
-và cấp cùng dữ liệu đầu vào của Git cho cả hai. Cần Python trên PATH. Gỡ thiết lập
-vừa bật bằng `git config --local --unset core.hooksPath`.
+Mỗi bản sao phải dùng hook và trình quét đã duyệt đặt ngoài kho để việc đổi nhánh
+không thay mã kiểm tra. Chỉ cài hoặc đổi hook sau khi chủ máy đồng ý.
+
+1. Xem `git config --show-origin --get core.hooksPath` và kiểm tra các hook đang dùng
+   (mặc định trong `git rev-parse --git-path hooks`). Giữ các hook hiện có. Nếu đã có
+   `pre-push`, tích hợp để cả hai nhận cùng đối số và toàn bộ đầu vào của Git,
+   chặn đẩy nếu một bên lỗi.
+2. Chép mẫu `.githooks/pre-push` và `cong-cu/kiem_rieng_tu.py` từ bản đã duyệt
+   vào thư mục riêng ngoài mọi cây làm việc. Trong bản `pre-push` ngoài kho, đặt
+   `P` là đường dẫn tuyệt đối tới Python và `Q` tới bản `kiem_rieng_tu.py` vừa chép.
+   Dùng dấu `/` trên Windows. Giữ xuống dòng LF và quyền thực thi cho hook.
+3. Chạy `git config --local core.hooksPath "<thư mục hook tuyệt đối ngoài kho>"`
+   rồi kiểm tra lại đường dẫn có hiệu lực, quyền chạy và hai tệp trước khi đẩy.
+   Dừng nếu thiếu hook, Python hay trình quét. Git có thể bỏ qua hook bị thiếu.
+   Khi trình quét đổi, cập nhật riêng bản ngoài kho sau khi được duyệt.
 
 Hook duyệt từng commit mới trong khoảng Git sắp đẩy, kể cả tệp đã xóa ở commit sau.
 Với nhánh mới, hook bỏ qua lịch sử đã biết qua các nhánh theo dõi của remote đó. Khi đẩy bằng URL
 hoặc chưa có nhánh theo dõi, hook dùng `origin/main` đã fetch làm mốc. Thiếu cả mốc này thì quét toàn bộ.
 Hook kiểm tên tệp, nội dung, thông điệp commit và thẻ chú thích kể cả thẻ lồng nhau.
+Với nội dung tệp có byte 0, hook quét thêm bản bỏ byte 0 để tìm mẫu ASCII
+trong UTF-16 và UTF-32, cả hai thứ tự byte, có hoặc không có BOM.
 Thông tin tác giả nằm ngoài phạm vi quét. Vẫn tự đọc diff và dùng
 email noreply trước khi commit. CI tiếp tục quét sau khi đẩy.

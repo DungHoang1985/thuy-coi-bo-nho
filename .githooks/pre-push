@@ -1,2 +1,7 @@
 #!/bin/sh
-exec python -I -X utf8 cong-cu/kiem_rieng_tu.py --pre-push "$1"
+# Điền hai đường dẫn tuyệt đối trong bản cài ngoài kho theo README.
+P=''
+Q=''
+[ -x "$P" ] || { echo "Chặn đẩy vì thiếu Python" >&2; exit 1; }
+[ -f "$Q" ] || { echo "Chặn đẩy vì thiếu trình quét riêng tư" >&2; exit 1; }
+exec "$P" -I -X utf8 "$Q" --pre-push "$1"

@@ -38,16 +38,21 @@ tệp trên Drive, trong `lam/`, hay danh mục `danh-muc-2.db`. Làm theo thứ
 
 1. Chạy lại `dong-bo.py --chep` một lần (nhiều báo động là phần mới chưa đóng gói, hay manifest ngoài thiếu
    — lượt chép tạo bù). Rồi `--kiem` lại.
-2. Nguồn mất, cụt hay đổi tiền tố: phiên vẫn còn trong gói cũ hay bản chờ `lam/cho-*`. Giữ nguyên bản chờ,
-   chạy `--chep` để đưa bản chờ lên Drive, rồi `--khoi-phuc` ra tệp mới để người dùng xem.
+2. Với `nguon_lech`, nguồn đã khác đoạn đầu từng thấy. Với `mat_chua_luu` hoặc `mat_duoi_dang_ghi`,
+   nguồn vắng và chưa có gói tốt chứng minh đã lưu đủ phần từng thấy. Tìm lại nguồn, kiểm tra gói cũ
+   và giữ nguyên bản chờ `lam/cho-*`. Nếu còn bản chờ, chạy `--chep` để đưa lên Drive.
+   Khôi phục phần tìm được bằng `--khoi-phuc` ra tệp mới để người dùng xem.
 3. Gói thiếu hay hỏng SHA-256: kiểm ứng dụng Google Drive đã đồng bộ xong chưa (gói có thể chưa tải về máy).
    Không tạo lại gói bằng tay.
    `nguon_vang` của khóa `codex/` nghĩa là mất cả thư mục gốc Codex, bản lưu không còn trong gói tốt, hoặc tệp
-   nén cụt. Không tự chạy `--xac-nhan-vang`: đó là quyết định của người dùng.
+   nén cụt.
 4. Danh mục trống hay mất khi Drive có gói: DỪNG, sao lưu thư mục làm việc, báo người dùng. Nhận lại gói cứu
    được dữ liệu nhưng không chứng minh đủ lịch sử.
 5. Còn báo động sau bước 1: báo người dùng nguyên văn dòng báo động và mã thoát; đề xuất bước, không tự làm
    thao tác phá.
+
+Không tự chạy `--xac-nhan-vang`, `--xac-nhan-mat` hoặc `--da-doi-chieu-lich-su`.
+Chỉ chủ kho quyết định xác nhận nguồn vắng, chấp nhận mất dữ liệu hoặc xác nhận đã đối chiếu lịch sử.
 
 ## Giới hạn cần nói khi báo
 

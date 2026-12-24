@@ -9,13 +9,13 @@ hướng dẫn cấp máy của từng tác tử; tệp này KHÔNG chép lại,
 Dự án là việc nâng cấp bộ nhớ cho trợ lý điều phối (5 việc, chi tiết ở `docs/KE-HOACH.md`):
 
 1. Giữ và lập chỉ mục hội thoại: đóng gói hội thoại gốc (`.jsonl`, `.jsonl.zst`) lên Google Drive, chỉ mục lời
-   người dùng để tra theo từ khóa và ngày. **Đã làm** (hướng C, `docs/THIET-KE-HUONG-C.md`).
+   người dùng để tra theo từ khóa và ngày (hướng C, `docs/THIET-KE-HUONG-C.md`).
 2. Đổi bàn giao theo ngày sang hồ sơ theo dự án/việc.
 3. Gọt tệp nhớ chính thành mục lục dưới 25 KB.
 4. Hook `UserPromptSubmit`: báo giờ và phản xạ cụm từ ra đường dẫn tệp.
 5. Sổ bài học riêng, đếm lặp.
 
-Việc 2 đã làm (`cong-cu/ho_so.py`); việc 5 đang làm mã (`cong-cu/bai_hoc.py`); việc 3, 4 chưa làm. Mỗi việc mới: thiết kế ngắn trong `docs/` trước,
+Xem tiến độ ở `TIEN-DO.md`. Mỗi việc mới phải có thiết kế ngắn trong `docs/`
 được bên soát duyệt rồi mới viết mã.
 
 ## Mô hình đe dọa
@@ -37,23 +37,29 @@ lúc, hết chỗ ổ. Chi tiết ở `README.md` mục «Mô hình đe dọa».
 - **KHÔNG BAO GIỜ đưa lên repo:** dữ liệu hội thoại (kể cả trích đoạn thật làm mẫu thử), danh mục, chỉ mục,
   gói, bản chờ, nhật ký chạy, đường dẫn tuyệt đối cá nhân (thư mục nhà, tên tài khoản máy), email, mã phiên,
   khóa hay token. Mẫu thử phải là câu tự đặt. Repo này CÔNG KHAI: một mẫu thật lọt vào là lộ hội thoại.
-  `.gitignore` chặn `*.db`, `*.jsonl`, `*.tar.*`, thư mục làm việc và cấu hình máy; trước mỗi lần đẩy chạy
-  `git diff --cached` và đọc lại.
+  `.gitignore` chặn `*.db`, `*.jsonl`, `*.tar.*`, thư mục làm việc và cấu hình máy.
+  Đọc `git diff --cached` trước mỗi commit và trước mỗi lần đẩy. Trước khi đẩy, đọc cả
+  `git log -p <mốc đã công bố>..HEAD` để kiểm từng commit, kể cả nội dung đã xóa.
+  Bắt buộc dùng hook `pre-push` và trình quét ngoài kho theo mục «Quét riêng tư trước khi đẩy»
+  trong README. Dừng nếu thiếu hoặc lỗi, không bỏ qua hook.
 - Lệnh đồng bộ chỉ đọc cleanupPeriodDays. Riêng cai_hook.py --cau-hinh-chung khi cài/gỡ có thể ghi ~/.claude/settings.json sau khi sao lưu và kiểm băm.
 
 ## Kiểm thử
 
 - Bộ đủ (`pytest` toàn bộ, gồm các ca cố ý sai) chạy trên GitHub Actions (`.github/workflows/kiem-thu.yml`,
-  windows-latest, Python 3.14). Trên máy chỉ chạy phép thử nhanh cho đúng phần vừa sửa.
+  windows-latest và ubuntu-latest, Python 3.14). Trên máy chỉ chạy phép thử nhanh cho đúng phần vừa sửa.
 - Mỗi bất biến hay phép kiểm mới có ít nhất một ca cố ý sai, và ca đó phải trượt khi bỏ phần mã bảo vệ.
 - Xong việc = CI xanh đúng SHA vừa đẩy (`gh pr checks` hoặc lần chạy trên `main`).
 
 ## Quy trình soát
 
 1. Thiết kế ngắn (`docs/THIET-KE-*.md`) được bên soát duyệt TRƯỚC khi viết mã.
-2. Kiểm mù bằng mô hình khác bên viết: Codex viết thì Claude phiên sạch hoặc Duet soát; Claude viết thì Codex soát.
+2. Kiểm mù khác hãng bên viết theo bảng vai của Thủy Còi. Khi Codex viết, Claude phiên sạch
+   hoặc Duet soát. Khi Claude viết, Codex soát.
    Bên soát chỉ nhận repo, SHA, phạm vi diff; không nhận lập luận của bên viết.
-3. Sửa theo kiểm mù, rồi xác nhận hẹp trên SHA mới. Không gộp khi chưa có kết luận DUYỆT đúng SHA.
+3. Sửa theo kiểm mù, rồi xác nhận hẹp trên SHA mới. GitHub yêu cầu PR vào `main`, kể cả với quản trị viên.
+   Chỉ Thủy Còi gộp bằng `gop_pr.py` khi có kết luận DUYỆT và CI xanh đúng SHA hiện tại,
+   đủ phê duyệt bắt buộc. Sửa lỗi NẶNG trước khi gộp, ghi nợ lỗi VỪA theo luật chung.
 4. Lỗi gặp lần hai thì chặn bằng phép thử hay kiểm trong mã, không chỉ ghi lưu ý.
 
 ## Tiêu chí xong (cho một việc)
@@ -78,8 +84,8 @@ tóm tắt, không chép nguyên văn hội thoại.
 | `.claude/skills/thuy-coi-bo-nho-chay-luot/SKILL.md` | Chạy lượt chép, kiểm, khôi phục; đọc mã thoát; xử lý báo động |
 | `.claude/skills/thuy-coi-bo-nho-tra-hoi-thoai/SKILL.md` | Tra lại hội thoại cũ theo từ khóa hoặc ngày, đọc bản gọn |
 
-Skill dùng chung cấp máy (qua junction ở thư mục skill của tác tử) dùng như bình thường; KHÔNG chép vào repo,
-KHÔNG sửa qua junction.
+Dùng skill chung từ danh sách kỹ năng cấp máy của tác tử. KHÔNG chép vào repo,
+KHÔNG sửa bản dùng chung qua thư mục kỹ năng của tác tử hoặc qua liên kết.
 
 ## Bố cục
 
