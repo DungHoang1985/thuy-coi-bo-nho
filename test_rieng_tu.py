@@ -1,4 +1,5 @@
 """Phép kiểm repo công khai không chứa dữ liệu riêng; ca cố ý sai phải trượt."""
+import codecs
 import os
 import subprocess
 import sys
@@ -14,6 +15,38 @@ sai_co_y = pytest.mark.xfail(strict=True, raises=AssertionError, reason="ca cố
 
 def test_repo_sach():
     assert kiem_rieng_tu.quet(Path(__file__).parent) == []
+
+
+@pytest.mark.parametrize("sai", [False, pytest.param(True, marks=sai_co_y, id="sai-co-y")])
+def test_truoc_day_chan_ham_la(sai):
+    from test_kho_drive import CHO_PHEP, tim_thao_tac_pha
+
+    ten = "cong-cu/kiem_rieng_tu.py"
+    mau = "def truoc_day(blob):\n    ham_chua_xet(blob)\n"
+    loi = tim_thao_tac_pha(ten, mau, CHO_PHEP[ten])
+    assert loi == ([] if sai else [(2, "truoc_day", "ham_chua_xet")])
+
+
+@pytest.mark.parametrize("ma,dau_bom", [
+    ("utf-16-le", codecs.BOM_UTF16_LE), ("utf-16-be", codecs.BOM_UTF16_BE),
+    ("utf-32-le", codecs.BOM_UTF32_LE), ("utf-32-be", codecs.BOM_UTF32_BE),
+])
+@pytest.mark.parametrize("bom", [False, True])
+@pytest.mark.parametrize("rieng", [False, True])
+@pytest.mark.parametrize("sai", [False, pytest.param(True, marks=sai_co_y, id="sai-co-y")])
+def test_truoc_day_utf(tmp_path, monkeypatch, ma, dau_bom, bom, rieng, sai):
+    monkeypatch.chdir(tmp_path)
+    git = kiem_rieng_tu.git
+    git("init", "-q")
+    chu = "Ghi chú\n" + ("gh" + "p_" + "A" * 30 if rieng else "Bản công khai")
+    Path("mau.txt").write_bytes((dau_bom if bom else b"") + chu.encode(ma))
+    git("add", "mau.txt")
+    git("-c", "user.name=Mau", "-c", "user.email=mau", "-c", "commit.gpgSign=false",
+        "commit", "-qm", "Mau")
+    dau = git("rev-parse", "HEAD").decode().strip()
+    dong = f"refs/heads/mau {dau} refs/heads/mau {'0' * len(dau)}"
+    loi = kiem_rieng_tu.truoc_day([dong], "origin")
+    assert (loi == ([f"{dau[:10]} mau.txt:2"] if rieng else [])) != sai
 
 
 def _repo(tmp_path, ten, noi_dung):

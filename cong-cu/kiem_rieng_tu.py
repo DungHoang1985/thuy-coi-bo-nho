@@ -110,9 +110,15 @@ def truoc_day(dong, remote):
                 if TEP_CAM.search(t):
                     loi.append(f"{ma[:10]} {t}: tệp dữ liệu")
                 elif loai == "blob":
-                    for i, s in enumerate(git("cat-file", "blob", oid).decode("utf-8", "replace").splitlines(), 1):
-                        if co_du_lieu_rieng(s):
-                            loi.append(f"{ma[:10]} {t}:{i}")
+                    blob = git("cat-file", "blob", oid)
+                    # UTF-16/32 xen byte 0 vào mẫu ASCII, kể cả khi không có BOM.
+                    cac_ban = [blob]
+                    if b"\0" in blob:
+                        cac_ban.append(blob.replace(b"\0", b""))
+                    for ban in cac_ban:
+                        for i, s in enumerate(ban.decode("utf-8", "replace").splitlines(), 1):
+                            if co_du_lieu_rieng(s):
+                                loi.append(f"{ma[:10]} {t}:{i}")
     return loi
 
 
